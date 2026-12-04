@@ -47,7 +47,7 @@ isByteStringSep(uchar_t c) {
 
 size_t
 decodeByteString(
-	sl::Array<char>* buffer,
+	sl::String* buffer,
 	int radix, // must be 2, 8, 10 or 16
 	const sl::StringRef& string
 ) {
@@ -98,7 +98,7 @@ decodeByteString(
 			x = (uchar_t)strtoul(byteBuffer, &byteEnd, radix);
 
 			if (byteEnd == &byteBuffer[byteLength])
-				buffer->append(x);
+				buffer->append((const char*)&x, 1);
 			else
 				p = end; // not a proper byte string anymore, break the loop
 
@@ -112,10 +112,21 @@ decodeByteString(
 		x = (uchar_t)strtoul(byteBuffer, &byteEnd, radix);
 
 		if (byteEnd == &byteBuffer[byteLength])
-			buffer->append(x);
+			buffer->append((const char*)&x, 1);
 	}
 
-	return buffer->getCount();
+	return buffer->getLength();
+}
+
+inline
+sl::String
+decodeByteString(
+	int radix, // must be 2, 8, 10 or 16
+	const sl::StringRef& string
+) {
+	sl::String buffer;
+	decodeByteString(&buffer, radix, string);
+	return buffer;
 }
 
 //..............................................................................
@@ -250,7 +261,7 @@ Token*
 Lexer::createBinLiteralToken(int radix) {
 	Token* token = createToken(TokenKind_BinLiteral);
 	ASSERT(token->m_pos.m_length >= 4);
-	decodeByteString(&token->m_data.m_binData, radix, sl::StringRef(ts + 3, token->m_pos.m_length - 4));
+	token->m_data.m_string = decodeByteString(radix, sl::StringRef(ts + 3, token->m_pos.m_length - 4));
 	return token;
 }
 
@@ -394,7 +405,7 @@ Lexer::finalizeMlLiteralToken() {
 	if (m_literalExInfo.m_literalKind > LiteralExKind__RadixBase) {
 		int radix = m_literalExInfo.m_literalKind - LiteralExKind__RadixBase;
 		token->m_token = TokenKind_BinLiteral;
-		decodeByteString(&token->m_data.m_binData, radix, string);
+		token->m_data.m_string = decodeByteString(radix, string);
 	} else {
 		token->m_token = TokenKind_Literal;
 

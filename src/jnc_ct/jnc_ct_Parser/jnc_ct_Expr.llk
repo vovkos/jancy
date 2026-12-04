@@ -1036,7 +1036,7 @@ literal_atom<Literal* $literal>
 			}
 	|	TokenKind_BinLiteral
 			{
-				$literal->m_binData.append($1.m_data.m_binData, $1.m_data.m_binData.getCount());
+				$literal->m_binData.append($1.m_data.m_string.cp(), $1.m_data.m_string.getLength());
 				$literal->m_isZeroTerminated = false;
 			}
 	|	TokenKind_FmtMlEnd

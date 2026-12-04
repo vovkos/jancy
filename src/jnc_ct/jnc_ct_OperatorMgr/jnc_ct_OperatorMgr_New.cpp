@@ -455,11 +455,8 @@ OperatorMgr::getAutoSizeArrayElementCount_literal(const sl::List<Token>& initial
 	for (; token; token++) {
 		switch (token->m_token) {
 		case TokenKind_Literal:
-			elementCount += token->m_data.m_string.getLength();
-			break;
-
 		case TokenKind_BinLiteral:
-			elementCount += token->m_data.m_binData.getCount();
+			elementCount += token->m_data.m_string.getLength();
 			break;
 		}
 	}
@@ -552,11 +549,11 @@ OperatorMgr::getAutoSizeArrayElementCount_curly(
 		case TokenKind_BinLiteral:
 			if (level == 1) {
 				if (isCharArray) {
-					elementCount += token->m_data.m_binData.getCount();
+					elementCount += token->m_data.m_string.getLength();
 					isElement = false;
-				} else {
+				} else
 					isElement = true;
-				}
+
 			}
 
 			break;

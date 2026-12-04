@@ -431,7 +431,6 @@ AXL_LEX_END_TOKEN_NAME_MAP();
 
 class TokenData: public lex::StdTokenData {
 public:
-	sl::Array<char> m_binData;
 	uint_t m_codeAssistFlags;
 
 	TokenData() {
