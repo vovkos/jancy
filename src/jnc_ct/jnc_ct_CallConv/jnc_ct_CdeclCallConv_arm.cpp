@@ -55,7 +55,7 @@ CdeclCallConv_arm::getArgCoerceType(Type* type) {
 void
 CdeclCallConv_arm::prepareFunctionType(FunctionType* functionType) {
 	Type* returnType = functionType->getReturnType();
-	sl::Array<FunctionArg*> argArray = functionType->getArgArray();
+	const sl::Array<FunctionArg*>& argArray = functionType->getArgArray();
 	size_t argCount = argArray.getCount();
 
 	char buffer[256];
@@ -295,7 +295,7 @@ CdeclCallConv_arm::createArgVariables(Function* function) {
 		llvmArg++;
 	}
 
-	sl::Array<FunctionArg*> argArray = functionType->getArgArray();
+	const sl::Array<FunctionArg*>& argArray = functionType->getArgArray();
 	size_t argCount = argArray.getCount();
 
 	for (; i < argCount; i++, llvmArg++) {

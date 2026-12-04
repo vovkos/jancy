@@ -58,7 +58,7 @@ OperatorMgr::createClosureObject(
 		closureArgCount = closure->getArgValueList()->getCount();
 		closureThisArgIdx = closure->getThisArgIdx();
 
-		sl::Array<FunctionArg*> srcArgArray = srcFunctionType->getArgArray();
+		const sl::Array<FunctionArg*>& srcArgArray = srcFunctionType->getArgArray();
 		size_t srcArgCount = srcArgArray.getCount();
 
 		if (closureArgCount > srcArgCount)

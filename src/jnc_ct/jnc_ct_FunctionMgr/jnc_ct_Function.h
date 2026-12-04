@@ -221,12 +221,12 @@ public:
 		return m_machineCode;
 	}
 
-	sl::Array<FieldVariable>
+	const sl::Array<FieldVariable>&
 	getTlsVariableArray() {
 		return m_tlsVariableArray;
 	}
 
-	sl::Array<FieldVariable>
+	const sl::Array<FieldVariable>&
 	getReactorVariableArray() {
 		return m_reactorVariableArray;
 	}

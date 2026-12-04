@@ -151,6 +151,7 @@ AsyncSequencerFunction::compile() {
 
 	ASSERT(result);
 
+	// a copy: internalEpilogue() below clears the original
 	sl::Array<BasicBlock*> asyncBlockArray = m_module->m_controlFlowMgr.getAsyncBlockArray();
 	size_t count = asyncBlockArray.getCount();
 

@@ -579,7 +579,7 @@ primeIface(
 
 	// primeClass all the base types
 
-	sl::Array<ct::BaseTypeSlot*> classBaseTypeArray = type->getClassBaseTypeArray();
+	const sl::Array<ct::BaseTypeSlot*>& classBaseTypeArray = type->getClassBaseTypeArray();
 	size_t count = classBaseTypeArray.getCount();
 	for (size_t i = 0; i < count; i++) {
 		ct::BaseTypeSlot* slot = classBaseTypeArray[i];

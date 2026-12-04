@@ -550,7 +550,7 @@ Namespace::finalizeFindTemplate(
 
 	switch (atom.m_atomKind) {
 	case QualifiedNameAtomKind_TemplateDeclSuffix: {
-		const sl::Array<TemplateArgType*> argArray = templ->getArgArray();
+		const sl::Array<TemplateArgType*>& argArray = templ->getArgArray();
 		size_t count = argArray.getCount();
 		if (atom.m_templateDeclArgArray.getCount() != count)
 			return err::fail(g_errorFindModuleItemResult, "template signature mismatch for '%s'", item->getItemName().sz());
@@ -703,7 +703,7 @@ Namespace::exposeEnumConsts(EnumType* type) {
 	if (!result)
 		return false;
 
-	sl::Array<EnumConst*> constArray = type->getConstArray();
+	const sl::Array<EnumConst*>& constArray = type->getConstArray();
 	size_t count = constArray.getCount();
 	for (size_t i = 0; i < count; i++) {
 		EnumConst* enumConst = constArray[i];

@@ -42,7 +42,7 @@ AsyncLauncherFunction::compile() {
 	m_module->m_functionMgr.prologue(this, m_bodyPos);
 	m_module->m_namespaceMgr.getCurrentScope()->addUsingSet(m_usingSet);
 
-	sl::Array<Variable*> argVariableArray = m_module->m_variableMgr.getArgVariableArray();
+	const sl::Array<Variable*>& argVariableArray = m_module->m_variableMgr.getArgVariableArray();
 	size_t argCount = argVariableArray.getCount();
 	for (size_t i = 0; i < argCount; i++) {
 		Variable* argVar = argVariableArray[i];

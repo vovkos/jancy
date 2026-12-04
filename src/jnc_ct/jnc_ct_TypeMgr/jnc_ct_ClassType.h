@@ -114,22 +114,22 @@ public:
 		return !m_vtable.isEmpty();
 	}
 
-	sl::Array<BaseTypeSlot*>
+	const sl::Array<BaseTypeSlot*>&
 	getClassBaseTypeArray() {
 		return m_classBaseTypeArray;
 	}
 
-	sl::Array<Field*>
+	const sl::Array<Field*>&
 	getClassFieldArray() {
 		return m_classFieldArray;
 	}
 
-	sl::Array<Function*>
+	const sl::Array<Function*>&
 	getVirtualMethodArray() {
 		return m_virtualMethodArray;
 	}
 
-	sl::Array<Property*>
+	const sl::Array<Property*>&
 	getVirtualPropertyArray() {
 		return m_virtualPropertyArray;
 	}

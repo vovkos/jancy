@@ -118,7 +118,7 @@ public:
 		return m_disposeLevelVariable;
 	}
 
-	sl::Array<Variable*>
+	const sl::Array<Variable*>&
 	getDisposableVariableArray() {
 		return m_disposableVariableArray;
 	}

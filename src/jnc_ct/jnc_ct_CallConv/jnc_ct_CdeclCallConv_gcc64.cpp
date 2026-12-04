@@ -34,7 +34,7 @@ CdeclCallConv_gcc64::getArgCoerceType(Type* type) {
 void
 CdeclCallConv_gcc64::prepareFunctionType(FunctionType* functionType) {
 	Type* returnType = functionType->getReturnType();
-	sl::Array<FunctionArg*> argArray = functionType->getArgArray();
+	const sl::Array<FunctionArg*>& argArray = functionType->getArgArray();
 	size_t argCount = argArray.getCount();
 	size_t argRegCount = 6; // rdi, rsi, rdx, rcx, r8, r9
 
@@ -123,7 +123,7 @@ CdeclCallConv_gcc64::createLlvmFunction(
 	}
 
 	if (functionType->getFlags() & FunctionTypeFlag_ByValArgs) {
-		sl::Array<FunctionArg*> argArray = functionType->getArgArray();
+		const sl::Array<FunctionArg*>& argArray = functionType->getArgArray();
 		size_t argCount = argArray.getCount();
 		for (size_t i = 0; i < argCount; i++, j++)
 			if (functionType->m_argFlagArray[i] & ArgFlag_ByVal)
@@ -318,7 +318,7 @@ CdeclCallConv_gcc64::createArgVariables(Function* function) {
 		llvmArg++;
 	}
 
-	sl::Array<FunctionArg*> argArray = functionType->getArgArray();
+	const sl::Array<FunctionArg*>& argArray = functionType->getArgArray();
 	size_t argCount = argArray.getCount();
 
 	for (; i < argCount; i++, llvmArg++) {

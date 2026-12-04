@@ -295,17 +295,17 @@ public:
 	traceAllBlocks();
 #endif
 
-	sl::Array<BasicBlock*>
+	const sl::Array<BasicBlock*>&
 	getAsyncBlockArray() {
 		return m_asyncBlockArray;
 	}
 
-	sl::Array<BasicBlock*>
+	const sl::Array<BasicBlock*>&
 	getReturnBlockArray() {
 		return m_returnBlockArray;
 	}
 
-	sl::Array<BasicBlock*>
+	const sl::Array<BasicBlock*>&
 	getLandingPadBlockArray() {
 		return m_landingPadBlockArray;
 	}

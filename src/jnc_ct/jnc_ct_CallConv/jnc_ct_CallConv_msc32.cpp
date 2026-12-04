@@ -33,7 +33,7 @@ CallConv_msc32::prepareFunctionType(FunctionType* functionType) {
 		return;
 	}
 
-	sl::Array<FunctionArg*> argArray = functionType->getArgArray();
+	const sl::Array<FunctionArg*>& argArray = functionType->getArgArray();
 	size_t argCount = argArray.getCount() + 1;
 
 	char buffer[256];

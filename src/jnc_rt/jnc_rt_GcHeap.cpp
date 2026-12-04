@@ -293,7 +293,7 @@ GcHeap::addBaseTypeClassFieldBoxes_l(
 ) {
 	char* p = (char*)ifaceHdr;
 
-	sl::Array<ct::BaseTypeSlot*> baseTypeArray = type->getBaseTypeArray();
+	const sl::Array<ct::BaseTypeSlot*>& baseTypeArray = type->getBaseTypeArray();
 	size_t count = baseTypeArray.getCount();
 	for (size_t i = 0; i < count; i++) {
 		ct::BaseTypeSlot* slot = baseTypeArray[i];
@@ -353,7 +353,7 @@ GcHeap::addStaticBaseTypeClassFieldDestructors_l(
 ) {
 	char* p = (char*)ifaceHdr;
 
-	sl::Array<ct::BaseTypeSlot*> baseTypeArray = type->getBaseTypeArray();
+	const sl::Array<ct::BaseTypeSlot*>& baseTypeArray = type->getBaseTypeArray();
 	size_t count = baseTypeArray.getCount();
 	for (size_t i = 0; i < count; i++) {
 		ct::BaseTypeSlot* slot = baseTypeArray[i];
@@ -1072,7 +1072,7 @@ GcHeap::markClassFields(
 
 	// mark class fields in base classes
 
-	sl::Array<ct::BaseTypeSlot*> classBaseTypeArray = type->getClassBaseTypeArray();
+	const sl::Array<ct::BaseTypeSlot*>& classBaseTypeArray = type->getClassBaseTypeArray();
 	size_t count = classBaseTypeArray.getCount();
 	for (size_t i = 0; i < count; i++) {
 		ct::BaseTypeSlot* slot = classBaseTypeArray[i];

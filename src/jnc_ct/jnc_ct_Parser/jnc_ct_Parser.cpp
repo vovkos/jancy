@@ -3965,7 +3965,7 @@ Parser::lambdaExpression(
 
 		// captures are declared next to the args (see LambdaFunction::addExplicitCapturesToScope)
 
-		sl::Array<FunctionArg*> argArray = functionType->getArgArray();
+		const sl::Array<FunctionArg*>& argArray = functionType->getArgArray();
 		size_t argCount = argArray.getCount();
 		for (size_t i = 0; i < argCount; i++) {
 			sl::StringHashTableIterator<LambdaExplicitCapture> captureIt = function->m_explicitCaptureMap.find(argArray[i]->getName());

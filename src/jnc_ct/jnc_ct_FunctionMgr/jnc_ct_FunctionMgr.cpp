@@ -205,7 +205,7 @@ FunctionMgr::prologue(
 	if (m_module->hasCodeGen()) {
 		function->getType()->getCallConv()->createArgVariables(function);
 	} else {
-		sl::Array<FunctionArg*> argArray = function->getType()->getArgArray();
+		const sl::Array<FunctionArg*>& argArray = function->getType()->getArgArray();
 		size_t argCount = argArray.getCount();
 		for (size_t i = 0; i < argCount; i++) {
 			FunctionArg* arg = argArray[i];
@@ -418,7 +418,7 @@ FunctionMgr::internalPrologue(
 		if (m_module->hasCodeGen())
 			function->getType()->getCallConv()->getArgValueArray(function, argValueArray, argCount);
 		else {
-			sl::Array<FunctionArg*> argArray = function->getType()->getArgArray();
+			const sl::Array<FunctionArg*>& argArray = function->getType()->getArgArray();
 			ASSERT(argCount <= argArray.getCount());
 
 			for (size_t i = 0; i < argCount; i++)
@@ -564,7 +564,7 @@ FunctionMgr::getSchedLauncherFunction(FunctionPtrType* targetFunctionPtrType) {
 
 	Type* schedulerPtrType = m_module->m_typeMgr.getStdType(StdType_SchedulerPtr);
 	FunctionType* targetFunctionType = targetFunctionPtrType->getTargetType();
-	sl::Array<FunctionArg*> argArray  = targetFunctionType->getArgArray();
+	sl::Array<FunctionArg*> argArray = targetFunctionType->getArgArray();
 	argArray.insert(0, targetFunctionPtrType->getSimpleFunctionArg());
 	argArray.insert(1, schedulerPtrType->getSimpleFunctionArg());
 

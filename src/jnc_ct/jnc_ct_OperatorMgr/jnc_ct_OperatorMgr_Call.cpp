@@ -382,7 +382,7 @@ OperatorMgr::castArgValueList(
 ) {
 	bool result;
 
-	sl::Array<FunctionArg*> argArray = functionType->getArgArray();
+	const sl::Array<FunctionArg*>& argArray = functionType->getArgArray();
 
 	size_t formalArgCount = argArray.getCount();
 	size_t actualArgCount = argValueList->getCount();

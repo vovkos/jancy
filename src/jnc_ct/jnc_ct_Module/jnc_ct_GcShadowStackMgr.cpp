@@ -283,7 +283,7 @@ GcShadowStackMgr::finalizeFrame() {
 
 		// restore previous stack top before every ret
 
-		sl::Array<BasicBlock*> returnBlockArray = m_module->m_controlFlowMgr.getReturnBlockArray();
+		const sl::Array<BasicBlock*>& returnBlockArray = m_module->m_controlFlowMgr.getReturnBlockArray();
 		size_t count = returnBlockArray.getCount();
 		for (size_t i = 0; i < count; i++) {
 			BasicBlock* block = returnBlockArray[i];
@@ -306,7 +306,7 @@ GcShadowStackMgr::finalizeFrame() {
 
 	// restore current stack top and frame map at every landing pad
 
-	sl::Array<BasicBlock*> landingPadBlockArray = m_module->m_controlFlowMgr.getLandingPadBlockArray();
+	const sl::Array<BasicBlock*>& landingPadBlockArray = m_module->m_controlFlowMgr.getLandingPadBlockArray();
 	count = landingPadBlockArray.getCount();
 	for (size_t i = 0; i < count; i++) {
 		BasicBlock* block = landingPadBlockArray[i];

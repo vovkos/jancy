@@ -772,7 +772,7 @@ OperatorMgr::getArgCastKind(
 	bool isFunctionPtrCast
 ) {
 	CastKind worstCastKind = CastKind_Identity;
-	sl::Array<FunctionArg*> formalArgArray = functionType->getArgArray();
+	const sl::Array<FunctionArg*>& formalArgArray = functionType->getArgArray();
 	size_t formalArgCount = formalArgArray.getCount();
 	if (actualArgCount > formalArgCount) {
 		if (!(functionType->getFlags() & FunctionTypeFlag_VarArg))
@@ -810,7 +810,7 @@ OperatorMgr::getArgCastKind(
 ) {
 	CastKind worstCastKind = CastKind_Identity;
 	size_t actualArgCount = argList.getCount();
-	sl::Array<FunctionArg*> formalArgArray = functionType->getArgArray();
+	const sl::Array<FunctionArg*>& formalArgArray = functionType->getArgArray();
 	size_t formalArgCount = formalArgArray.getCount();
 	if (actualArgCount > formalArgCount) {
 		if (!(functionType->getFlags() & FunctionTypeFlag_VarArg))

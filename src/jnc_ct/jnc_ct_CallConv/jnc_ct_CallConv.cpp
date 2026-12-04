@@ -28,7 +28,7 @@ CallConv::CallConv() {
 
 void
 CallConv::prepareFunctionType(FunctionType* functionType) {
-	sl::Array<FunctionArg*> argArray = functionType->getArgArray();
+	const sl::Array<FunctionArg*>& argArray = functionType->getArgArray();
 	size_t argCount = argArray.getCount();
 
 	char buffer[256];
@@ -140,7 +140,7 @@ CallConv::createArgVariablesImpl(
 		llvmArg++;
 	}
 
-	sl::Array<FunctionArg*> argArray = function->getType()->getArgArray();
+	const sl::Array<FunctionArg*>& argArray = function->getType()->getArgArray();
 	size_t argCount = argArray.getCount();
 	for (; i < argCount; i++, llvmArg++) {
 		FunctionArg* arg = argArray[i];

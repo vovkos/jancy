@@ -257,8 +257,8 @@ Orphan::copyArgNames(FunctionType* targetFunctionType) {
 
 	// copy arg names and make sure orphan funciton does not override default values
 
-	sl::Array<FunctionArg*> dstArgArray = targetFunctionType->getArgArray();
-	sl::Array<FunctionArg*> srcArgArray = m_functionType->getArgArray();
+	const sl::Array<FunctionArg*>& dstArgArray = targetFunctionType->getArgArray();
+	const sl::Array<FunctionArg*>& srcArgArray = m_functionType->getArgArray();
 
 	size_t argCount = dstArgArray.getCount();
 
