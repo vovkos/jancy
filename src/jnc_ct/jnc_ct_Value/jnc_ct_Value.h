@@ -75,7 +75,7 @@ protected:
 		Field* m_field;
 	};
 
-	sl::Array<char> m_constData;
+	rc::Buf<char> m_constData;
 	rc::Ptr<Closure> m_closure;
 
 	// codegen-only
@@ -319,7 +319,7 @@ public:
 
 	size_t
 	getFieldOffset() const {
-		ASSERT(m_valueKind == ValueKind_Field && m_constData.getCount() >= sizeof(size_t));
+		ASSERT(m_valueKind == ValueKind_Field && m_constData.getSize() >= sizeof(size_t));
 		return *(const size_t*)m_constData.cp();
 	}
 

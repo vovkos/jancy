@@ -627,8 +627,7 @@ Value::createConst(
 	size_t size = type->getSize();
 	size_t allocSize = sl::align<sizeof(int64_t)>(size); // ensure int64 for getLlvmConst ()
 
-	result = m_constData.setCount(allocSize);
-	if (!result)
+	if (!m_constData.createBuffer(allocSize))
 		return false;
 
 	m_valueKind = ValueKind_Const;
