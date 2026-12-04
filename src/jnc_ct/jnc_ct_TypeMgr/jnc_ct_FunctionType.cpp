@@ -34,7 +34,7 @@ getFunctionTypeFlagString(uint_t flags) {
 	sl::String string = string0;
 	while (flags) {
 		flag = getFirstFlag<FunctionTypeFlag>(flags);
-		string += ' ';
+		string.appendCu(' ');
 		string += jnc::getFunctionTypeFlagString(flag);
 		flags &= ~flag;
 	}
@@ -70,13 +70,13 @@ FunctionType::appendFlagSignature(
 	uint_t flags
 ) {
 	if (flags & FunctionTypeFlag_Unsafe)
-		*string += 'u';
+		string->appendCu('u');
 
 	if (flags & FunctionTypeFlag_Async)
-		*string += 'a';
+		string->appendCu('a');
 
 	if (flags & (FunctionTypeFlag_ErrorCode | FunctionTypeFlag_AsyncErrorCode))
-		*string += 'e';
+		string->appendCu('e');
 }
 
 sl::StringRef
@@ -94,7 +94,7 @@ FunctionType::getTypeModifierString() const {
 
 	if (!m_callConv->isDefault()) {
 		string = m_callConv->getCallConvDisplayString();
-		string += ' ';
+		string.appendCu(' ');
 	}
 
 	if (!string.isEmpty())
@@ -247,7 +247,7 @@ FunctionType::createArgString() {
 	if (m_argArray.isEmpty())
 		string = (m_flags & FunctionTypeFlag_VarArg) ? "(...)" : "()";
 	else {
-		string = '(';
+		string.copyCu('(');
 		m_argArray[0]->appendArgString<IsDoxyLinkedText>(&string);
 
 		size_t count = m_argArray.getCount();
@@ -259,7 +259,7 @@ FunctionType::createArgString() {
 		if (m_flags & FunctionTypeFlag_VarArg)
 			string += ", ...)";
 		else
-			string += ')';
+			string.appendCu(')');
 	}
 
 	Type* returnType = (m_flags & FunctionTypeFlag_Async) ? m_asyncReturnType : m_returnType;

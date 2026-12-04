@@ -795,7 +795,7 @@ Namespace::generateMemberDocumentation(
 
 		if (!isCompoundFile) {
 			sectionDef.append(memberXml);
-			sectionDef.append('\n');
+			sectionDef.appendCu('\n');
 		} else {
 			sl::String refId = doxyBlock->getRefId();
 			sl::String fileName = sl::String(outputDir) + "/" + refId + ".xml";
@@ -812,7 +812,7 @@ Namespace::generateMemberDocumentation(
 
 			const char* elemName = itemKind == ModuleItemKind_Namespace ? "innernamespace" : "innerclass";
 			itemXml->appendFormat("<%s refid='%s'/>", elemName, refId.sz());
-			itemXml->append('\n');
+			itemXml->appendCu('\n');
 		}
 	}
 
@@ -825,7 +825,7 @@ Namespace::generateMemberDocumentation(
 
 		ASSERT(!memberXml.isEmpty());
 		sectionDef.append(memberXml);
-		sectionDef.append('\n');
+		sectionDef.appendCu('\n');
 	}
 
 	if (!sectionDef.isEmpty())

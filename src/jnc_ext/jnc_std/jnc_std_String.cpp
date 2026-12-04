@@ -100,7 +100,7 @@ StringBuilder::copy_2(
 ) {
 	char buffer[256];
 	sl::String string(rc::BufKind_Stack, buffer, sizeof(buffer));
-	string.copy(c, count);
+	string.copyCp(c, count);
 	return copyImpl(string.cp(), string.getLength());
 }
 
@@ -136,7 +136,7 @@ StringBuilder::insert_2(
 ) {
 	char buffer[256];
 	sl::String string(rc::BufKind_Stack, buffer, sizeof(buffer));
-	string.copy(c, count);
+	string.copyCp(c, count);
 	return insertImpl(offset, string.cp(), string.getLength());
 }
 

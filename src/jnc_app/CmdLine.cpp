@@ -194,7 +194,7 @@ CmdLineParser::onSwitch(
 		if (m_cmdLine->m_excludeRegex.isEmpty()) {
 			m_cmdLine->m_excludeRegex = value;
 		} else {
-			m_cmdLine->m_excludeRegex += '|';
+			m_cmdLine->m_excludeRegex.appendCu('|');
 			m_cmdLine->m_excludeRegex += value;
 		}
 
@@ -296,7 +296,7 @@ CmdLineParser::scanSourceDirs() {
 			continue;
 
 		if (dir[dir.getLength() - 1])
-			dir += '/';
+			dir.appendCu('/');
 
 		io::FileEnumerator fileEnum;
 		result = fileEnum.openDir(dir);

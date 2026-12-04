@@ -352,7 +352,10 @@ VariableMgr::createLlvmGlobalVariable(
 		(llvm::Constant*)initValue.getLlvmValue() :
 		(llvm::Constant*)type->getZeroValue().getLlvmValue();
 
-	sl::String llvmName = '?' + name; // as to avoid linking conflicts
+	char buffer[256];
+	sl::String llvmName(rc::BufKind_Stack, buffer, sizeof(buffer));
+	llvmName.copyCu('?'); // as to avoid linking conflicts
+	llvmName += name;
 
 	return new llvm::GlobalVariable(
 		*m_module->getLlvmModule(),

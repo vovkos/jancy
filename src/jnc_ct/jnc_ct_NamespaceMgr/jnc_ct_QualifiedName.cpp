@@ -46,7 +46,7 @@ QualifiedNameAtom::getString() const {
 		sl::String string;
 		string.reserve(m_name.getLength() + count * 3);
 		string.forceCopy(m_name);
-		string += '<';
+		string.appendCu('<');
 		string += m_templateDeclArgArray[0]->getName();
 
 		for (size_t i = 1; i < count; i++) {
@@ -54,7 +54,7 @@ QualifiedNameAtom::getString() const {
 			string += m_templateDeclArgArray[i]->getName();
 		}
 
-		string += '>';
+		string.appendCu('>');
 		return string;
 		}
 
@@ -63,9 +63,9 @@ QualifiedNameAtom::getString() const {
 		sl::String string;
 		string.reserve(m_name.getLength() + argString.getLength() + 2);
 		string.forceCopy(m_name);
-		string += '<';
+		string.appendCu('<');
 		string += argString;
-		string += '>';
+		string.appendCu('>');
 		return string;
 		}
 
@@ -114,7 +114,7 @@ QualifiedName::appendFullName(sl::String* string) const {
 	string->append(m_firstAtom.getString());
 	sl::ConstBoxIterator<QualifiedNameAtom> it = m_atomList.getHead();
 	for (; it; it++) {
-		string->append('.');
+		string->appendCu('.');
 		string->append(it->getString());
 	}
 

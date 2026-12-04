@@ -40,7 +40,7 @@ PropertyPtrType::createSignature(
 
 	sl::String signature(stringTable[i], 2);
 	appendPtrTypeFlagSignature(&signature, flags);
-	signature += '&';
+	signature.appendCu('&');
 	signature += propertyType->getSignature();
 	return signature;
 }
@@ -54,19 +54,19 @@ PropertyPtrType::createItemString(size_t index) {
 		sl::String string = returnType->getItemString(index);
 		sl::StringRef ptrTypeFlagString = getPtrTypeFlagString(m_flags);
 		if (!ptrTypeFlagString.isEmpty()) {
-			string += ' ';
+			string.appendCu(' ');
 			string += ptrTypeFlagString;
 		}
 
 		PropertyPtrKind ptrKind = getPtrKind();
 		if (ptrKind != PropertyPtrKind_Normal) {
-			string += ' ';
+			string.appendCu(' ');
 			string += getPropertyPtrKindString(ptrKind);
 		}
 
 		sl::StringRef modifierString = m_targetType->getTypeModifierString();
 		if (!modifierString.isEmpty()) {
-			string += ' ';
+			string.appendCu(' ');
 			string += modifierString;
 		}
 

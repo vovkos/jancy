@@ -300,7 +300,7 @@ appendFunctionArgSignature(
 	FunctionArg* arg
 ) {
 	if (arg->getStorageKind() == StorageKind_This)
-		*string += '&';
+		string->appendCu('&');
 
 	return appendFunctionArgSignature(string, arg->getType());
 }
@@ -316,7 +316,7 @@ FunctionType::createSignature(
 	size_t argCount,
 	uint_t flags
 ) {
-	*string = 'F';
+	string->copyCu('F');
 	appendFlagSignature(string, flags);
 	*string += getCallConvSignature(callConvKind);
 	*string += returnType->getSignature();
@@ -326,7 +326,7 @@ FunctionType::createSignature(
 	uint_t importFlags = returnTypeFlags;
 
 	size_t length = string->getLength();
-	*string += '(';
+	string->appendCu('(');
 
 	for (size_t i = 0; i < argCount; i++) {
 		uint_t argTypeFlags = appendFunctionArgSignature(string, argArray[i]);
@@ -335,9 +335,9 @@ FunctionType::createSignature(
 	}
 
 	if (flags & FunctionTypeFlag_VarArg)
-		*string += '.';
+		string->appendCu('.');
 
-	*string += ')';
+	string->appendCu(')');
 	*argSignature = string->getSubString(length);
 
 	return

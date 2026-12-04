@@ -70,7 +70,7 @@ FunctionOverload::generateDocumentation(
 	for (size_t i = 0; i < overloadCount; i++) {
 		Function* overload = m_overloadArray[i];
 		overload->generateDocumentation(outputDir, &overloadXml, indexXml);
-		itemXml->append('\n');
+		itemXml->appendCu('\n');
 		itemXml->append(overloadXml);
 	}
 

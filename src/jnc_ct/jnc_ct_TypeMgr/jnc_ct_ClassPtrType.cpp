@@ -38,7 +38,7 @@ ClassPtrType::createSignature(
 
 	sl::String signature(stringTable[i], 2);
 	appendPtrTypeFlagSignature(&signature, flags);
-	signature += '&';
+	signature.appendCu('&');
 	signature += classType->getSignature();
 	return signature;
 }
@@ -51,13 +51,13 @@ ClassPtrType::createItemString(size_t index) {
 		sl::String string = m_targetType->getItemString(index);
 		sl::StringRef ptrTypeFlagString = getPtrTypeFlagString(m_flags);
 		if (!ptrTypeFlagString.isEmpty()) {
-			string += ' ';
+			string.appendCu(' ');
 			string += ptrTypeFlagString;
 		}
 
 		ClassPtrKind ptrKind = getPtrKind();
 		if (ptrKind != ClassPtrKind_Normal) {
-			string += ' ';
+			string.appendCu(' ');
 			string += getClassPtrKindString(ptrKind);
 		}
 

@@ -833,7 +833,7 @@ Property::createItemString(size_t index) {
 	sl::String synopsis = m_type->getReturnType()->getTypeStringPrefix();
 	sl::StringRef typeModifierString = m_type->getShortType()->getTypeModifierString();
 	if (!typeModifierString.isEmpty()) {
-		synopsis += ' ';
+		synopsis.appendCu(' ');
 		synopsis += typeModifierString;
 	}
 

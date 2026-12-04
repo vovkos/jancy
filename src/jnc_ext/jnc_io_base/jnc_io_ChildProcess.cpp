@@ -169,7 +169,7 @@ buildEnvironmentBlock(
 	StdMapEntry* entry = environment->m_map.getHead();
 	for (; entry; entry = entry->getNext()) {
 		variableDef = entry->m_key.format_v();
-		variableDef += L'=';
+		variableDef.appendCu(L'=');
 		variableDef += entry->m_value.format_v();
 
 		block->append(variableDef.cp(), variableDef.getLength());
@@ -247,7 +247,7 @@ buildEnvpArray(
 
 		sl::StringRef string = entry->m_key.format_v();
 		block->append(string.cp(), string.getLength());
-		block->append('=');
+		block->appendCu('=');
 
 		string = entry->m_value.format_v();
 		block->append(string.cp(), string.getLength());

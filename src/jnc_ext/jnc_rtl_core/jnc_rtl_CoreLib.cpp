@@ -694,7 +694,7 @@ prepareFormatString(
 	const char* defaultType
 ) {
 	if (!fmtSpecifier) {
-		formatString->copy('%');
+		formatString->copyCu('%');
 		formatString->append(defaultType);
 		return;
 	}
@@ -702,7 +702,7 @@ prepareFormatString(
 	formatString->clear();
 
 	if (fmtSpecifier[0] != '%')
-		formatString->copy('%');
+		formatString->copyCu('%');
 
 	formatString->append(fmtSpecifier);
 

@@ -29,7 +29,7 @@ PropertyType::createSignature(
 	*string = "Y";
 
 	if (flags & PropertyTypeFlag_Bindable)
-		*string += 'b';
+		string->appendCu('b');
 
 	*string += getterType->getSignature();
 
@@ -92,7 +92,7 @@ PropertyType::createItemString(size_t index) {
 		sl::String string = returnType->getItemString(index);
 		sl::StringRef modifierString = getTypeModifierString();
 		if (!modifierString.isEmpty()) {
-			string += ' ';
+			string.appendCu(' ');
 			string += modifierString;
 		}
 

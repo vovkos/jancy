@@ -683,7 +683,7 @@ inline
 sl::StringRef
 ModuleItemDecl::createSynopsisImpl(ModuleItem* item) const {
 	sl::String synopsis = getModuleItemKindString(item->getItemKind());
-	synopsis += ' ';
+	synopsis.appendCu(' ');
 	synopsis += item->getItemName();
 	return synopsis;
 }

@@ -117,13 +117,13 @@ getPtrTypeFlagString(uint_t flags) {
 	sl::String string = string0;
 	while (flags) {
 		flag = getFirstFlag<PtrTypeFlag>(flags);
-		string += ' ';
+		string.appendCu(' ');
 		string += getPtrTypeFlagString(flag);
 		flags &= ~flag;
 	}
 
 	if (constKind) {
-		string += ' ';
+		string.appendCu(' ');
 		string += getConstKindString(constKind);
 	}
 
@@ -761,10 +761,10 @@ NamedType::createItemString(size_t index) {
 	}
 
 	static const sl::StringRef typeKindStringTable[] = {
-		"enum",            // TypeKind_Enum,
-		"struct",          // TypeKind_Struct,
-		"union",           // TypeKind_Union,
-		"class",           // TypeKind_Class,
+		"enum",   // TypeKind_Enum,
+		"struct", // TypeKind_Struct,
+		"union",  // TypeKind_Union,
+		"class",  // TypeKind_Class,
 	};
 
 	sl::String synopsis;
@@ -773,7 +773,7 @@ NamedType::createItemString(size_t index) {
 	case TypeKind_Enum:
 		synopsis = getEnumTypeFlagString(m_flags);
 		if (!synopsis.isEmpty())
-			synopsis += ' ';
+			synopsis.appendCu(' ');
 		break;
 
 	case TypeKind_Class:
@@ -786,7 +786,7 @@ NamedType::createItemString(size_t index) {
 	ASSERT(i < countof(typeKindStringTable));
 
 	synopsis += typeKindStringTable[i];
-	synopsis += ' ';
+	synopsis.appendCu(' ');
 	synopsis += getItemName();
 	return synopsis;
 }
@@ -807,9 +807,9 @@ NamedType::prepareSignature() {
 	const sl::StringRef& linkId = getLinkId();
 	sl::String signature;
 	signature.reserve(linkId.getLength() + 2);
-	signature = prefixTable[i];
+	signature.copyCu(prefixTable[i]);
 	signature += linkId;
-	signature += '$';
+	signature.appendCu('$');
 	m_signature = std::move(signature);
 	m_flags |= TypeFlag_SignatureFinal;
 }

@@ -167,7 +167,7 @@ ExtensionLibMgr::loadDynamicLib(const sl::StringRef& filePath) {
 		if (filePath.isSuffix(jncxExt))
 			dynamicLibFilePath.chop(lengthof(jncxExt));
 
-		dynamicLibFilePath += '-';
+		dynamicLibFilePath.appendCu('-');
 		dynamicLibFilePath += AXL_CPU_STRING;
 		dynamicLibFilePath += binExt;
 

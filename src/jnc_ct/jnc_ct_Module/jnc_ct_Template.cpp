@@ -23,19 +23,19 @@ namespace ct {
 
 size_t
 TemplateInstance::appendArgLinkId(sl::String* string) const {
-	*string += '<';
+	string->appendCu('<');
 
 	size_t argCount = m_argArray.getCount();
 	for (size_t i = 0; i < argCount; i++)
 		*string += m_argArray[i]->getSignature();
 
-	*string += '>';
+	string->appendCu('>');
 	return string->getLength();
 }
 
 size_t
 TemplateInstance::appendArgString(sl::String* string) const {
-	*string += '<';
+	string->appendCu('<');
 
 	*string += m_argArray[0]->getTypeString();
 	size_t argCount = m_argArray.getCount();
@@ -44,7 +44,7 @@ TemplateInstance::appendArgString(sl::String* string) const {
 		*string += m_argArray[i]->getTypeString();
 	}
 
-	*string += '>';
+	string->appendCu('>');
 	return string->getLength();
 }
 
@@ -352,7 +352,7 @@ Template::createItemString(size_t index) {
 			string = "typedef ";
 
 		string += deductionType->getTypeStringPrefix();
-		string += ' ';
+		string.appendCu(' ');
 		string += getItemName();
 		string += deductionType->getTypeStringSuffix();
 		return string;
@@ -363,7 +363,7 @@ Template::createItemString(size_t index) {
 	}
 
 	sl::String string = createQualifiedNameImpl();
-	string += '<';
+	string.appendCu('<');
 
 	size_t count = m_argArray.getCount();
 	ASSERT(count);
@@ -374,7 +374,7 @@ Template::createItemString(size_t index) {
 		string += m_argArray[i]->getName();
 	}
 
-	string += '>';
+	string.appendCu('>');
 	return string;
 }
 

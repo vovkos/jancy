@@ -213,7 +213,7 @@ HidDbZipLoader::open(const sl::StringRef& fileName) {
 
 	m_fileName = "hid-00-usage-page-dir.ini";
 	m_path = fileName;
-	m_path.append(':');
+	m_path.appendCu(':');
 	m_path.append(m_fileName);
 	return true;
 }

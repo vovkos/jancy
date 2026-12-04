@@ -73,7 +73,7 @@ getTypeModifierString(uint_t modifiers) {
 	sl::String string = string0;
 	while (modifiers) {
 		modifier = getFirstFlag<TypeModifier>(modifiers);
-		string += ' ';
+		string.appendCu(' ');
 		string += getTypeModifierString(modifier);
 		modifiers &= ~modifier;
 	}

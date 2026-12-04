@@ -73,7 +73,7 @@ ModuleItemPos::createQualifiedName(const sl::StringRef& name) const {
 	if (name.isEmpty())
 		string += ".(unnamed)";
 	else {
-		string += '.';
+		string.appendCu('.');
 		string += name;
 	}
 
@@ -98,7 +98,7 @@ ModuleItemDecl::createLinkIdImpl(Module* module) const {
 				m_name;
 
 	sl::String linkId = parentLinkId;
-	linkId += '.';
+	linkId.appendCu('.');
 	linkId += m_name.isEmpty() ?
 		module->createUniqueName("unnamed") :
 		m_name[0] == '!' ?
@@ -121,7 +121,7 @@ ModuleItemDecl::createQualifiedNameImpl() const {
 	if (m_name.isEmpty())
 		string += ".(unnamed)";
 	else {
-		string += '.';
+		string.appendCu('.');
 		string += m_name;
 	}
 
@@ -140,12 +140,12 @@ ModuleItemDecl::createSynopsisImpl(
 
 	sl::String synopsis;
 	synopsis = type->getTypeStringPrefix();
-	synopsis += ' ';
+	synopsis.appendCu(' ');
 
 	sl::StringRef ptrTypeFlagsString = getPtrTypeFlagString(ptrTypeFlags);
 	if (!ptrTypeFlagsString.isEmpty()) {
 		synopsis += ptrTypeFlagsString;
-		synopsis += ' ';
+		synopsis.appendCu(' ');
 	}
 
 	synopsis += item->getItemName();

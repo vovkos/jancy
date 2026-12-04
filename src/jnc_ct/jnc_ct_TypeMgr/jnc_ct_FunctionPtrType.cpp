@@ -56,7 +56,7 @@ FunctionPtrType::createSignature(
 
 	sl::String signature(stringTable[i], 2);
 	appendPtrTypeFlagSignature(&signature, flags);
-	signature += '&';
+	signature.appendCu('&');
 	signature += functionType->getSignature();
 	return signature;
 }
@@ -68,13 +68,13 @@ FunctionPtrType::getTypeModifierString() {
 	sl::StringRef ptrTypeFlagString = getPtrTypeFlagString(m_flags);
 	if (!ptrTypeFlagString.isEmpty()) {
 		string += ptrTypeFlagString;
-		string += ' ';
+		string.appendCu(' ');
 	}
 
 	FunctionPtrKind ptrKind = getPtrKind();
 	if (ptrKind != FunctionPtrKind_Normal) {
 		string += getFunctionPtrKindString(ptrKind);
-		string += ' ';
+		string.appendCu(' ');
 	}
 
 	if (!string.isEmpty())
@@ -91,7 +91,7 @@ FunctionPtrType::createItemString(size_t index) {
 		sl::String string = m_targetType->getItemString(index);
 		sl::StringRef modifierString = getTypeModifierString();
 		if (!modifierString.isEmpty()) {
-			string += ' ';
+			string.appendCu(' ');
 			string += modifierString;
 		}
 

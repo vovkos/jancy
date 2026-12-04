@@ -48,7 +48,7 @@ getEnumTypeFlagString(uint_t flags) {
 	sl::String string = string0;
 	while (flags) {
 		flag = getFirstFlag<EnumTypeFlag>(flags);
-		string += ' ';
+		string.appendCu(' ');
 		string += getEnumTypeFlagString(flag);
 		flags &= ~flag;
 	}

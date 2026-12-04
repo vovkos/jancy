@@ -45,7 +45,7 @@ DataPtrType::createSignature(
 		signature.appendFormat(":%d:%d", bitOffset, bitOffset + bitCount);
 
 	appendPtrTypeFlagSignature(&signature, flags);
-	signature += '&';
+	signature.appendCu('&');
 	signature += targetType->getSignature();
 	return signature;
 }
@@ -68,13 +68,13 @@ DataPtrType::createItemString(size_t index) {
 		sl::String string = m_targetType->getItemString(index);
 		sl::StringRef ptrTypeFlagString = getPtrTypeFlagString(m_flags);
 		if (!ptrTypeFlagString.isEmpty()) {
-			string += ' ';
+			string.appendCu(' ');
 			string += ptrTypeFlagString;
 		}
 
 		DataPtrKind ptrKind = getPtrKind();
 		if (ptrKind != DataPtrKind_Normal) {
-			string += ' ';
+			string.appendCu(' ');
 			string += getDataPtrKindString(ptrKind);
 		}
 

@@ -330,7 +330,7 @@ Orphan::createItemString(size_t index) {
 		return parentName.isEmpty() ? declaratorName : parentName + '.' + declaratorName;
 
 	sl::String string = parentName.isEmpty() ? declaratorName : parentName + '.' + declaratorName;
-	string += '.';
+	string.appendCu('.');
 	string += getFunctionKindString(m_functionKind);
 	return string;
 }

@@ -35,7 +35,7 @@ Function::createLinkId() {
 		return name;
 
 	sl::String linkId = parentLinkId;
-	linkId += '.';
+	linkId.appendCu('.');
 	linkId += name;
 	return linkId;
 }
@@ -48,14 +48,14 @@ Function::createItemString(size_t index) {
 	m_type->ensureNoImports();
 
 	sl::String synopsis = m_type->getReturnType()->getTypeStringPrefix();
-	synopsis += ' ';
+	synopsis.appendCu(' ');
 	synopsis += getItemName();
 	synopsis += m_type->getShortType()->getTypeStringSuffix();
 	m_type->getReturnType()->getTypeStringSuffix();
 
 	ConstKind thisConstKind = getConstKindFromFlags(m_type->getThisArgType()->getFlags());
 	if (thisConstKind) {
-		synopsis += ' ';
+		synopsis.appendCu(' ');
 		synopsis += getConstKindString(thisConstKind);
 	}
 

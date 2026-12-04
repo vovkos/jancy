@@ -75,7 +75,7 @@ getConstTypeString(Type* type) {
 
 	const sl::String& suffix = type->getTypeStringSuffix();
 	if (!suffix.isEmpty()) {
-		string += ' ';
+		string.appendCu(' ');
 		string += suffix;
 	}
 

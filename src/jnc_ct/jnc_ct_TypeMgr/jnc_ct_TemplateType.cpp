@@ -160,11 +160,11 @@ TemplatePtrType::createItemString(size_t index) {
 	case TypeStringKind_DoxyLinkedTextPrefix: {
 		sl::String string = m_baseType->getItemString(index);
 		if (m_typeModifiers) {
-			string += ' ';
+			string.appendCu(' ');
 			string += getTypeModifierString(m_typeModifiers);
 		}
 
-		string += '*';
+		string.appendCu('*');
 		return string;
 		}
 
@@ -201,7 +201,7 @@ TemplateIntModType::createItemString(size_t index) {
 	case TypeStringKind_Prefix:
 	case TypeStringKind_DoxyLinkedTextPrefix: {
 		sl::String string = getTypeModifierString(m_typeModifiers);
-		string += ' ';
+		string.appendCu(' ');
 		string += m_baseType->getItemString(index);
 		return string;
 		}

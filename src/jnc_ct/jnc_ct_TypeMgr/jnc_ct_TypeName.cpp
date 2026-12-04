@@ -28,10 +28,10 @@ TypeName::createSignature(
 	sl::StringRef parentSignature = parentNamespace->getDeclItem()->getLinkId();
 	signature += parentSignature;
 	if (!parentSignature.isEmpty())
-		signature += ':'; // distinguish between types anchored at differen parent namespaces
+		signature.appendCu(':'); // distinguish between types anchored at differen parent namespaces
 
 	name.appendFullName(&signature);
-	signature += '$';
+	signature.appendCu('$');
 	return signature;
 }
 
@@ -42,7 +42,7 @@ TypeName::createTypeString(const sl::StringRef& prefix) {
 	sl::StringRef parentName = m_parentNamespace->getDeclItem()->getItemName();
 	if (!parentName.isEmpty()) {
 		string += parentName;
-		string += '.';
+		string.appendCu('.');
 	}
 
 	string += m_name.getFullName();

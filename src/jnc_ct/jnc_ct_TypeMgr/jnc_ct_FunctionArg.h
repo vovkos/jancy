@@ -76,7 +76,7 @@ FunctionArg::appendArgString(sl::String* string) {
 	if (m_storageKind == StorageKind_This)
 		*string += " this";
 	else if (!m_name.isEmpty()) {
-		*string += ' ';
+		string->appendCu(' ');
 		*string += m_name;
 	}
 
