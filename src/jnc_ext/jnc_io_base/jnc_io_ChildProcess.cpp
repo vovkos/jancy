@@ -247,7 +247,7 @@ buildEnvpArray(
 
 		sl::StringRef string = entry->m_key.format_v();
 		block->append(string.cp(), string.getLength());
-		block->appendCu('=');
+		block->append('=');
 
 		string = entry->m_value.format_v();
 		block->append(string.cp(), string.getLength());
