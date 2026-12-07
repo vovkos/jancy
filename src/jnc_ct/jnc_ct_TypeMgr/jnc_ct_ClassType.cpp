@@ -95,7 +95,6 @@ ClassType::addMethod(Function* function) {
 		return err::fail("invalid storage specifier '%s' for method member", getStorageKindString(storageKind));
 	}
 
-	sl::Array<FunctionArg*> argArray;
 	Function** targetFunction = NULL;
 	OverloadableFunction* targetOverloadableFunction = NULL;
 	size_t overloadIdx;
@@ -148,16 +147,14 @@ ClassType::addMethod(Function* function) {
 		break;
 
 	case FunctionKind_Getter:
-		argArray = function->getType()->getArgArray();
-		if (argArray.getCount() < 2)
+		if (function->getType()->getArgArray().getCount() < 2)
 			return err::fail("indexer property getter should take at least one index argument");
 
 		targetFunction = &ensureIndexerProperty()->m_getter;
 		break;
 
 	case FunctionKind_Setter:
-		argArray = function->getType()->getArgArray();
-		if (argArray.getCount() < 3)
+		if (function->getType()->getArgArray().getCount() < 3)
 			return err::fail("indexer property setter should take at least one index argument");
 
 		targetOverloadableFunction = &ensureIndexerProperty()->m_setter;
