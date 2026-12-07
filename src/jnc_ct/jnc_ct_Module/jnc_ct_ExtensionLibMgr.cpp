@@ -197,10 +197,12 @@ ExtensionLibMgr::loadDynamicLib(const sl::StringRef& filePath) {
 		size_t count = forcedImportIdxArray.getCount();
 		for (size_t i = 0; i < count; i++) {
 			size_t j = forcedImportIdxArray[i];
-			sl::Array<char> contents;
-			entry->m_zipReader.extractFileToMem(j, &contents);
-			sl::StringRef source(contents.getHdr(), contents.cp(), contents.getCount());
-			m_module->m_importMgr.addImport(entry->m_lib, NULL, source);
+			sl::String contents;
+			result = entry->m_zipReader.extractFileToMem(j, &contents);
+			if (!result)
+				return false;
+
+			m_module->m_importMgr.addImport(entry->m_lib, NULL, contents);
 		}
 
 		return true;
@@ -283,28 +285,25 @@ ExtensionLibMgr::findItem(
 	return findResult;
 }
 
-bool
-ExtensionLibMgr::findSourceFileContents(
-	const sl::StringRef& fileName,
-	ExtensionLib** lib,
-	sl::StringRef* contents
-) {
+FindExtensionSourceResult
+ExtensionLibMgr::findSource(const sl::StringRef& fileName) {
 	sl::StringHashTableIterator<SourceFile*> it = m_sourceFileMap.find(fileName);
 	if (!it)
-		return false;
+		return FindExtensionSourceResultKind_NotFound;
 
 	SourceFile* file = it->m_value;
 	if (file->m_zipIndex != -1) {
-		sl::Array<char> contents;
-		file->m_zipReader->extractFileToMem(file->m_zipIndex, &contents);
-		file->m_contents = sl::StringRef(contents.getHdr(), contents.cp(), contents.getCount());
+		sl::String contents;
+		bool result = file->m_zipReader->extractFileToMem(file->m_zipIndex, &contents);
+		if (!result)
+			return FindExtensionSourceResultKind_Error;
+
+		file->m_contents = contents;
 		file->m_zipReader = NULL;
 		file->m_zipIndex = -1;
 	}
 
-	*lib = file->m_lib;
-	*contents = file->m_contents;
-	return true;
+	return FindExtensionSourceResult(file->m_lib, file->m_contents);
 }
 
 void

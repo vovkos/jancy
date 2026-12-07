@@ -19,6 +19,44 @@ namespace ct {
 
 //..............................................................................
 
+enum FindExtensionSourceResultKind {
+	FindExtensionSourceResultKind_Error    = -1,
+	FindExtensionSourceResultKind_NotFound = 0,
+	FindExtensionSourceResultKind_Found    = 1,
+};
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+struct FindExtensionSourceResult {
+	FindExtensionSourceResultKind m_resultKind;
+	ExtensionLib* m_lib;
+	sl::StringRef m_contents;
+
+	FindExtensionSourceResult(FindExtensionSourceResultKind resultKind) {
+		m_resultKind = resultKind;
+		m_lib = NULL;
+	}
+
+	FindExtensionSourceResult(
+		ExtensionLib* lib,
+		const sl::StringRef& contents
+	);
+};
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+inline
+FindExtensionSourceResult::FindExtensionSourceResult(
+	ExtensionLib* lib,
+	const sl::StringRef& contents
+) {
+	m_resultKind = FindExtensionSourceResultKind_Found;
+	m_lib = lib;
+	m_contents = contents;
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
 class ExtensionLibMgr {
 protected:
 	struct SourceFile: sl::ListLink {
@@ -119,12 +157,8 @@ public:
 		size_t cacheSlot
 	);
 
-	bool
-	findSourceFileContents(
-		const sl::StringRef& fileName,
-		ExtensionLib** lib,
-		sl::StringRef* contents
-	);
+	FindExtensionSourceResult
+	findSource(const sl::StringRef& fileName);
 
 	void
 	addSource(

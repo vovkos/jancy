@@ -51,13 +51,15 @@ ImportMgr::addImport(const sl::StringRef& fileName) {
 
 	// source. search extension libs first
 
-	ExtensionLib* lib;
-	sl::StringRef source;
-	bool isFound = m_module->m_extensionLibMgr.findSourceFileContents(fileName, &lib, &source);
-	if (isFound) {
-		addImport(lib, fileName, source);
+	FindExtensionSourceResult findSourceResult = m_module->m_extensionLibMgr.findSource(fileName);
+	switch (findSourceResult.m_resultKind) {
+	case FindExtensionSourceResultKind_Error:
+		return false;
+
+	case FindExtensionSourceResultKind_Found:
+		addImport(findSourceResult.m_lib, fileName, findSourceResult.m_contents);
 		return true;
-	}
+	};
 
 	// not found, now search the file system
 
