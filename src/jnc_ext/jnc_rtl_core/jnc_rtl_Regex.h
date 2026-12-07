@@ -264,10 +264,7 @@ public:
 
 	size_t
 	JNC_CDECL
-	save(StdBuffer* buffer_jnc) {
-		sl::Array<char> buffer_axl = m_regex->save();
-		return buffer_jnc->copy(buffer_axl.cp(), buffer_axl.getCount());
-	}
+	save(StdBuffer* buffer_jnc);
 
 	// execution
 

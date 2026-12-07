@@ -99,20 +99,6 @@ buildWebSocketFrame(
 	size_t size
 );
 
-inline
-sl::Array<char>
-buildWebSocketFrame(
-	WebSocketFrameOpcode opcode,
-	bool isFinal,
-	bool isMasked,
-	const void* p,
-	size_t size
-) {
-	sl::Array<char> buffer;
-	buildWebSocketFrame(&buffer, opcode, isFinal, isMasked, p, size);
-	return buffer;
-}
-
 //..............................................................................
 
 } // namespace io

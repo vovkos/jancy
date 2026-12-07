@@ -339,6 +339,14 @@ Regex::load(
 	return result;
 }
 
+size_t
+JNC_CDECL
+Regex::save(StdBuffer* buffer_jnc) {
+	sl::Array<char> buffer_axl;
+	m_regex->save(&buffer_axl);
+	return buffer_jnc->copy(buffer_axl.cp(), buffer_axl.getCount());
+}
+
 re2::ExecResult
 JNC_CDECL
 Regex::exec(

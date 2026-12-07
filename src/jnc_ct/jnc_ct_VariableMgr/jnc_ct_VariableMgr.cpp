@@ -682,7 +682,8 @@ Variable*
 VariableMgr::createStaticRegexVariable(const re2::Regex& regex) {
 	// serialize regex into arrray
 
-	sl::Array<char> regexStorage = regex.save();
+	sl::Array<char> regexStorage;
+	regex.save(&regexStorage);
 
 	Value storageSizeValue;
 	storageSizeValue.setConstSizeT(regexStorage.getCount(), m_module);

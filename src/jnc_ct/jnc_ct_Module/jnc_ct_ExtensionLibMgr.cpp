@@ -197,7 +197,8 @@ ExtensionLibMgr::loadDynamicLib(const sl::StringRef& filePath) {
 		size_t count = forcedImportIdxArray.getCount();
 		for (size_t i = 0; i < count; i++) {
 			size_t j = forcedImportIdxArray[i];
-			sl::Array<char> contents = entry->m_zipReader.extractFileToMem(j);
+			sl::Array<char> contents;
+			entry->m_zipReader.extractFileToMem(j, &contents);
 			sl::StringRef source(contents.getHdr(), contents.cp(), contents.getCount());
 			m_module->m_importMgr.addImport(entry->m_lib, NULL, source);
 		}
@@ -294,7 +295,8 @@ ExtensionLibMgr::findSourceFileContents(
 
 	SourceFile* file = it->m_value;
 	if (file->m_zipIndex != -1) {
-		sl::Array<char> contents = file->m_zipReader->extractFileToMem(file->m_zipIndex);
+		sl::Array<char> contents;
+		file->m_zipReader->extractFileToMem(file->m_zipIndex, &contents);
 		file->m_contents = sl::StringRef(contents.getHdr(), contents.cp(), contents.getCount());
 		file->m_zipReader = NULL;
 		file->m_zipIndex = -1;
