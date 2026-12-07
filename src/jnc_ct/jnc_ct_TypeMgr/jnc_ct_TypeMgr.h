@@ -350,14 +350,14 @@ public:
 	getFunctionType(
 		CallConv* callConv,
 		Type* returnType,
-		const sl::Array<FunctionArg*>& argArray,
+		const sl::ArrayRef<FunctionArg*>& argArray,
 		uint_t flags = 0
 	);
 
 	FunctionType*
 	getFunctionType(
 		Type* returnType,
-		const sl::Array<FunctionArg*>& argArray,
+		const sl::ArrayRef<FunctionArg*>& argArray,
 		uint_t flags = 0
 	) {
 		return getFunctionType(m_callConvArray[CallConvKind_Default], returnType, argArray, flags);
@@ -365,7 +365,7 @@ public:
 
 	FunctionType*
 	getFunctionType(
-		const sl::Array<FunctionArg*>& argArray,
+		const sl::ArrayRef<FunctionArg*>& argArray,
 		uint_t flags = 0
 	) {
 		return getFunctionType(
@@ -414,14 +414,14 @@ public:
 	createUserFunctionType(
 		CallConv* callConv,
 		Type* returnType,
-		const sl::Array<FunctionArg*>& argArray,
+		const sl::ArrayRef<FunctionArg*>& argArray,
 		uint_t flags = 0
 	);
 
 	FunctionType*
 	createUserFunctionType(
 		Type* returnType,
-		const sl::Array<FunctionArg*>& argArray,
+		const sl::ArrayRef<FunctionArg*>& argArray,
 		uint_t flags = 0
 	) {
 		return createUserFunctionType(m_callConvArray[CallConvKind_Default], returnType, argArray, flags);
@@ -429,7 +429,7 @@ public:
 
 	FunctionType*
 	createUserFunctionType(
-		const sl::Array<FunctionArg*>& argArray,
+		const sl::ArrayRef<FunctionArg*>& argArray,
 		uint_t flags = 0
 	) {
 		return createUserFunctionType(
@@ -476,14 +476,14 @@ public:
 	createIndexedPropertyType(
 		CallConv* callConv,
 		Type* returnType,
-		const sl::Array<FunctionArg*>& argArray,
+		const sl::ArrayRef<FunctionArg*>& argArray,
 		uint_t flags = 0
 	);
 
 	PropertyType*
 	createIndexedPropertyType(
 		Type* returnType,
-		const sl::Array<FunctionArg*>& argArray,
+		const sl::ArrayRef<FunctionArg*>& argArray,
 		uint_t flags = 0
 	) {
 		return createIndexedPropertyType(NULL, returnType, argArray, flags);

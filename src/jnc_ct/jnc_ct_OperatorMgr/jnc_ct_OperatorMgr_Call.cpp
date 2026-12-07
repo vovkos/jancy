@@ -209,7 +209,7 @@ OperatorMgr::callOperator(
 		sl::Array<Type*> argTypeArray;
 		result = templ->deduceArgs(
 			&argTypeArray,
-			closure ? closure->getTemplateArgArray() : sl::Array<Type*>(),
+			closure ? closure->getTemplateArgArray() : sl::ArrayRef<Type*>(),
 			*argValueList
 		);
 

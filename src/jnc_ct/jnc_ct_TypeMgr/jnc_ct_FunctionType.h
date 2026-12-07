@@ -251,7 +251,7 @@ protected:
 	FunctionType*
 	getDualType(
 		Type* returnType,
-		const sl::Array<FunctionArg*>& argArray
+		const sl::ArrayRef<FunctionArg*>& argArray
 	);
 
 	bool

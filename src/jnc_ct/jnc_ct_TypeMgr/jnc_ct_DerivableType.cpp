@@ -317,7 +317,7 @@ DerivableType::parseBody() {
 
 template <typename T>
 bool
-ensureArrayNoImports(const sl::Array<T*>& array) {
+ensureArrayNoImports(const sl::ArrayRef<T*>& array) {
 	size_t count = array.getCount();
 	for (size_t i = 0; i < count; i++) {
 		bool result = array[i]->getType()->ensureNoImports();

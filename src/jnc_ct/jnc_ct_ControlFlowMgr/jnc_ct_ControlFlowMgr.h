@@ -249,7 +249,7 @@ public:
 	Function*
 	createOnEventHandler(
 		const lex::LineCol& pos,
-		const sl::Array<FunctionArg*>& argArray
+		const sl::ArrayRef<FunctionArg*>& argArray
 	);
 
 	bool

@@ -122,7 +122,7 @@ FunctionType::resolveImports() {
 FunctionType*
 FunctionType::getDualType(
 	Type* returnType,
-	const sl::Array<FunctionArg*>& argArray
+	const sl::ArrayRef<FunctionArg*>& argArray
 ) {
 	return (m_flags & ModuleItemFlag_User) ?
 		m_module->m_typeMgr.createUserFunctionType(

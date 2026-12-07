@@ -595,7 +595,7 @@ FunctionType*
 TypeMgr::getFunctionType(
 	CallConv* callConv,
 	Type* returnType,
-	const sl::Array<FunctionArg*>& argArray,
+	const sl::ArrayRef<FunctionArg*>& argArray,
 	uint_t flags
 ) {
 	ASSERT(callConv && returnType);
@@ -637,7 +637,7 @@ FunctionType*
 TypeMgr::createUserFunctionType(
 	CallConv* callConv,
 	Type* returnType,
-	const sl::Array<FunctionArg*>& argArray,
+	const sl::ArrayRef<FunctionArg*>& argArray,
 	uint_t flags
 ) {
 	ASSERT(callConv && returnType);
@@ -805,7 +805,7 @@ PropertyType*
 TypeMgr::createIndexedPropertyType(
 	CallConv* callConv,
 	Type* returnType,
-	const sl::Array<FunctionArg*>& argArray,
+	const sl::ArrayRef<FunctionArg*>& argArray,
 	uint_t flags
 ) {
 	FunctionType* getterType = createUserFunctionType(callConv, returnType, argArray);

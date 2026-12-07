@@ -309,7 +309,7 @@ public:
 	);
 
 	void
-	addStaticRootVariables(const sl::Array<ct::Variable*>& variableArray) {
+	addStaticRootVariables(const sl::ArrayRef<ct::Variable*>& variableArray) {
 		addStaticRootVariables(variableArray, variableArray.getCount());
 	}
 

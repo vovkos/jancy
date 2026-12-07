@@ -1238,7 +1238,7 @@ bool
 Parser::declareTemplate(
 	TypeKind typeKind,
 	const Token& nameToken,
-	const sl::Array<TemplateDeclType*>& baseTypeArray,
+	const sl::ArrayRef<TemplateDeclType*>& baseTypeArray,
 	sl::List<Token>* bodyTokenList
 ) {
 	Namespace* templNspace = m_module->m_namespaceMgr.getCurrentNamespace();
@@ -2532,7 +2532,7 @@ StructType*
 Parser::createStructType(
 	const lex::LineCol& pos,
 	const sl::StringRef& name,
-	const sl::Array<Type*>& baseTypeArray
+	const sl::ArrayRef<Type*>& baseTypeArray
 ) {
 	bool result;
 
@@ -2578,7 +2578,7 @@ ClassType*
 Parser::createClassType(
 	const lex::LineCol& pos,
 	const sl::StringRef& name,
-	const sl::Array<Type*>& baseTypeArray,
+	const sl::ArrayRef<Type*>& baseTypeArray,
 	uint_t flags
 ) {
 	bool result;

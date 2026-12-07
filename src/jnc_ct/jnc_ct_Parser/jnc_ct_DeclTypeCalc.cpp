@@ -449,7 +449,7 @@ DeclTypeCalc::prepareReturnType(Type* type) {
 bool
 DeclTypeCalc::instantiateFunctionArgArray(
 	sl::Array<FunctionArg*>* dstArgArray,
-	const sl::Array<FunctionArg*>& srcArgArray
+	const sl::ArrayRef<FunctionArg*>& srcArgArray
 ) {
 	size_t argCount = srcArgArray.getCount();
 	dstArgArray->setCount(argCount);

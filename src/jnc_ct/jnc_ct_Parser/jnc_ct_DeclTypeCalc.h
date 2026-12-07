@@ -135,7 +135,7 @@ protected:
 	bool
 	instantiateFunctionArgArray(
 		sl::Array<FunctionArg*>* dstArgArray,
-		const sl::Array<FunctionArg*>& srcArgArray
+		const sl::ArrayRef<FunctionArg*>& srcArgArray
 	);
 };
 

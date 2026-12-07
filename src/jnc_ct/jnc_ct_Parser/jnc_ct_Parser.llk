@@ -479,7 +479,7 @@ protected:
 	declareTemplate(
 		TypeKind typeKind,
 		const Token& nameToken,
-		const sl::Array<TemplateDeclType*>& baseTypeArray,
+		const sl::ArrayRef<TemplateDeclType*>& baseTypeArray,
 		sl::List<Token>* bodyTokenList
 	);
 
@@ -555,7 +555,7 @@ protected:
 	createStructType(
 		const lex::LineCol& pos,
 		const sl::StringRef& name,
-		const sl::Array<Type*>& baseTypeArray
+		const sl::ArrayRef<Type*>& baseTypeArray
 	);
 
 	UnionType*
@@ -568,7 +568,7 @@ protected:
 	createClassType(
 		const lex::LineCol& pos,
 		const sl::StringRef& name,
-		const sl::Array<Type*>& baseTypeArray,
+		const sl::ArrayRef<Type*>& baseTypeArray,
 		uint_t flags = 0
 	);
 
