@@ -315,26 +315,17 @@ using namespace axl;
 //..............................................................................
 
 #include "jnc_Pch.h"
+#include "axl_sl_StlConversions.h"
 
-// converstions for axl::sl::StringRef
+// AXL <-> LLVM conversions
 
-AXL_SELECT_ANY struct ToStl* toStl;
-AXL_SELECT_ANY struct ToLlvm* toLlvm;
-
-inline
-std::string
-operator >> (
-	const sl::StringRef& string,
-	const ToStl*
-) {
-	return std::string(string.cp(), string.getLength());
-}
+AXL_SELECT_ANY struct ToLlvm {} toLlvm;
 
 inline
 llvm::StringRef
 operator >> (
 	const sl::StringRef& string,
-	const ToLlvm*
+	ToLlvm
 ) {
 	return llvm::StringRef(string.cp(), string.getLength());
 }
@@ -343,7 +334,7 @@ inline
 sl::String
 operator >> (
 	const llvm::StringRef& string,
-	const ToAxl*
+	ToAxl
 ) {
 	return sl::String(string.data(), string.size());
 }
@@ -354,7 +345,7 @@ inline
 err::Error
 operator >> (
 	llvm::Error&& error,
-	const ToAxl*
+	ToAxl
 ) {
 	return err::Error(llvm::toString(std::move(error)).c_str());
 }

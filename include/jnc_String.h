@@ -183,7 +183,7 @@ const String g_nullString = jnc_g_nullString;
 #ifdef _AXL_SL_STRING_H
 inline
 axl::sl::StringRef
-operator >> (jnc::String string, struct ToAxl*) {
+operator >> (jnc::String string, ToAxl) {
 	return string.m_ptr_sz.m_p ?
 		axl::sl::StringRef((char*)string.m_ptr_sz.m_p, string.m_length, true) :
 		axl::sl::StringRef((char*)string.m_ptr.m_p, string.m_length);
