@@ -71,7 +71,6 @@ protected:
 
 	struct Transfer: sl::ListLink {
 		axl::io::UsbMonTransferHdr m_hdr;
-		sl::Array<axl::io::UsbMonIsoPacket> m_isoPacketArray;
 		sl::Array<char> m_data;
 	};
 

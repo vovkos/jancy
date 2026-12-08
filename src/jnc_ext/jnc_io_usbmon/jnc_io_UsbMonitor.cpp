@@ -242,9 +242,6 @@ UsbMonitor::parseCompletedTransfersOnly_l(
 				transfer->m_hdr = *hdr;
 				transfer->m_data.clear();
 
-				if (hdr->m_transferType == LIBUSB_TRANSFER_TYPE_ISOCHRONOUS)
-					transfer->m_isoPacketArray = parser->getIsoPacketArray();
-
 				m_transferTracker->m_activeTransferMap.add(hdr->m_id, transfer);
 				m_transferTracker->m_activeTransferList.insertTail(transfer);
 				context->m_transfer = transfer;
@@ -267,6 +264,8 @@ UsbMonitor::parseCompletedTransfersOnly_l(
 
 				Transfer* transfer = it->m_value;
 				transfer->m_hdr.m_status = hdr->m_status;
+				if (hdr->m_transferType == LIBUSB_TRANSFER_TYPE_ISOCHRONOUS)
+					transfer->m_hdr.m_isoHdr = hdr->m_isoHdr;
 				ASSERT(transfer->m_hdr.m_capturedDataSize == transfer->m_data.getCount());
 
 				addToReadBuffer(&transfer->m_hdr, sizeof(axl::io::UsbMonTransferHdr));
