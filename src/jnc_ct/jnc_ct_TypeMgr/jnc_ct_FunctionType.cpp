@@ -151,12 +151,11 @@ FunctionType::calcFoldedDualType(
 	size_t count = m_argArray.getCount();
 	sl::Array<FunctionArg*> argArray;
 	argArray.setCount(count);
-	sl::Array<FunctionArg*>::Rwi rwi = argArray.rwi();
 
 	for (size_t i = 0; i < count; i++) {
 		FunctionArg* arg = m_argArray[i];
 		Type* argType = arg->getType();
-		rwi[i] = (argType->getFlags() & TypeFlag_Dual) ?
+		argArray[i] = (argType->getFlags() & TypeFlag_Dual) ?
 			m_module->m_typeMgr.cloneFunctionArgOverrideType(arg, argType->foldDualType(accessKind, constKind)) :
 			arg;
 	}

@@ -212,7 +212,7 @@ DerivableType::addMethod(Function* function) {
 		if (i >= m_unaryOperatorArray.getCount())
 			m_unaryOperatorArray.setCountZeroConstruct(i + 1);
 
-		targetOverloadableFunction = &m_unaryOperatorArray.rwi()[i];
+		targetOverloadableFunction = &m_unaryOperatorArray[i];
 		break;
 		}
 
@@ -221,7 +221,7 @@ DerivableType::addMethod(Function* function) {
 		if (i >= m_binaryOperatorArray.getCount())
 			m_binaryOperatorArray.setCountZeroConstruct(i + 1);
 
-		targetOverloadableFunction = &m_binaryOperatorArray.rwi()[i];
+		targetOverloadableFunction = &m_binaryOperatorArray[i];
 		break;
 		}
 
@@ -410,7 +410,6 @@ DerivableType::calcDualConstType(
 
 	sl::Array<Type*> argArray;
 	argArray.setCount(argCount);
-	sl::Array<Type*>::Rwi rwi = argArray.rwi();
 	for (size_t i = 0; i < argCount; i++) {
 		Type* margType = commonBase.m_mtype->m_templateInstance->m_argArray[i];
 		Type* cargType = commonBase.m_ctype->m_templateInstance->m_argArray[i];
@@ -418,7 +417,7 @@ DerivableType::calcDualConstType(
 		if (!argType)
 			return NULL;
 
-		rwi[i] = argType;
+		argArray[i] = argType;
 	}
 
 	DerivableType* resultType = (DerivableType*)templ->instantiate(argArray);
@@ -581,10 +580,9 @@ DerivableType::combineOperatorArrays(
 		cmnCount = dstCount;
 	}
 
-	sl::Array<OverloadableFunction>::Rwi rwi = dstArray->rwi();
 	for (size_t i = 0; i < cmnCount; i++)
-		if (!rwi[i])
-			rwi[i] = srcArray[i];
+		if (!(*dstArray)[i])
+			(*dstArray)[i] = srcArray[i];
 }
 
 void
@@ -615,7 +613,7 @@ DerivableType::findBaseTypeTraverseImpl(
 		coord->m_offset = slot->m_offset;
 		coord->m_vtableIndex = slot->m_vtableIndex;
 		coord->m_llvmIndexArray.setCount(level + 1);
-		coord->m_llvmIndexArray.rwi()[level] = slot->m_llvmIndex;
+		coord->m_llvmIndexArray[level] = slot->m_llvmIndex;
 		return true;
 	}
 
@@ -629,7 +627,7 @@ DerivableType::findBaseTypeTraverseImpl(
 			if (coord) {
 				coord->m_offset += slot->m_offset;
 				coord->m_vtableIndex += slot->m_vtableIndex;
-				coord->m_llvmIndexArray.rwi()[level] = slot->m_llvmIndex;
+				coord->m_llvmIndexArray[level] = slot->m_llvmIndex;
 			}
 
 			return true;
@@ -737,7 +735,7 @@ DerivableType::findDirectChildItemTraverse(
 				if (findResult.m_item) {
 					if (coord && (coord->m_flags & MemberCoordFlag_Member)) {
 						coord->m_offset += field->m_offset;
-						coord->m_llvmIndexArray.rwi()[level] = field->m_llvmIndex;
+						coord->m_llvmIndexArray[level] = field->m_llvmIndex;
 
 						if (m_typeKind == TypeKind_Union) {
 							UnionCoord unionCoord;
@@ -777,7 +775,7 @@ DerivableType::findDirectChildItemTraverse(
 			if (findResult.m_item) {
 				if (coord && (coord->m_flags & MemberCoordFlag_Member) && level != nextLevel) {
 					coord->m_offset += slot->m_offset;
-					coord->m_llvmIndexArray.rwi()[level] = slot->m_llvmIndex;
+					coord->m_llvmIndexArray[level] = slot->m_llvmIndex;
 					coord->m_vtableIndex += slot->m_vtableIndex;
 				}
 

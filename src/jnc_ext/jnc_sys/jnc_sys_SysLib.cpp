@@ -79,7 +79,7 @@ setEnv(
 ) {
 #if (_AXL_OS_WIN)
 	char buffer[256];
-	sl::String envString(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::String envString(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	envString = (name >> toAxl) + '=' + (value >> toAxl);
 	_putenv(envString);
 #else

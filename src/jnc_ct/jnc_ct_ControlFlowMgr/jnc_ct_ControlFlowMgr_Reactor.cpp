@@ -65,13 +65,11 @@ ControlFlowMgr::leaveReactor() {
 
 	char buffer[256];
 	char buffer2[256];
-	sl::Array<BasicBlock*> blockArray(rc::BufKind_Stack, buffer, sizeof(buffer));
-	sl::Array<int64_t> caseIdArray(rc::BufKind_Stack, buffer2, sizeof(buffer2));
+	sl::Array<BasicBlock*> blockArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::Array<int64_t> caseIdArray(mem::StorageKind_Transient, buffer2, sizeof(buffer2));
 	blockArray.setCount(reactionCount);
 	caseIdArray.setCount(reactionCount);
 
-	sl::Array<BasicBlock*>::Rwi blockRwi = blockArray;
-	sl::Array<int64_t>::Rwi caseRwi = caseIdArray;
 
 	size_t caseCount = 0;
 	for (size_t i = 0; i < reactionCount; i++) {
@@ -79,8 +77,8 @@ ControlFlowMgr::leaveReactor() {
 		if (!block)
 			continue;
 
-		blockRwi[caseCount] = block;
-		caseRwi[caseCount] = i;
+		blockArray[caseCount] = block;
+		caseIdArray[caseCount] = i;
 		caseCount++;
 	}
 

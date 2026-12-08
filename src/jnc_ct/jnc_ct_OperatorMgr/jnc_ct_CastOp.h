@@ -162,7 +162,7 @@ CastOperator::constCastImpl(
 	Value* resultValue
 ) {
 	char buffer[256];
-	sl::Array<char> constData(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<char> constData(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	constData.setCount(type->getSize());
 
 	bool result = constCast(opValue, type, constData.p());

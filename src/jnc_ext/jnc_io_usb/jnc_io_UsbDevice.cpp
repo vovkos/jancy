@@ -178,12 +178,12 @@ UsbDevice::getStringDescriptor(
 	char buffer[256];
 
 	if (!langId) {
-		sl::String string(rc::BufKind_Stack, buffer, sizeof(buffer));
+		sl::String string(mem::StorageKind_Transient, buffer, sizeof(buffer));
 		self->m_device.getStringDescriptorAscii(&string, stringId);
 		return allocateString(string);
 	}
 
-	sl::String_utf16 string(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::String_utf16 string(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	self->m_device.getStringDescriptor(&string, stringId, langId);
 	return allocateString(string);
 }

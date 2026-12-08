@@ -424,7 +424,7 @@ SslSocket::sslReadWriteLoop() {
 	readBlock.setCount(Def_ReadBlockSize);
 
 	char buffer[256];
-	sl::Array<char> writeParams(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<char> writeParams(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	writeParams.setCount(sizeof(SocketAddress));
 
 	bool canReadSocket = true;

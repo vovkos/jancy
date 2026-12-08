@@ -46,8 +46,8 @@ OperatorMgr::createClosureObject(
 	char buffer1[256];
 	char buffer2[256];
 
-	sl::Array<Type*> closureArgTypeArray(rc::BufKind_Stack, buffer1, sizeof(buffer1));
-	sl::Array<size_t> closureMap(rc::BufKind_Stack, buffer2, sizeof(buffer2));
+	sl::Array<Type*> closureArgTypeArray(mem::StorageKind_Transient, buffer1, sizeof(buffer1));
+	sl::Array<size_t> closureMap(mem::StorageKind_Transient, buffer2, sizeof(buffer2));
 	size_t closureArgCount = 0;
 	size_t closureThisArgIdx = -1;
 
@@ -65,10 +65,8 @@ OperatorMgr::createClosureObject(
 			return err::fail("closure is too big for '%s'", srcFunctionType->getTypeString().sz());
 
 		closureArgTypeArray.setCount(closureArgCount);
-		sl::Array<Type*>::Rwi typeRwi = closureArgTypeArray;
 
 		closureMap.setCount(closureArgCount);
-		sl::Array<size_t>::Rwi mapRwi = closureMap;
 
 		sl::BoxIterator<Value> closureArgValue = closure->getArgValueList()->getHead();
 
@@ -78,8 +76,8 @@ OperatorMgr::createClosureObject(
 			if (closureArgValue->isEmpty())
 				continue;
 
-			typeRwi[j] = srcArgArray[i]->getType();
-			mapRwi[j] = i;
+			closureArgTypeArray[j] = srcArgArray[i]->getType();
+			closureMap[j] = i;
 			j++;
 		}
 

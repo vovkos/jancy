@@ -570,9 +570,8 @@ TypeMgr::getFunctionType(
 
 	sl::Array<FunctionArg*> argArray;
 	argArray.setCount(argCount);
-	sl::Array<FunctionArg*>::Rwi rwi = argArray;
 	for (size_t i = 0; i < argCount; i++)
-		rwi[i] = getSimpleFunctionArg(argTypeArray[i]);
+		argArray[i] = getSimpleFunctionArg(argTypeArray[i]);
 
 	FunctionType* type = new FunctionType;
 	type->m_module = m_module;
@@ -835,13 +834,12 @@ TypeMgr::getMemberPropertyType(
 	size_t setterTypeOverloadCount = propertyType->m_setterType.getOverloadCount();
 
 	char buffer[256];
-	sl::Array<FunctionType*> setterTypeOverloadArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<FunctionType*> setterTypeOverloadArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	setterTypeOverloadArray.setCount(setterTypeOverloadCount);
-	sl::Array<FunctionType*>::Rwi rwi = setterTypeOverloadArray;
 
 	for (size_t i = 0; i < setterTypeOverloadCount; i++) {
 		FunctionType* overloadType = propertyType->m_setterType.getOverload(i);
-		rwi[i] = getMemberMethodType(parentType, overloadType);
+		setterTypeOverloadArray[i] = getMemberMethodType(parentType, overloadType);
 	}
 
 	PropertyType* memberPropertyType = getPropertyType(
@@ -959,10 +957,9 @@ TypeMgr::getMulticastType(FunctionPtrType* functionPtrType) {
 	// overloaded operators
 
 	type->m_binaryOperatorArray.setCountZeroConstruct(BinOpKind_SubAssign + 1);
-	sl::Array<OverloadableFunction>::Rwi rwi = type->m_binaryOperatorArray;
-	rwi[BinOpKind_RefAssign] = type->m_methodArray[MulticastMethodKind_Setup];
-	rwi[BinOpKind_AddAssign] = type->m_methodArray[MulticastMethodKind_Add];
-	rwi[BinOpKind_SubAssign] = type->m_methodArray[MulticastMethodKind_Remove];
+	type->m_binaryOperatorArray[BinOpKind_RefAssign] = type->m_methodArray[MulticastMethodKind_Setup];
+	type->m_binaryOperatorArray[BinOpKind_AddAssign] = type->m_methodArray[MulticastMethodKind_Add];
+	type->m_binaryOperatorArray[BinOpKind_SubAssign] = type->m_methodArray[MulticastMethodKind_Remove];
 	type->m_callOperator = type->m_methodArray[MulticastMethodKind_Call];
 
 	// snapshot closure (snapshot is shared between weak and normal multicasts)

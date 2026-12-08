@@ -62,7 +62,7 @@ RegKey::read(
 	DataPtr typePtr
 ) {
 	char buffer[256];
-	sl::Array<byte_t> value(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<byte_t> value(mem::StorageKind_Transient, buffer, sizeof(buffer));
 
 	dword_t type;
 	size_t size = self->readImpl(&value, name >> toAxl, &type);
@@ -79,7 +79,7 @@ uint32_t
 JNC_CDECL
 RegKey::readDword(String name) {
 	char buffer[256];
-	sl::Array<byte_t> value(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<byte_t> value(mem::StorageKind_Transient, buffer, sizeof(buffer));
 
 	dword_t type;
 	size_t size = readImpl(&value, name >> toAxl, &type);
@@ -114,7 +114,7 @@ RegKey::readString(
 	String name
 ) {
 	char buffer[256];
-	sl::Array<byte_t> value(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<byte_t> value(mem::StorageKind_Transient, buffer, sizeof(buffer));
 
 	dword_t type;
 	size_t size = self->readImpl(&value, name >> toAxl, &type);
@@ -166,7 +166,7 @@ RegKey::createImpl(
 	close();
 
 	char buffer[256];
-	sl::String_w path_w(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::String_w path_w(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	path_w = path;
 
 	long result = ::RegCreateKeyExW(
@@ -193,7 +193,7 @@ RegKey::openImpl(
 	close();
 
 	char buffer[256];
-	sl::String_w path_w(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::String_w path_w(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	path_w = path;
 
 	long result = ::RegOpenKeyExW(
@@ -216,7 +216,7 @@ RegKey::readImpl(
 	dword_t size = 0;
 
 	char buffer_w[256];
-	sl::String_w name_w(rc::BufKind_Stack, buffer_w, sizeof(buffer_w));
+	sl::String_w name_w(mem::StorageKind_Transient, buffer_w, sizeof(buffer_w));
 	name_w = name;
 
 	long result = ::RegQueryValueExW(
@@ -258,7 +258,7 @@ RegKey::writeImpl(
 	size_t size
 ) {
 	char buffer[256];
-	sl::String_w name_w(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::String_w name_w(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	name_w = name;
 
 	long result = ::RegSetValueExW(

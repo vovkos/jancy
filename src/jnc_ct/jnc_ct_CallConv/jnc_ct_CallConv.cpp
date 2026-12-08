@@ -32,12 +32,11 @@ CallConv::prepareFunctionType(FunctionType* functionType) {
 	size_t argCount = argArray.getCount();
 
 	char buffer[256];
-	sl::Array<llvm::Type*> llvmArgTypeArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<llvm::Type*> llvmArgTypeArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	llvmArgTypeArray.setCount(argCount);
-	sl::Array<llvm::Type*>::Rwi rwi = llvmArgTypeArray;
 
 	for (size_t i = 0; i < argCount; i++)
-		rwi[i] = argArray[i]->getType()->getLlvmType();
+		llvmArgTypeArray[i] = argArray[i]->getType()->getLlvmType();
 
 	functionType->m_llvmType = llvm::FunctionType::get(
 		functionType->getReturnType()->getLlvmType(),

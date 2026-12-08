@@ -39,12 +39,10 @@ CdeclCallConv_gcc64::prepareFunctionType(FunctionType* functionType) {
 	size_t argRegCount = 6; // rdi, rsi, rdx, rcx, r8, r9
 
 	char buffer[256];
-	sl::Array<llvm::Type*> llvmArgTypeArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<llvm::Type*> llvmArgTypeArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	llvmArgTypeArray.setCount(argCount);
-	sl::Array<llvm::Type*>::Rwi typeRwi = llvmArgTypeArray;
 
 	functionType->m_argFlagArray.setCountZeroConstruct(argCount);
-	sl::Array<uint_t>::Rwi flagRwi = functionType->m_argFlagArray;
 
 	size_t j = 0;
 
@@ -52,8 +50,7 @@ CdeclCallConv_gcc64::prepareFunctionType(FunctionType* functionType) {
 		if (returnType->getSize() > sizeof(uint64_t) * 2) { // return in memory
 			argCount++;
 			llvmArgTypeArray.setCount(argCount);
-			typeRwi = llvmArgTypeArray;
-			typeRwi[0] = returnType->getDataPtrType(DataPtrKind_Thin)->getLlvmType();
+			llvmArgTypeArray[0] = returnType->getDataPtrType(DataPtrKind_Thin)->getLlvmType();
 			j = 1;
 			argRegCount--;
 
@@ -79,16 +76,16 @@ CdeclCallConv_gcc64::prepareFunctionType(FunctionType* functionType) {
 				argRegCount--;
 		} else if (size > sizeof(uint64_t) * 2 || argRegCount < regCount) { // pass on stack
 			llvmType = type->getDataPtrType(DataPtrKind_Thin)->getLlvmType();
-			flagRwi[i] = ArgFlag_ByVal;
+			functionType->m_argFlagArray[i] = ArgFlag_ByVal;
 			hasByValArgs = true;
 		} else { // coerce
 			llvmType = getArgCoerceType(type)->getLlvmType();
-			flagRwi[i] = ArgFlag_Coerced;
+			functionType->m_argFlagArray[i] = ArgFlag_Coerced;
 			argRegCount -= regCount;
 			hasCoercedArgs = true;
 		}
 
-		typeRwi[j] = llvmType;
+		llvmArgTypeArray[j] = llvmType;
 	}
 
 	if (hasByValArgs)
@@ -167,7 +164,7 @@ CdeclCallConv_gcc64::call(
 	}
 
 	char buffer[256];
-	sl::Array<ByValArg> byValArgArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<ByValArg> byValArgArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 
 	for (; it; it++, byValIdx++) {
 		Type* type = it->getType();

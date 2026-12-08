@@ -227,7 +227,7 @@ AttributeBlock::setDynamicAttributeValue(
 	dynamicAttribute->m_name = attribute->m_name;
 	dynamicAttribute->m_pos = attribute->m_pos;
 	dynamicAttribute->m_variant = value;
-	m_attributeArray.rwi()[i] = dynamicAttribute;
+	m_attributeArray[i] = dynamicAttribute;
 	m_attributeMap[attribute->m_name] = dynamicAttribute;
 }
 

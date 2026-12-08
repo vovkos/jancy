@@ -453,7 +453,6 @@ DeclTypeCalc::instantiateFunctionArgArray(
 ) {
 	size_t argCount = srcArgArray.getCount();
 	dstArgArray->setCount(argCount);
-	sl::Array<FunctionArg*>::Rwi rwi = dstArgArray->rwi();
 	for (size_t i = 0; i < argCount; i++) {
 		FunctionArg* srcArg = srcArgArray[i];
 		Type* srcArgType = srcArg->getType();
@@ -462,7 +461,7 @@ DeclTypeCalc::instantiateFunctionArgArray(
 		if (!dstArgType)
 			return false;
 
-		rwi[i] = m_module->m_typeMgr.cloneFunctionArgOverrideType(srcArg, dstArgType);
+		(*dstArgArray)[i] = m_module->m_typeMgr.cloneFunctionArgOverrideType(srcArg, dstArgType);
 	}
 
 	return true;
@@ -513,7 +512,7 @@ DeclTypeCalc::getFunctionType(Type* returnType) {
 		);
 
 	char buffer[256];
-	sl::Array<FunctionArg*> argArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	return instantiateFunctionArgArray(&argArray, suffix->getArgArray()) ?
 		m_module->m_typeMgr.createUserFunctionType(
 			callConv,
@@ -566,7 +565,7 @@ DeclTypeCalc::getPropertyType(Type* returnType) {
 	);
 
 	char buffer[256];
-	sl::Array<FunctionArg*> argArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	return instantiateFunctionArgArray(&argArray, suffix->getArgArray()) ?
 		m_module->m_typeMgr.createIndexedPropertyType(
 			callConv,

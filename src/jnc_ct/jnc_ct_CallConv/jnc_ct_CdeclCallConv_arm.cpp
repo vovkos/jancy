@@ -59,12 +59,10 @@ CdeclCallConv_arm::prepareFunctionType(FunctionType* functionType) {
 	size_t argCount = argArray.getCount();
 
 	char buffer[256];
-	sl::Array<llvm::Type*> llvmArgTypeArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<llvm::Type*> llvmArgTypeArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	llvmArgTypeArray.setCount(argCount);
-	sl::Array<llvm::Type*>::Rwi typeRwi = llvmArgTypeArray;
 
 	functionType->m_argFlagArray.setCountZeroConstruct(argCount);
-	sl::Array<uint_t>::Rwi flagRwi = functionType->m_argFlagArray;
 
 	size_t j = 0;
 
@@ -72,8 +70,7 @@ CdeclCallConv_arm::prepareFunctionType(FunctionType* functionType) {
 		if (returnType->getSize() > m_retCoerceSizeLimit) { // return in memory
 			argCount++;
 			llvmArgTypeArray.setCount(argCount);
-			typeRwi = llvmArgTypeArray;
-			typeRwi[0] = returnType->getDataPtrType(DataPtrKind_Thin)->getLlvmType();
+			llvmArgTypeArray[0] = returnType->getDataPtrType(DataPtrKind_Thin)->getLlvmType();
 			j = 1;
 
 			returnType = m_module->m_typeMgr.getPrimitiveType(TypeKind_Void);
@@ -96,15 +93,15 @@ CdeclCallConv_arm::prepareFunctionType(FunctionType* functionType) {
 				hasIntExtArgs = true;
 		} else if (type->getSize() > m_argCoerceSizeLimit) { // pass on stack
 			llvmType = type->getDataPtrType(DataPtrKind_Thin)->getLlvmType();
-			flagRwi[i] = ArgFlag_ByVal;
+			functionType->m_argFlagArray[i] = ArgFlag_ByVal;
 			hasByValArgs = true;
 		} else { // coerce
 			llvmType = getArgCoerceType(type)->getLlvmType();
-			flagRwi[i] = ArgFlag_Coerced;
+			functionType->m_argFlagArray[i] = ArgFlag_Coerced;
 			hasCoercedArgs = true;
 		}
 
-		typeRwi[j] = llvmType;
+		llvmArgTypeArray[j] = llvmType;
 	}
 
 	if (hasByValArgs)

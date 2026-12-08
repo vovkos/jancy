@@ -754,8 +754,7 @@ GcHeap::finalizeShutdown() {
 
 	// postponed free
 
-	sl::Array<Box*> postponeFreeBoxArray = m_postponeFreeBoxArray;
-	m_postponeFreeBoxArray.clear();
+	sl::Array<Box*> postponeFreeBoxArray = std::move(m_postponeFreeBoxArray);
 	m_flags &= ~Flag_ShuttingDown;
 	m_lock.unlock();
 
@@ -803,14 +802,13 @@ GcHeap::addStaticRootVariables(
 		return;
 
 	char buffer[256];
-	sl::Array<Root> rootArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<Root> rootArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	rootArray.setCount(count);
-	sl::Array<Root>::Rwi rwi = rootArray;
 
 	for (size_t i = 0; i < count; i++) {
 		ct::Variable* variable = variableArray[i];
-		rwi[i].m_p = variable->getStaticData();
-		rwi[i].m_type = variable->getType();
+		rootArray[i].m_p = variable->getStaticData();
+		rootArray[i].m_type = variable->getType();
 	}
 
 	waitIdleAndLock();
@@ -1435,13 +1433,12 @@ GcHeap::collect_l(bool isMutatorThread) {
 
 	size_t dstIdx = 0;
 	count = m_destructibleClassBoxArray.getCount();
-	sl::Array<Box*>::Rwi rwi = m_destructibleClassBoxArray;
 	for (size_t i = 0; i < count; i++) {
-		Box* box = rwi[i];
+		Box* box = m_destructibleClassBoxArray[i];
 		ASSERT(!(box->m_flags & BoxFlag_Destructing));
 
 		if (box->m_flags & (BoxFlag_ClassMark | BoxFlag_ClosureWeakMark)) {
-			rwi[dstIdx++] = box;
+			m_destructibleClassBoxArray[dstIdx++] = box;
 			continue;
 		}
 
@@ -1470,11 +1467,10 @@ GcHeap::collect_l(bool isMutatorThread) {
 
 	dstIdx = 0;
 	count = m_classBoxArray.getCount();
-	rwi = m_classBoxArray;
 	for (size_t i = 0; i < count; i++) {
-		Box* box = rwi[i];
+		Box* box = m_classBoxArray[i];
 		if (box->m_flags & (BoxFlag_ClassMark | BoxFlag_ClosureWeakMark))
-			rwi[dstIdx++] = box;
+			m_classBoxArray[dstIdx++] = box;
 	}
 
 	m_classBoxArray.setCount(dstIdx);
@@ -1505,15 +1501,14 @@ GcHeap::collect_l(bool isMutatorThread) {
 
 	dstIdx = 0;
 	count = m_allocBoxArray.getCount();
-	rwi = m_allocBoxArray;
 	for (size_t i = 0; i < count; i++) {
-		Box* box = rwi[i];
+		Box* box = m_allocBoxArray[i];
 		size_t size = box->m_type->getSize();
 		if (box->m_flags & BoxFlag_DynamicArray)
 			size *= getDynamicArrayElementCount((DataBox*)box);
 
 		if (box->m_flags & BoxFlag_WeakMark) {
-			rwi[dstIdx] = box;
+			m_allocBoxArray[dstIdx] = box;
 			dstIdx++;
 			allocSize += size;
 
@@ -1552,10 +1547,9 @@ GcHeap::collect_l(bool isMutatorThread) {
 		size_t allocTopCount = allocTopMap.getCount();
 		allocTopArray.setCount(allocTopCount);
 
-		sl::Array<AllocTopEntry>::Rwi allocTopArrayRwi = allocTopArray.rwi();
 		sl::StringHashTableIterator<AllocTopEntry> allocTopIt = allocTopMap.getHead();
 		for (size_t i = 0; i < allocTopCount; allocTopIt++, i++)
-			allocTopArrayRwi[i] = allocTopIt->m_value;
+			allocTopArray[i] = allocTopIt->m_value;
 
 		std::sort(allocTopArray.p(), allocTopArray.p() + allocTopCount);
 
@@ -1673,7 +1667,7 @@ GcHeap::runMarkCycle() {
 void
 GcHeap::runDestructCycle_l(sl::Array<IfaceHdr*>* destructBuffer) {
 	while (!m_destructArray.isEmpty()) {
-		destructBuffer->forceCopy(m_destructArray);
+		*destructBuffer = m_destructArray;
 		m_lock.unlock();
 
 		size_t count = destructBuffer->getCount();

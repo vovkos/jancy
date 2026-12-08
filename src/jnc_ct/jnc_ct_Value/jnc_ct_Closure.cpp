@@ -127,18 +127,17 @@ Closure::prependTemplateArgs(const sl::ArrayRef<Type*>& argTypeArray) {
 
 	size_t internalCount = m_templateArgArray.getCount();
 	size_t externalCount = argTypeArray.getCount();
-	sl::Array<Type*>::Rwi rwi = m_templateArgArray.rwi();
 	for (;;) {
 		for (;;) {
 			if (i >= internalCount)
 				return j;
 
-			if (rwi[i])
+			if (m_templateArgArray[i])
 				i++;
 		}
 
 
-		rwi[i++] = argTypeArray[j++];
+		m_templateArgArray[i++] = argTypeArray[j++];
 		if (j >= externalCount)
 			return j;
 	}

@@ -529,7 +529,7 @@ formatImpl(
 	AXL_VA_DECL(va, defaultType);
 
 	char buffer[256];
-	sl::String formatString(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::String formatString(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	jnc::rtl::prepareFormatString(&formatString, fmtSpecifier, defaultType);
 
 	return string->format_va(formatString, va);
@@ -552,7 +552,7 @@ formatStringImpl(
 	// make a zero-terminated copy
 
 	char buffer[256];
-	sl::String string2(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::String string2(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	string2.copy(p, length);
 	return formatImpl(string, fmtSpecifier, "s", string2.sz());
 }

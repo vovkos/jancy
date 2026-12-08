@@ -129,7 +129,7 @@ ClassType::addMethod(Function* function) {
 		if (i >= m_unaryOperatorArray.getCount())
 			m_unaryOperatorArray.setCountZeroConstruct(i + 1);
 
-		targetOverloadableFunction = &m_unaryOperatorArray.rwi()[i];
+		targetOverloadableFunction = &m_unaryOperatorArray[i];
 		break;
 		}
 
@@ -138,7 +138,7 @@ ClassType::addMethod(Function* function) {
 		if (i >= m_binaryOperatorArray.getCount())
 			m_binaryOperatorArray.setCountZeroConstruct(i + 1);
 
-		targetOverloadableFunction = &m_binaryOperatorArray.rwi()[i];
+		targetOverloadableFunction = &m_binaryOperatorArray[i];
 		break;
 		}
 
@@ -260,9 +260,8 @@ ClassType::calcLayout() {
 	size_t baseTypeCount = m_baseTypeList.getCount();
 
 	char buffer[256];
-	sl::Array<BaseTypeSlot*> ifaceBaseTypeArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<BaseTypeSlot*> ifaceBaseTypeArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	ifaceBaseTypeArray.setCount(baseTypeCount);
-	sl::Array<BaseTypeSlot*>::Rwi baseTypeRwi = ifaceBaseTypeArray;
 
 	sl::Iterator<BaseTypeSlot> slotIt = m_baseTypeList.getHead();
 	for (size_t i = 0; slotIt; i++, slotIt++) {
@@ -297,7 +296,7 @@ ClassType::calcLayout() {
 			m_baseTypeConstructArray.append(slot);
 
 		if (slot->m_type->getTypeKind() != TypeKind_Class) {
-			baseTypeRwi[i] = m_ifaceStructType->addBaseType(slot->m_type);
+			ifaceBaseTypeArray[i] = m_ifaceStructType->addBaseType(slot->m_type);
 			continue;
 		}
 
@@ -305,7 +304,7 @@ ClassType::calcLayout() {
 		if (baseClassType->m_flags & ClassTypeFlag_OpaqueNonCreatable)
 			return err::fail("cannot derive from non-creatable opaque '%s'", baseClassType->getTypeString().sz());
 
-		baseTypeRwi[i] = m_ifaceStructType->addBaseType(baseClassType->getIfaceStructType());
+		ifaceBaseTypeArray[i] = m_ifaceStructType->addBaseType(baseClassType->getIfaceStructType());
 		slot->m_vtableIndex = m_vtable.getCount();
 		m_vtable.append(baseClassType->m_vtable);
 
@@ -562,11 +561,10 @@ ClassType::overrideVirtualFunction(Function* function) {
 	FunctionArg* thisArg = m_module->m_typeMgr.getSimpleFunctionArg(StorageKind_This, thisArgType, origThisArg->getPtrTypeFlags());
 
 	if (function->m_type->getFlags() & ModuleItemFlag_User)
-		function->m_type->m_argArray.rwi()[0] = thisArg;
+		function->m_type->m_argArray[0] = thisArg;
 	else {
 		sl::Array<FunctionArg*> argArray = function->m_type->m_argArray;
-		argArray.ensureExclusive();
-		argArray.rwi()[0] = thisArg;
+		argArray[0] = thisArg;
 
 		function->m_type = m_module->m_typeMgr.getFunctionType(
 			function->m_type->getReturnType(),
@@ -586,7 +584,7 @@ ClassType::overrideVirtualFunction(Function* function) {
 
 	size_t vtableIndex = coord.m_vtableIndex + overridenFunction->m_classVtableIndex;
 	ASSERT(vtableIndex < m_vtable.getCount());
-	m_vtable.rwi()[vtableIndex] = function;
+	m_vtable[vtableIndex] = function;
 	return true;
 }
 
@@ -629,9 +627,8 @@ ClassType::prepareForOperatorNew() {
 	count = m_vtable.getCount();
 
 	char buffer[256];
-	sl::Array<llvm::Constant*> llvmVtable(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<llvm::Constant*> llvmVtable(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	llvmVtable.setCount(count);
-	sl::Array<llvm::Constant*>::Rwi rwi = llvmVtable;
 
 	for (size_t i = 0; i < count; i++) {
 		Function* function = m_vtable[i];
@@ -639,7 +636,7 @@ ClassType::prepareForOperatorNew() {
 			return err::fail("abstract class '%s'", getItemName().sz());
 
 		function->require();
-		rwi[i] = function->getLlvmFunction();
+		llvmVtable[i] = function->getLlvmFunction();
 	}
 
 	llvm::Constant* llvmVtableConst = llvm::ConstantStruct::get(

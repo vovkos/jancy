@@ -91,7 +91,7 @@ LlvmDiBuilder::createSubroutineType(FunctionType* functionType) {
 	size_t count = argArray.getCount();
 
 	char buffer[256];
-	sl::Array<llvm::Metadata*> argTypeArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<llvm::Metadata*> argTypeArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	argTypeArray.setCount(count + 1);
 
 	llvm::Metadata** dst = argTypeArray.p();
@@ -151,9 +151,8 @@ LlvmDiBuilder::setStructTypeBody(StructType* structType) {
 	size_t count = baseTypeCount + fieldCount;
 
 	char buffer[256];
-	sl::Array<llvm::Metadata*> fieldTypeArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<llvm::Metadata*> fieldTypeArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	fieldTypeArray.setCount(count);
-	sl::Array<llvm::Metadata*>::Rwi rwi = fieldTypeArray;
 
 	size_t i = 0;
 
@@ -161,7 +160,7 @@ LlvmDiBuilder::setStructTypeBody(StructType* structType) {
 	for (; baseTypeIt; i++, baseTypeIt++) {
 		const BaseTypeSlot* baseType = *baseTypeIt;
 
-		rwi[i] = m_llvmDiBuilder->createMemberType(
+		fieldTypeArray[i] = m_llvmDiBuilder->createMemberType(
 			unit->getLlvmDiFile(),
 			baseType->getType()->getItemName() >> toLlvm,
 			unit->getLlvmDiFile(),
@@ -180,7 +179,7 @@ LlvmDiBuilder::setStructTypeBody(StructType* structType) {
 		if (name.isEmpty())
 			name = "m_unnamedField";
 
-		rwi[i] = m_llvmDiBuilder->createMemberType(
+		fieldTypeArray[i] = m_llvmDiBuilder->createMemberType(
 			unit->getLlvmDiFile(),
 			name >> toLlvm,
 			unit->getLlvmDiFile(),
@@ -239,9 +238,8 @@ LlvmDiBuilder::setUnionTypeBody(UnionType* unionType) {
 	size_t count = fieldArray.getCount();
 
 	char buffer[256];
-	sl::Array<llvm::Metadata*> fieldTypeArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<llvm::Metadata*> fieldTypeArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	fieldTypeArray.setCount(count);
-	sl::Array<llvm::Metadata*>::Rwi rwi = fieldTypeArray;
 
 	for (size_t i = 0; i < count; i++) {
 		Field* field = fieldArray[i];
@@ -249,7 +247,7 @@ LlvmDiBuilder::setUnionTypeBody(UnionType* unionType) {
 		if (name.isEmpty())
 			name = "m_unnamedField";
 
-		rwi[i] = m_llvmDiBuilder->createMemberType(
+		fieldTypeArray[i] = m_llvmDiBuilder->createMemberType(
 			unit->getLlvmDiFile(),
 			name >> toLlvm,
 			unit->getLlvmDiFile(),
@@ -285,7 +283,7 @@ LlvmDiBuilder::setUnionTypeBody(UnionType* unionType) {
 llvm::DIType_vn
 LlvmDiBuilder::createArrayType(ArrayType* arrayType) {
 	char buffer[256];
-	sl::Array<llvm::Metadata*> dimArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<llvm::Metadata*> dimArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 
 	ArrayType* p = arrayType;
 	for (;;) {

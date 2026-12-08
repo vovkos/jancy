@@ -134,7 +134,7 @@ ExtensionLibMgr::loadDynamicLib(const sl::StringRef& filePath) {
 	sl::String dynamicLibFilePath;
 
 	char buffer[256];
-	sl::Array<size_t> forcedImportIdxArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<size_t> forcedImportIdxArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 
 	sl::Iterator<SourceFile> sourceFileIt = m_sourceFileList.getTail(); // save source file iterator
 
@@ -280,7 +280,7 @@ ExtensionLibMgr::findItem(
 
 	FindModuleItemResult findResult = m_module->m_namespaceMgr.getGlobalNamespace()->findItemNoParse(name);
 	if (findResult.m_item)
-		entry->m_itemArray.rwi()[cacheSlot] = findResult.m_item;
+		entry->m_itemArray[cacheSlot] = findResult.m_item;
 
 	return findResult;
 }

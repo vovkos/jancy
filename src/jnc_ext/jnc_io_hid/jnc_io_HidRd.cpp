@@ -148,7 +148,7 @@ size_t
 JNC_CDECL
 HidReport::saveDecodeInfo(std::Buffer* resultBuffer) {
 	char stackBuffer[256];
-	sl::Array<char> buffer(rc::BufKind_Stack, stackBuffer, sizeof(stackBuffer));
+	sl::Array<char> buffer(mem::StorageKind_Transient, stackBuffer, sizeof(stackBuffer));
 	m_report->saveDecodeInfo(&buffer);
 	return resultBuffer->copy_u(buffer.cp(), buffer.getCount());
 }
@@ -207,7 +207,7 @@ HidStandaloneReport::getFieldImpl(size_t i) {
 
 	HidReportField* newField = createClass<HidReportField>(runtime);
 	newField->init(this, m_db, field);
-	m_fieldArray.rwi()[i] = newField;
+	m_fieldArray[i] = newField;
 	return newField;
 }
 
@@ -234,11 +234,10 @@ HidRdCollection::getCollection(size_t i) {
 
 	ASSERT(m_rd && m_collection->getCollectionList().getCount() == m_collectionCount);
 	m_collectionArray.setCountZeroConstruct(m_collectionCount);
-	sl::Array<HidRdCollection*>::Rwi rwi = m_collectionArray;
 
 	sl::ConstIterator<axl::io::HidRdCollection> it = m_collection->getCollectionList().getHead();
 	for (size_t j = 0; it; it++, j++)
-		rwi[j] = m_rd->getCollection(*it);
+		m_collectionArray[j] = m_rd->getCollection(*it);
 
 	return m_collectionArray[i];
 }
@@ -302,11 +301,10 @@ HidRd::getReport(
 
 	Runtime* runtime = getCurrentThreadRuntime();
 	reportArray.setCount(count);
-	sl::Array<HidReport*>::Rwi rwi = reportArray;
 
 	sl::ConstMapIterator<uint_t, axl::io::HidReport> it = reportMap.getHead();
 	for (size_t j = 0; it; it++, j++)
-		rwi[j] = getReportImpl(&it->m_value);
+		reportArray[j] = getReportImpl(&it->m_value);
 
 	return reportArray[i];
 }

@@ -256,12 +256,11 @@ LlvmIrBuilder::createGep(
 	ASSERT(m_llvmIrBuilder);
 
 	char buffer[256];
-	sl::Array<llvm::Value*> llvmIndexArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<llvm::Value*> llvmIndexArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	llvmIndexArray.setCount(indexCount);
-	sl::Array<llvm::Value*>::Rwi rwi = llvmIndexArray;
 
 	for (size_t i = 0; i < indexCount; i++)
-		rwi[i] = indexArray[i].getLlvmValue();
+		llvmIndexArray[i] = indexArray[i].getLlvmValue();
 
 	llvm::Value* inst = createGepImpl(
 		elementType->getLlvmType(),
@@ -285,14 +284,13 @@ LlvmIrBuilder::createGep(
 	ASSERT(m_llvmIrBuilder);
 
 	char buffer[256];
-	sl::Array<llvm::Value*> llvmIndexArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<llvm::Value*> llvmIndexArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	llvmIndexArray.setCount(indexCount);
-	sl::Array<llvm::Value*>::Rwi rwi = llvmIndexArray;
 
 	for (size_t i = 0; i < indexCount; i++) {
 		Value indexValue;
 		indexValue.setConstInt32(indexArray[i], m_module->m_typeMgr.getPrimitiveType(TypeKind_Int32_u));
-		rwi[i] = indexValue.getLlvmValue();
+		llvmIndexArray[i] = indexValue.getLlvmValue();
 	}
 
 	llvm::Value* inst = createGepImpl(
@@ -351,14 +349,13 @@ LlvmIrBuilder::createCall(
 	size_t argCount = argValueList.getCount();
 
 	char buffer[256];
-	sl::Array<llvm::Value*> llvmArgValueArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<llvm::Value*> llvmArgValueArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	llvmArgValueArray.setCount(argCount);
-	sl::Array<llvm::Value*>::Rwi rwi = llvmArgValueArray;
 
 	sl::ConstBoxIterator<Value> it = argValueList.getHead();
 	for (size_t i = 0; i < argCount; i++, it++) {
 		ASSERT(it);
-		rwi[i] = it->getLlvmValue();
+		llvmArgValueArray[i] = it->getLlvmValue();
 	}
 
 	return createCall(calleeValue, functionType, llvmArgValueArray, argCount, resultType, resultValue);
@@ -376,12 +373,11 @@ LlvmIrBuilder::createCall(
 	ASSERT(m_llvmIrBuilder);
 
 	char buffer[256];
-	sl::Array<llvm::Value*> llvmArgValueArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<llvm::Value*> llvmArgValueArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	llvmArgValueArray.setCount(argCount);
-	sl::Array<llvm::Value*>::Rwi rwi = llvmArgValueArray;
 
 	for (size_t i = 0; i < argCount; i++)
-		rwi[i] = argArray[i].getLlvmValue();
+		llvmArgValueArray[i] = argArray[i].getLlvmValue();
 
 	return createCall(calleeValue, functionType, llvmArgValueArray, argCount, resultType, resultValue);
 }
@@ -483,8 +479,8 @@ LlvmIrBuilder::makeAllocasVolatile(
 
 	char buffer1[256];
 	char buffer2[256];
-	sl::Array<llvm::Value*> stack(rc::BufKind_Stack, buffer1, sizeof(buffer1));
-	sl::Array<llvm::Instruction*> accessArray(rc::BufKind_Stack, buffer2, sizeof(buffer2));
+	sl::Array<llvm::Value*> stack(mem::StorageKind_Transient, buffer1, sizeof(buffer1));
+	sl::Array<llvm::Instruction*> accessArray(mem::StorageKind_Transient, buffer2, sizeof(buffer2));
 	sl::SimpleHashTable<llvm::Value*, bool> transitiveSet;
 
 	llvm::BasicBlock::iterator it = llvmAllocaBlock->begin();

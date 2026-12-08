@@ -123,7 +123,7 @@ WebSocketStateMachine::processFrame() {
 
 		m_message.m_opcode = (WebSocketFrameOpcode)m_frame.m_opcode;
 		m_message.m_frameCount = 1;
-		m_message.m_payload = m_frame.m_payload;
+		m_message.m_payload = ::std::move(m_frame.m_payload);
 	}
 
 	if (m_frame.m_fin)

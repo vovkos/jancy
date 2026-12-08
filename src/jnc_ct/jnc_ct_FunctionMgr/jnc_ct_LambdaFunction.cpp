@@ -190,7 +190,6 @@ LambdaFunction::compile() {
 
 	// a closure class is only needed for multiple captures (or a struct 'this')
 
-	LambdaImplicitCapture* implicitCaptureArray = m_implicitCaptureArray.p();
 	bool isThisOnly = captureCount == 1 && outerThisVariable && m_outerThisType->getTypeKind() == TypeKind_ClassPtr;
 	if (!isThisOnly) {
 		m_closureType = m_module->m_typeMgr.createInternalClassType(m_module->createUniqueName("Lambda"));
@@ -202,8 +201,8 @@ LambdaFunction::compile() {
 			it->m_value.m_field = m_closureType->createField(it->getKey(), it->m_value.m_variable->getType());
 
 		for (size_t i = 0; i < implicitCaptureCount; i++) {
-			Variable* variable = implicitCaptureArray[i].m_variable;
-			implicitCaptureArray[i].m_field = m_closureType->createField(variable->getName(), variable->getType());
+			Variable* variable = m_implicitCaptureArray[i].m_variable;
+			m_implicitCaptureArray[i].m_field = m_closureType->createField(variable->getName(), variable->getType());
 		}
 
 		result = m_closureType->require();
@@ -240,7 +239,7 @@ LambdaFunction::compile() {
 			it->m_value.finalize(closurePtrValue);
 
 		for (size_t i = 0; i < implicitCaptureCount; i++)
-			implicitCaptureArray[i].finalize(closurePtrValue);
+			m_implicitCaptureArray[i].finalize(closurePtrValue);
 	}
 
 	m_module->m_llvmIrBuilder.restoreInsertPoint(prevInsertPoint);

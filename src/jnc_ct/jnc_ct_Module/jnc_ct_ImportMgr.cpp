@@ -59,7 +59,7 @@ ImportMgr::addImport(const sl::StringRef& fileName) {
 	case FindExtensionSourceResultKind_Found:
 		addImport(findSourceResult.m_lib, fileName, findSourceResult.m_contents);
 		return true;
-	};
+	}
 
 	// not found, now search the file system
 

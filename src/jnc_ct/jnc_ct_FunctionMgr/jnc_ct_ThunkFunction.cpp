@@ -28,7 +28,7 @@ ThunkFunction::compile() {
 	size_t argCount = argArray.getCount();
 
 	char buffer[256];
-	sl::Array<Value> thunkArgValueArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<Value> thunkArgValueArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	thunkArgValueArray.setCount(argCount);
 
 	m_module->m_functionMgr.internalPrologue(this, thunkArgValueArray.p(), argCount);

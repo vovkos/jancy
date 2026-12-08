@@ -37,7 +37,7 @@ public:
 
 inline
 BaseTypeCoord::BaseTypeCoord():
-	m_llvmIndexArray(rc::BufKind_Field, m_buffer, sizeof(m_buffer)) {
+	m_llvmIndexArray(mem::StorageKind_Transient, m_buffer, sizeof(m_buffer)) {
 	m_offset = 0;
 	m_vtableIndex = 0;
 }
@@ -90,7 +90,7 @@ public:
 
 inline
 MemberCoord::MemberCoord():
-	m_unionCoordArray(rc::BufKind_Field, m_buffer, sizeof(m_buffer)) {
+	m_unionCoordArray(mem::StorageKind_Transient, m_buffer, sizeof(m_buffer)) {
 	m_variable = NULL;
 	m_flags = 0;
 }

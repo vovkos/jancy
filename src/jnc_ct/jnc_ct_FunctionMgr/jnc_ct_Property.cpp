@@ -616,15 +616,14 @@ Property::createVtableVariable() {
 	size_t count = m_vtable.getCount();
 
 	char buffer[256];
-	sl::Array<llvm::Constant*> llvmVtable(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<llvm::Constant*> llvmVtable(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	llvmVtable.setCount(count);
-	sl::Array<llvm::Constant*>::Rwi rwi = llvmVtable;
 
 
 	for (size_t i = 0; i < count; i++) {
 		Function* function = m_vtable[i];
 		ASSERT(function->getStorageKind() != StorageKind_Abstract); // virtual property (we shouldn't request vtable variable)
-		rwi[i] = function->getLlvmFunction();
+		llvmVtable[i] = function->getLlvmFunction();
 	}
 
 	StructType* vtableStructType = m_type->getVtableStructType();

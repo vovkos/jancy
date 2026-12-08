@@ -73,7 +73,7 @@ Template::instantiate(const sl::ArrayRef<Type*>& argArray0) {
 	}
 
 	char buffer[256];
-	sl::Array<Type*> argArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<Type*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	argArray.setCountZeroConstruct(argCount);
 	memcpy(argArray.p(), argArray0, actualArgCount * sizeof(Type*));
 
@@ -106,9 +106,8 @@ Template::setDefaultArgs(sl::Array<Type*>* argArray) {
 	ASSERT(nspace->getNamespaceKind() == NamespaceKind_TemplateInstantiation);
 
 	size_t count = argArray->getCount();
-	sl::Array<Type*>::Rwi rwi = argArray->rwi();
 	for (size_t i = 0; i < count; i++) {
-		if (rwi[i])
+		if ((*argArray)[i])
 			continue;
 
 		TemplateDeclType* defaultType = m_argArray[i]->getDefaultType();
@@ -123,7 +122,7 @@ Template::setDefaultArgs(sl::Array<Type*>* argArray) {
 		if (!type)
 			return false;
 
-		rwi[i] = type;
+		(*argArray)[i] = type;
 		bool result = nspace->addItem(m_argArray[i]->getName(), type);
 		ASSERT(result); // should have been checked in parser
 	}
@@ -277,13 +276,12 @@ Template::deduceArgs(
 	templateArgArray->setCountZeroConstruct(templateArgCount);
 
 	if (!argTypeArray.isEmpty()) {
-		sl::Array<Type*>::Rwi rwi = templateArgArray->rwi();
 		size_t j = 0;
 		size_t argTypeCount = argTypeArray.getCount();
 		for (size_t i = 0; i < templateArgCount && j < argTypeCount; i++, j++) {
 			Type* type = argTypeArray[j];
 			if (type)
-				rwi[i] = type;
+				(*templateArgArray)[i] = type;
 		}
 	}
 

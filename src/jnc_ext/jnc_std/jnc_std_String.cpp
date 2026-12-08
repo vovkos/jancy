@@ -87,7 +87,7 @@ StringBuilder::copy_1(
 	size_t length
 ) {
 	char buffer[256];
-	sl::String string(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::String string(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	string.copy((utf16_t*)ptr.m_p, length);
 	return copyImpl(string.cp(), string.getLength());
 }
@@ -99,7 +99,7 @@ StringBuilder::copy_2(
 	size_t count
 ) {
 	char buffer[256];
-	sl::String string(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::String string(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	string.copyCp(c, count);
 	return copyImpl(string.cp(), string.getLength());
 }
@@ -122,7 +122,7 @@ StringBuilder::insert_1(
 	size_t length
 ) {
 	char buffer[256];
-	sl::String string(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::String string(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	string.copy((utf16_t*)ptr.m_p, length);
 	return insertImpl(offset, string.cp(), string.getLength());
 }
@@ -135,7 +135,7 @@ StringBuilder::insert_2(
 	size_t count
 ) {
 	char buffer[256];
-	sl::String string(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::String string(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	string.copyCp(c, count);
 	return insertImpl(offset, string.cp(), string.getLength());
 }

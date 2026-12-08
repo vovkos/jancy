@@ -53,13 +53,12 @@ DestructGraph::build(
 	m_nodeMap.clear();
 	m_unsortedEdgeArray.clear();
 
-	sl::Array<DestructGraphNode*>::Rwi rwi = m_nodeArray.rwi();
 
 	size_t i = 0;
 	size_t indexedCount = AXL_MIN(count, BoxIndexLimit);
 	for (; i < indexedCount; i++) {
 		Box* box = destructArray[i]->m_box;
-		rwi[i] = new DestructGraphNode(box, i);
+		m_nodeArray[i] = new DestructGraphNode(box, i);
 		box->m_flags |= BoxFlag_Index;
 		box->m_index = (uint32_t)i;
 	}
@@ -67,7 +66,7 @@ DestructGraph::build(
 	for (; i < count; i++) {
 		Box* box = destructArray[i]->m_box;
 		DestructGraphNode* node = new DestructGraphNode(box, i);
-		rwi[i] = node;
+		m_nodeArray[i] = node;
 		box->m_flags |= BoxFlag_Map;
 		m_nodeMap[box] = node;
 	}
@@ -93,7 +92,7 @@ DestructGraph::build(
 		nodeCount - 1
 	);
 
-	m_edgeBaseArray.rwi()[nodeCount] = edgeCount; // sentinel
+	m_edgeBaseArray[nodeCount] = edgeCount; // sentinel
 	m_destructCount = count;
 }
 

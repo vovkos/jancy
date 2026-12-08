@@ -25,9 +25,8 @@ CdeclCallConv_msc64::prepareFunctionType(FunctionType* functionType) {
 	size_t argCount = argArray.getCount();
 
 	char buffer[256];
-	sl::Array<llvm::Type*> llvmArgTypeArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<llvm::Type*> llvmArgTypeArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	llvmArgTypeArray.setCount(argCount);
-	sl::Array<llvm::Type*>::Rwi rwi = llvmArgTypeArray;
 
 	size_t j = 0;
 
@@ -39,8 +38,7 @@ CdeclCallConv_msc64::prepareFunctionType(FunctionType* functionType) {
 
 			argCount++;
 			llvmArgTypeArray.setCount(argCount);
-			rwi = llvmArgTypeArray;
-			rwi[0] = returnType->getLlvmType();
+			llvmArgTypeArray[0] = returnType->getLlvmType();
 			j = 1;
 		}
 	}
@@ -50,12 +48,12 @@ CdeclCallConv_msc64::prepareFunctionType(FunctionType* functionType) {
 	for (size_t i = 0; j < argCount; i++, j++) {
 		Type* type = argArray[i]->getType();
 		if (!(type->getFlags() & TypeFlag_StructRet)) {
-			rwi[j] = type->getLlvmType();
+			llvmArgTypeArray[j] = type->getLlvmType();
 		} else if (type->getSize() <= sizeof(uint64_t)) {
-			rwi[j] = m_module->m_typeMgr.getPrimitiveType(TypeKind_Int64)->getLlvmType();
+			llvmArgTypeArray[j] = m_module->m_typeMgr.getPrimitiveType(TypeKind_Int64)->getLlvmType();
 			hasCoercedArgs = true;
 		} else {
-			rwi[j] = type->getDataPtrType(DataPtrKind_Thin)->getLlvmType();
+			llvmArgTypeArray[j] = type->getDataPtrType(DataPtrKind_Thin)->getLlvmType();
 			hasCoercedArgs = true;
 		}
 	}

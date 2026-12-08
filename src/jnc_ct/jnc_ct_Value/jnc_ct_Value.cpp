@@ -93,7 +93,7 @@ LlvmPodStruct::LlvmPodStruct(
 	StructType* type,
 	const void* p0
 ):
-	m_llvmFieldArray(rc::BufKind_Field, _m_buffer, sizeof(_m_buffer)) {
+	m_llvmFieldArray(mem::StorageKind_Transient, _m_buffer, sizeof(_m_buffer)) {
 	ASSERT(type->getFlags() & TypeFlag_LayoutReady);
 	ASSERT(llvm::isa<llvm::StructType>(*type->getLlvmType()));
 	m_llvmType = (llvm::StructType*)type->getLlvmType();

@@ -105,7 +105,7 @@ Parser::tokenizeBody(
 	lexer.setLineColOffset(pos);
 
 	char buffer[256];
-	sl::Array<Token*> scopeAnchorTokenStack(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<Token*> scopeAnchorTokenStack(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	bool isScopeFlagMarkupRequired = m_mode != Mode_Parse;
 
 	for (;;) {
@@ -594,7 +594,7 @@ Parser::prepareDynamicLayoutAttributes(
 	}
 
 	char buffer[256];
-	sl::Array<Attribute*> dynamicAttrArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<Attribute*> dynamicAttrArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 
 	const sl::Array<Attribute*>& attributeArray = attributeBlock->getAttributeArray();
 	size_t totalCount = attributeArray.getCount();
@@ -3381,18 +3381,17 @@ Parser::finalizeLiteral(
 	}
 
 	char buffer[256];
-	sl::Array<Value*> argValueArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<Value*> argValueArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	size_t argCount = 0;
 
 	if (argValueList) {
 		argCount = argValueList->getCount();
 		argValueArray.setCount(argCount);
-		sl::Array<Value*>::Rwi rwi = argValueArray;
 
 		sl::BoxIterator<Value> it = argValueList->getHead();
 		for (size_t i = 0; i < argCount; i++, it++) {
 			ASSERT(it);
-			rwi[i] = it.p();
+			argValueArray[i] = it.p();
 		}
 	}
 

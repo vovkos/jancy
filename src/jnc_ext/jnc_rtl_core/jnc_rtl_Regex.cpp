@@ -178,7 +178,7 @@ RegexMatch::getGroup(size_t i) {
 	RegexCapture* capture = jnc::createClass<RegexCapture>(jnc::getCurrentThreadRuntime());
 	capture->m_capture = m_submatchArray_axl[i];
 	capture->m_lastChunk = m_lastChunk;
-	m_submatchArray_jnc.rwi()[i] = capture;
+	m_submatchArray_jnc[i] = capture;
 	return capture;
 }
 
@@ -274,7 +274,7 @@ Regex::getSwitchCasePattern(
 		self->m_switchCasePatternArray.setCount(count);
 
 	if (!self->m_switchCasePatternArray[id].m_length)
-		self->m_switchCasePatternArray.rwi()[id] = allocateString(self->m_regex->getSwitchCasePattern(id));
+		self->m_switchCasePatternArray[id] = allocateString(self->m_regex->getSwitchCasePattern(id));
 
 	return self->m_switchCasePatternArray[id];
 }
@@ -385,7 +385,7 @@ Regex::captureSubmatches(
 		count = submatchCount;
 
 	char buffer[256];
-	sl::Array<re2::Capture> submatchArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<re2::Capture> submatchArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	submatchArray.setCount(count);
 	count = m_regex->captureSubmatches(matchText >> toAxl, submatchArray.p(), count);
 	if (count == -1)
@@ -417,7 +417,7 @@ Regex::captureSwitchCaseSubmatches(
 		count = submatchCount;
 
 	char buffer[256];
-	sl::Array<re2::Capture> submatchArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<re2::Capture> submatchArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	submatchArray.setCount(count);
 	count = m_regex->captureSwitchCaseSubmatches(switchCaseId, matchText >> toAxl, submatchArray.p(), count);
 	if (count == -1)

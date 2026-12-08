@@ -810,9 +810,8 @@ TypeMgr::createUserFunctionType(
 ) {
 	sl::Array<FunctionArg*> argArray;
 	argArray.setCount(argCount);
-	sl::Array<FunctionArg*>::Rwi rwi = argArray;
 	for (size_t i = 0; i < argCount; i++)
-		rwi[i] = createFunctionArg(sl::StringRef(), argType[i]);
+		argArray[i] = createFunctionArg(sl::StringRef(), argType[i]);
 
 	return createUserFunctionType(callConv, returnType, argArray, flags);
 }

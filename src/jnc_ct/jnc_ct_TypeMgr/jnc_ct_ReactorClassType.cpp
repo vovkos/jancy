@@ -80,7 +80,7 @@ ReactorClassType::addOnEventHandler(
 	if (m_onEventHandlerMap.getCount() <= reactionIdx)
 		m_onEventHandlerMap.setCountZeroConstruct(reactionIdx + 1);
 
-	m_onEventHandlerMap.rwi()[reactionIdx] = function;
+	m_onEventHandlerMap[reactionIdx] = function;
 
 	// explicitly mark event handlers for compilation as we don't call those directly
 	// they are called from RTL in rtl::ReactorImpl::reactionLoop

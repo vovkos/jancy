@@ -50,15 +50,14 @@ TemplateArgType::deduceTemplateArgs(
 	sl::Array<Type*>* templateArgTypeArray,
 	Type* referenceType
 ) {
-	sl::Array<Type*>::Rwi rwi = templateArgTypeArray->rwi();
-	if (!rwi[m_index])
-		rwi[m_index] = referenceType;
+	if (!(*templateArgTypeArray)[m_index])
+		(*templateArgTypeArray)[m_index] = referenceType;
 	else {
-		Type* actualType = selectTemplateArg(rwi[m_index], referenceType);
+		Type* actualType = selectTemplateArg((*templateArgTypeArray)[m_index], referenceType);
 		if (!actualType)
 			return false;
 
-		rwi[m_index] = actualType;
+		(*templateArgTypeArray)[m_index] = actualType;
 	}
 
 	return true;
@@ -293,19 +292,18 @@ TemplateDeclType::createDeductionType() {
 	size_t argCount = itemMap.getCount();
 
 	char buffer[256];
-	sl::Array<Type*> argArray(rc::BufKind_Stack, buffer, sizeof(buffer));
+	sl::Array<Type*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 	argArray.setCount(argCount);
 
 	TemplateNamespace* nspace = m_module->m_namespaceMgr.openTemplateInstNamespace(*this);
 
 	sl::ConstStringHashTableIterator<ModuleItem*> it = itemMap.getHead();
-	sl::Array<Type*>::Rwi rwi = argArray.rwi();
 	for (size_t i = 0; i < argCount; i++, it++) {
 		Type* type = (Type*)it->m_value;
 		ASSERT(type->getItemKind() == ModuleItemKind_Type);
 		bool result = nspace->addItem(it->getKey(), it->m_value);
 		ASSERT(result); // should have been checked in parser
-		rwi[i] = type;
+		argArray[i] = type;
 	}
 
 	uint_t thisArgTypeFlags;
