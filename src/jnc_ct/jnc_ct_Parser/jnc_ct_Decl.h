@@ -288,6 +288,7 @@ class DeclFunctionSuffix: public DeclSuffix {
 
 protected:
 	sl::Array<FunctionArg*> m_argArray;
+	sl::RcArray<FunctionArg*> m_finalArgArray;
 	uint_t m_functionTypeFlags;
 
 public:
@@ -296,10 +297,8 @@ public:
 		m_functionTypeFlags = 0;
 	}
 
-	const sl::Array<FunctionArg*>&
-	getArgArray() {
-		return m_argArray;
-	}
+	const sl::RcArray<FunctionArg*>&
+	getArgArray();
 
 	int
 	getFunctionTypeFlags() {
@@ -309,6 +308,17 @@ public:
 	bool
 	addFunctionTypeFlag(FunctionTypeFlag flag);
 };
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+inline
+const sl::RcArray<FunctionArg*>&
+DeclFunctionSuffix::getArgArray() {
+	if (m_finalArgArray.getCount() < m_argArray.getCount())
+		m_finalArgArray.move(std::move(m_argArray));
+
+	return m_finalArgArray;
+}
 
 //..............................................................................
 
@@ -418,7 +428,7 @@ public:
 		return m_doxyBlock;
 	}
 
-	const sl::Array<TemplateArgType*>&
+	const sl::RcArray<TemplateArgType*>&
 	getTemplateArgArray() const {
 		ASSERT(m_name.getLastAtom()->m_atomKind == QualifiedNameAtomKind_TemplateDeclSuffix);
 		return m_name.getLastAtom()->m_templateDeclArgArray;

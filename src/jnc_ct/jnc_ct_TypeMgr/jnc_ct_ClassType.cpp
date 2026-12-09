@@ -560,18 +560,19 @@ ClassType::overrideVirtualFunction(Function* function) {
 	FunctionArg* origThisArg = function->m_type->m_argArray[0];
 	FunctionArg* thisArg = m_module->m_typeMgr.getSimpleFunctionArg(StorageKind_This, thisArgType, origThisArg->getPtrTypeFlags());
 
-	if (function->m_type->getFlags() & ModuleItemFlag_User)
-		function->m_type->m_argArray[0] = thisArg;
-	else {
-		sl::Array<FunctionArg*> argArray = function->m_type->m_argArray;
-		argArray[0] = thisArg;
+	char buffer[256];
+	sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	argArray.append(function->m_type->m_argArray);
+	argArray[0] = thisArg;
 
+	if (function->m_type->getFlags() & ModuleItemFlag_User)
+		function->m_type->m_argArray = std::move(argArray);
+	else
 		function->m_type = m_module->m_typeMgr.getFunctionType(
 			function->m_type->getReturnType(),
 			argArray,
 			function->m_type->getFlags() & FunctionTypeFlag_All
 		);
-	}
 
 	BaseTypeCoord coord;
 	result = findBaseTypeTraverseImpl(overridenFunction->m_virtualOriginClassType, &coord, 0);

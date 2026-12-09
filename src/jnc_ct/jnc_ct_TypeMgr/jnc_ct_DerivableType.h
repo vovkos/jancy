@@ -424,7 +424,7 @@ protected:
 		Function* ctor,
 		Type* type
 	) {
-		const sl::Array<FunctionArg*>& argArray = ctor->getType()->getArgArray();
+		const sl::RcArray<FunctionArg*>& argArray = ctor->getType()->getArgArray();
 		return argArray.getCount() == 2 && type->isEqual(argArray[1]->getType());
 	}
 

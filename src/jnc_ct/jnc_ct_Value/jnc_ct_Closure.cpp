@@ -191,33 +191,30 @@ Closure::getFunctionClosureType(Function* function) {
 }
 
 bool
-Closure::getArgTypeArray(
-	Module* module,
-	sl::Array<FunctionArg*>* argArray
+Closure::filterArgArray(
+	const sl::ArrayRef<FunctionArg*>& formalArgArray,
+	sl::Array<FunctionArg*>* resultArgArray
 ) {
 	size_t closureArgCount = m_argValueList.getCount();
-	size_t argCount = argArray->getCount();
-
+	size_t argCount = formalArgArray.getCount();
 	if (closureArgCount > argCount)
 		return err::fail("closure with %d arguments for function with %d arguments", closureArgCount, argCount);
 
+	resultArgArray->clear();
+
 	sl::BoxIterator<Value> closureArg = m_argValueList.getHead();
-	for (size_t i = 0; closureArg; closureArg++) {
-		if (closureArg->isEmpty()) {
+	size_t i = 0;
+	size_t j = 0;
+	for (; closureArg; closureArg++) {
+		if (closureArg->isEmpty())
 			i++;
-			continue;
+		else {
+			resultArgArray->append(formalArgArray + j, i - j);
+			j = ++i;
 		}
-
-		ASSERT(i < argCount);
-
-		bool result = module->m_operatorMgr.checkCastKind(*closureArg, (*argArray)[i]->getType());
-		if (!result)
-			return false;
-
-		argArray->remove(i);
-		argCount--;
 	}
 
+	resultArgArray->append(formalArgArray + j, formalArgArray.getCount() - j);
 	return true;
 }
 
@@ -234,8 +231,9 @@ Closure::getFunctionClosureType(
 	if (type->getFlags() & FunctionTypeFlag_VarArg)
 		return err::fail<FunctionPtrType*>(NULL, "function closures cannot be applied to vararg functions");
 
-	sl::Array<FunctionArg*> argArray = type->getArgArray();
-	result = getArgTypeArray(module, &argArray);
+	char buffer[256];
+	sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	result = filterArgArray(type->getArgArray(), &argArray);
 	if (!result)
 		return NULL;
 
@@ -262,11 +260,13 @@ Closure::getPropertyClosureType(
 	PropertyType* type = ptrType->getTargetType();
 	FunctionType* getterType = type->getGetterType();
 	FunctionTypeOverload* setterType = type->getSetterType();
-	sl::Array<FunctionArg*> argArray = getterType->getArgArray();
+
+	char buffer[256];
+	sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
 
 	result =
 		getterType->ensureLayout() &&
-		getArgTypeArray(module, &argArray);
+		filterArgArray(getterType->getArgArray(), &argArray);
 
 	if (!result)
 		return NULL;

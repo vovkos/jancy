@@ -985,10 +985,11 @@ public:
 	traceBlock(BasicBlock* block);
 #endif
 
-	FunctionTypeOverload
+	const FunctionTypeOverload*
 	getValueFunctionTypeOverload(
 		const Value& opValue,
-		size_t* baseArgumentIdx
+		size_t* baseArgumentIdx,
+		FunctionTypeOverload* typeOverloadBuffer
 	);
 
 	bool
@@ -1831,6 +1832,23 @@ protected:
 		Value* resultValue
 	);
 };
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+inline
+bool
+OperatorMgr::checkCastKind(
+	const Value& opValue,
+	Type* type
+) {
+	CastKind castKind = getCastKind(opValue, type);
+	if (castKind <= CastKind_Explicit) {
+		setCastError(opValue, type, castKind);
+		return false;
+	}
+
+	return true;
+}
 
 //..............................................................................
 

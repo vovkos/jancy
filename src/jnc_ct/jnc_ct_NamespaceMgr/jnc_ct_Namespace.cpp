@@ -550,7 +550,7 @@ Namespace::finalizeFindTemplate(
 
 	switch (atom.m_atomKind) {
 	case QualifiedNameAtomKind_TemplateDeclSuffix: {
-		const sl::Array<TemplateArgType*>& argArray = templ->getArgArray();
+		const sl::RcArray<TemplateArgType*>& argArray = templ->getArgArray();
 		size_t count = argArray.getCount();
 		if (atom.m_templateDeclArgArray.getCount() != count)
 			return err::fail(g_errorFindModuleItemResult, "template signature mismatch for '%s'", item->getItemName().sz());

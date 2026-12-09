@@ -46,8 +46,8 @@ public:
 	createTemplate(
 		TypeKind typeKind,
 		const sl::StringRef& name,
-		const sl::ArrayRef<TemplateArgType*>& argArray,
-		const sl::ArrayRef<TemplateDeclType*>& baseTypeArray
+		sl::Array<TemplateArgType*>&& argArray,
+		sl::Array<TemplateDeclType*>&& baseTypeArray
 	);
 
 	Template*

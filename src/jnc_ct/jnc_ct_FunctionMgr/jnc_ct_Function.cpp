@@ -120,7 +120,7 @@ Function::compile() {
 		Scope* scope = m_module->m_namespaceMgr.getCurrentScope();
 
 		if (m_templateInstance) {
-			const sl::Array<TemplateArgType*>& templateArgArray = m_templateInstance->m_template->getArgArray();
+			const sl::RcArray<TemplateArgType*>& templateArgArray = m_templateInstance->m_template->getArgArray();
 			size_t argCount = templateArgArray.getCount();
 			ASSERT(argCount == m_templateInstance->m_argArray.getCount());
 			for (size_t i = 0; i < argCount; i++)

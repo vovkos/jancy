@@ -1042,10 +1042,10 @@ inline
 void
 Value::setOverloadableFunction(
 	OverloadableFunction function,
-	const FunctionTypeOverload& functionTypeOverload
+	const FunctionTypeOverload& typeOverload
 ) {
 	if (function->getItemKind() == ModuleItemKind_Function) {
-		setFunction(function.getFunction(), functionTypeOverload.getOverload(0));
+		setFunction(function.getFunction(), typeOverload.getOverload(0));
 		return;
 	}
 

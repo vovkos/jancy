@@ -563,17 +563,6 @@ DeclTypeCalc::getPropertyType(Type* returnType) {
 		suffix->getArgArray(),
 		typeFlags
 	);
-
-	char buffer[256];
-	sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
-	return instantiateFunctionArgArray(&argArray, suffix->getArgArray()) ?
-		m_module->m_typeMgr.createIndexedPropertyType(
-			callConv,
-			returnType,
-			suffix->getArgArray(),
-			typeFlags
-		) :
-		NULL;
 }
 
 PropertyType*

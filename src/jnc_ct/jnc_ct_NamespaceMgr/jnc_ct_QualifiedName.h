@@ -37,7 +37,7 @@ struct QualifiedNameAtom {
 	QualifiedNameAtomKind m_atomKind;
 	size_t m_baseTypeIdx; // QualifiedNameAtomKind_BaseType
 	sl::StringRef m_name; // QualifiedNameAtomKind_Name
-	sl::Array<TemplateArgType*> m_templateDeclArgArray; // QualifiedNameAtomKind_TemplateDeclSuffix
+	sl::RcArray<TemplateArgType*> m_templateDeclArgArray; // QualifiedNameAtomKind_TemplateDeclSuffix
 	sl::List<Token> m_templateInstTokenList; // QualifiedNameAtomKind_TemplateInstantiateOperator
 
 	QualifiedNameAtom() {

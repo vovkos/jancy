@@ -269,6 +269,7 @@ getLlvmIntrinsicDeclaration(
 #include "axl_sl_StringHashTable.h"
 #include "axl_sl_CmdLineParser.h"
 #include "axl_sl_BoxList.h"
+#include "axl_sl_RcArray.h"
 #include "axl_sl_ByteOrder.h"
 #include "axl_sl_HandleTable.h"
 #include "axl_sl_Singleton.h"

@@ -122,13 +122,13 @@ FunctionType::resolveImports() {
 FunctionType*
 FunctionType::getDualType(
 	Type* returnType,
-	const sl::ArrayRef<FunctionArg*>& argArray
+	sl::Array<FunctionArg*>&& argArray
 ) {
 	return (m_flags & ModuleItemFlag_User) ?
 		m_module->m_typeMgr.createUserFunctionType(
 			m_callConv,
 			returnType,
-			argArray,
+			sl::moveToRcArray(std::move(argArray)),
 			m_flags & FunctionTypeFlag_All
 		) :
 		m_module->m_typeMgr.getFunctionType(
@@ -160,7 +160,7 @@ FunctionType::calcFoldedDualType(
 			arg;
 	}
 
-	return getDualType(returnType, argArray);
+	return getDualType(returnType, std::move(argArray));
 }
 
 bool

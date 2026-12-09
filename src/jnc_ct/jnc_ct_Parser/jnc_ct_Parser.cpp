@@ -851,7 +851,7 @@ Parser::addTemplateSuffixToDeclarator(Declarator* declarator) {
 	QualifiedNameAtom* atom = declarator->m_name.getLastAtom();
 	ASSERT(atom->m_atomKind == QualifiedNameAtomKind_Name);
 	atom->m_atomKind = QualifiedNameAtomKind_TemplateDeclSuffix;
-	sl::takeOver(&atom->m_templateDeclArgArray, &m_templateArgArray);
+	atom->m_templateDeclArgArray.move(std::move(m_templateArgArray));
 	return true;
 }
 
@@ -1238,7 +1238,7 @@ bool
 Parser::declareTemplate(
 	TypeKind typeKind,
 	const Token& nameToken,
-	const sl::ArrayRef<TemplateDeclType*>& baseTypeArray,
+	sl::Array<TemplateDeclType*>&& baseTypeArray,
 	sl::List<Token>* bodyTokenList
 ) {
 	Namespace* templNspace = m_module->m_namespaceMgr.getCurrentNamespace();
@@ -1255,8 +1255,8 @@ Parser::declareTemplate(
 	Template* templ = m_module->m_templateMgr.createTemplate(
 		typeKind,
 		name,
-		m_templateArgArray,
-		baseTypeArray
+		std::move(m_templateArgArray),
+		std::move(baseTypeArray)
 	);
 
 	assignDeclarationAttributes(templ, templ, nameToken.m_pos);
@@ -1777,9 +1777,11 @@ Parser::finalizeLastProperty(bool hasBody) {
 
 	if (!(m_lastPropertyTypeModifiers & TypeModifier_Const) && !hasBody) {
 		FunctionType* getterType = prop->m_getter->getType()->getShortType();
-		sl::Array<FunctionArg*> argArray = getterType->getArgArray();
-
 		Type* setterArgType = getterType->getReturnType();
+
+		char buffer[256];
+		sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+		argArray.append(getterType->getArgArray());
 		argArray.append(setterArgType->getSimpleFunctionArg());
 
 		Type* returnType;
@@ -3964,7 +3966,7 @@ Parser::lambdaExpression(
 
 		// captures are declared next to the args (see LambdaFunction::addExplicitCapturesToScope)
 
-		const sl::Array<FunctionArg*>& argArray = functionType->getArgArray();
+		const sl::RcArray<FunctionArg*>& argArray = functionType->getArgArray();
 		size_t argCount = argArray.getCount();
 		for (size_t i = 0; i < argCount; i++) {
 			sl::StringHashTableIterator<LambdaExplicitCapture> captureIt = function->m_explicitCaptureMap.find(argArray[i]->getName());

@@ -249,7 +249,7 @@ public:
 	Function*
 	createOnEventHandler(
 		const lex::LineCol& pos,
-		const sl::ArrayRef<FunctionArg*>& argArray
+		const sl::RcArrayRef<FunctionArg*>& argArray
 	);
 
 	bool
@@ -298,6 +298,11 @@ public:
 	const sl::Array<BasicBlock*>&
 	getAsyncBlockArray() {
 		return m_asyncBlockArray;
+	}
+
+	void
+	takeAsyncBlockArray(sl::Array<BasicBlock*>* array) {
+		*array = std::move(m_asyncBlockArray);
 	}
 
 	const sl::Array<BasicBlock*>&

@@ -479,7 +479,7 @@ protected:
 	declareTemplate(
 		TypeKind typeKind,
 		const Token& nameToken,
-		const sl::ArrayRef<TemplateDeclType*>& baseTypeArray,
+		sl::Array<TemplateDeclType*>&& baseTypeArray,
 		sl::List<Token>* bodyTokenList
 	);
 

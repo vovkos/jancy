@@ -188,17 +188,19 @@ CodeAssistMgr::createArgumentTipFromStack() {
 
 
 	size_t baseArgumentIdx;
-	FunctionTypeOverload typeOverload = m_module->m_operatorMgr.getValueFunctionTypeOverload(
+	FunctionTypeOverload typeOverloadBuffer;
+	const FunctionTypeOverload* typeOverload = m_module->m_operatorMgr.getValueFunctionTypeOverload(
 		argumentTip->m_value,
-		&baseArgumentIdx
+		&baseArgumentIdx,
+		&typeOverloadBuffer
 	);
 
-	if (!typeOverload.getOverloadCount())
+	if (!typeOverload)
 		return NULL;
 
 	return createArgumentTip(
 		argumentTip->m_pos.m_offset,
-		typeOverload,
+		*typeOverload,
 		baseArgumentIdx + argumentTip->m_argumentIdx
 	);
 }

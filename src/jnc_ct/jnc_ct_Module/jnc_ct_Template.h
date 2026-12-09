@@ -51,7 +51,7 @@ class Template:
 protected:
 	TypeKind m_derivableTypeKind;
 	TemplateDeclType* m_declType;
-	sl::Array<TemplateArgType*> m_argArray;
+	sl::RcArray<TemplateArgType*> m_argArray;
 	sl::Array<TemplateDeclType*> m_baseTypeArray;
 	sl::StringHashTable<TemplateInstance> m_instanceMap;
 
@@ -68,7 +68,7 @@ public:
 		return m_declType;
 	}
 
-	const sl::Array<TemplateArgType*>&
+	const sl::RcArray<TemplateArgType*>&
 	getArgArray() const {
 		return m_argArray;
 	}

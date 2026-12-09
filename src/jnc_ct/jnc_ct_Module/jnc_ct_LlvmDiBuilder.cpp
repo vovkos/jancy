@@ -87,7 +87,7 @@ LlvmDiBuilder::createSubroutineType(FunctionType* functionType) {
 	Unit* unit = m_module->m_unitMgr.getCurrentUnit();
 	ASSERT(unit);
 
-	const sl::Array<FunctionArg*>& argArray = functionType->getArgArray();
+	const sl::RcArray<FunctionArg*>& argArray = functionType->getArgArray();
 	size_t count = argArray.getCount();
 
 	char buffer[256];

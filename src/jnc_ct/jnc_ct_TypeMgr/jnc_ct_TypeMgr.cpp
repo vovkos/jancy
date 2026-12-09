@@ -594,7 +594,7 @@ FunctionType*
 TypeMgr::getFunctionType(
 	CallConv* callConv,
 	Type* returnType,
-	const sl::ArrayRef<FunctionArg*>& argArray,
+	const sl::RcArrayRef<FunctionArg*>& argArray,
 	uint_t flags
 ) {
 	ASSERT(callConv && returnType);
@@ -636,7 +636,7 @@ FunctionType*
 TypeMgr::createUserFunctionType(
 	CallConv* callConv,
 	Type* returnType,
-	const sl::ArrayRef<FunctionArg*>& argArray,
+	const sl::RcArrayRef<FunctionArg*>& argArray,
 	uint_t flags
 ) {
 	ASSERT(callConv && returnType);
@@ -697,14 +697,16 @@ TypeMgr::getMemberMethodType(
 	Type* thisArgType = parentType->getThisArgType(thisArgPtrTypeFlags);
 	FunctionArg* thisArg = getSimpleFunctionArg(StorageKind_This, thisArgType);
 
-	sl::Array<FunctionArg*> argArray = functionType->m_argArray;
-	argArray.insert(0, thisArg);
+	char buffer[256];
+	sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	argArray.append(thisArg);
+	argArray.append(functionType->m_argArray);
 
 	FunctionType* memberMethodType = (functionType->m_flags & ModuleItemFlag_User) ?
 		createUserFunctionType(
 			functionType->m_callConv,
 			returnType,
-			argArray,
+			sl::moveToRcArray(std::move(argArray)),
 			functionType->m_flags & FunctionTypeFlag_All
 		) :
 		getFunctionType(
@@ -804,7 +806,7 @@ PropertyType*
 TypeMgr::createIndexedPropertyType(
 	CallConv* callConv,
 	Type* returnType,
-	const sl::ArrayRef<FunctionArg*>& argArray,
+	const sl::RcArrayRef<FunctionArg*>& argArray,
 	uint_t flags
 ) {
 	FunctionType* getterType = createUserFunctionType(callConv, returnType, argArray);
@@ -812,11 +814,18 @@ TypeMgr::createIndexedPropertyType(
 	if (flags & PropertyTypeFlag_Const)
 		return getPropertyType(getterType, NULL, flags);
 
-	sl::Array<FunctionArg*> setterArgArray = argArray;
+	char buffer[256];
+	sl::Array<FunctionArg*> setterArgArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	setterArgArray.append(argArray);
 	setterArgArray.append(returnType->getSimpleFunctionArg());
 
 	Type* voidType = &m_primitiveTypeArray[TypeKind_Void];
-	FunctionType* setterType = createUserFunctionType(callConv, voidType, setterArgArray);
+	FunctionType* setterType = createUserFunctionType(
+		callConv,
+		voidType,
+		sl::moveToRcArray(std::move(setterArgArray))
+	);
+
 	return getPropertyType(getterType, setterType, flags);
 }
 

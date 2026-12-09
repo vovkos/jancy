@@ -53,7 +53,7 @@ protected:
 	CallConv* m_callConv;
 	Type* m_returnType;
 	Type* m_asyncReturnType; // until we have generics (e.g. Promise<T>)
-	sl::Array<FunctionArg*> m_argArray;
+	sl::RcArray<FunctionArg*> m_argArray;
 	sl::Array<uint_t> m_argFlagArray; // args can be shared between func types
 	sl::StringRef m_argSignature;
 	FunctionType* m_shortType;
@@ -80,7 +80,7 @@ public:
 		return m_asyncReturnType;
 	}
 
-	const sl::Array<FunctionArg*>&
+	const sl::RcArray<FunctionArg*>&
 	getArgArray() const {
 		return m_argArray;
 	}
@@ -251,7 +251,7 @@ protected:
 	FunctionType*
 	getDualType(
 		Type* returnType,
-		const sl::ArrayRef<FunctionArg*>& argArray
+		sl::Array<FunctionArg*>&& argArray
 	);
 
 	bool

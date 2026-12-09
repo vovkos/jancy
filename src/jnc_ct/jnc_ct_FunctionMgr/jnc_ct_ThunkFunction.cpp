@@ -24,7 +24,7 @@ ThunkFunction::compile() {
 
 	bool result;
 
-	const sl::Array<FunctionArg*>& argArray = m_type->getArgArray();
+	const sl::RcArray<FunctionArg*>& argArray = m_type->getArgArray();
 	size_t argCount = argArray.getCount();
 
 	char buffer[256];
@@ -33,7 +33,7 @@ ThunkFunction::compile() {
 
 	m_module->m_functionMgr.internalPrologue(this, thunkArgValueArray.p(), argCount);
 
-	const sl::Array<FunctionArg*>& targetArgArray = m_targetFunction->getType()->getArgArray();
+	const sl::RcArray<FunctionArg*>& targetArgArray = m_targetFunction->getType()->getArgArray();
 	size_t targetArgCount = targetArgArray.getCount();
 
 	// skip the fat -> thin thunk 1st (closure-this) argument

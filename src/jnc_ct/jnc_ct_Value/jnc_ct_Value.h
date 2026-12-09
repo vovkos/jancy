@@ -458,7 +458,7 @@ public:
 	void
 	setOverloadableFunction(
 		OverloadableFunction function,
-		const FunctionTypeOverload& functionTypeOverload
+		const FunctionTypeOverload& typeOverload
 	);
 
 	bool

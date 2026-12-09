@@ -301,10 +301,11 @@ OperatorMgr::callOperator(
 		callImpl(opValue, argValueList, resultValue);
 }
 
-FunctionTypeOverload
+const FunctionTypeOverload*
 OperatorMgr::getValueFunctionTypeOverload(
 	const Value& rawOpValue,
-	size_t* baseArgumentIdx
+	size_t* baseArgumentIdx,
+	FunctionTypeOverload* typeOverloadBuffer
 ) {
 	Value opValue;
 
@@ -322,9 +323,11 @@ OperatorMgr::getValueFunctionTypeOverload(
 
 		*baseArgumentIdx = 1;
 
-		return callOperator->getItemKind() == ModuleItemKind_Function ?
-			FunctionTypeOverload(callOperator.getFunction()->getType()) :
-			FunctionTypeOverload(callOperator.getFunctionOverload()->getTypeOverload());
+		if (callOperator->getItemKind() == ModuleItemKind_FunctionOverload)
+			return &callOperator.getFunctionOverload()->getTypeOverload();
+
+		*typeOverloadBuffer = callOperator.getFunction()->getType();
+		return typeOverloadBuffer;
 	}
 
 	Closure* closure = opValue.getClosure();
@@ -332,10 +335,11 @@ OperatorMgr::getValueFunctionTypeOverload(
 		*baseArgumentIdx = closure->getArgValueList()->getCount();
 
 	if (opValue.getValueKind() == ValueKind_FunctionOverload)
-		return opValue.getFunctionOverload()->getTypeOverload();
-
-	if (opValue.getValueKind() == ValueKind_Function)
-		return opValue.getFunction()->getType();
+		return &opValue.getFunctionOverload()->getTypeOverload();
+	else if (opValue.getValueKind() == ValueKind_Function) {
+		*typeOverloadBuffer = opValue.getFunction()->getType();
+		return typeOverloadBuffer;
+	}
 
 	Type* opType = opValue.getType();
 	if (!(opType->getTypeKindFlags() & TypeKindFlag_FunctionPtr))
@@ -345,7 +349,8 @@ OperatorMgr::getValueFunctionTypeOverload(
 	if (functionPtrType->hasClosure())
 		(*baseArgumentIdx)++;
 
-	return functionPtrType->getTargetType();
+	*typeOverloadBuffer = functionPtrType->getTargetType();
+	return typeOverloadBuffer;
 }
 
 bool
@@ -382,7 +387,7 @@ OperatorMgr::castArgValueList(
 ) {
 	bool result;
 
-	const sl::Array<FunctionArg*>& argArray = functionType->getArgArray();
+	const sl::RcArray<FunctionArg*>& argArray = functionType->getArgArray();
 
 	size_t formalArgCount = argArray.getCount();
 	size_t actualArgCount = argValueList->getCount();

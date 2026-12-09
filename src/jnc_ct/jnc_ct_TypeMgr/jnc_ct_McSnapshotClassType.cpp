@@ -52,7 +52,7 @@ McSnapshotClassType::compileCallMethod(Function* function) {
 	if (!m_module->hasCodeGen())
 		return true;
 
-	const sl::Array<FunctionArg*>& argArray = function->getType()->getArgArray();
+	const sl::RcArray<FunctionArg*>& argArray = function->getType()->getArgArray();
 	size_t argCount = argArray.getCount();
 
 	char buffer[256];

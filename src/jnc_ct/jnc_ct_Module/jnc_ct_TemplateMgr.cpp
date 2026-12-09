@@ -41,15 +41,15 @@ Template*
 TemplateMgr::createTemplate(
 	TypeKind typeKind,
 	const sl::StringRef& name,
-	const sl::ArrayRef<TemplateArgType*>& argArray,
-	const sl::ArrayRef<TemplateDeclType*>& baseTypeArray
+	sl::Array<TemplateArgType*>&& argArray,
+	sl::Array<TemplateDeclType*>&& baseTypeArray
 ) {
 	Template* templ = new Template;
 	templ->m_module = m_module;
 	templ->m_name = name;
 	templ->m_derivableTypeKind = typeKind;
-	templ->m_argArray = argArray;
-	templ->m_baseTypeArray = baseTypeArray;
+	templ->m_argArray = sl::moveToRcArray(std::move(argArray));
+	templ->m_baseTypeArray = std::move(baseTypeArray);
 	m_templateList.insertTail(templ);
 	return templ;
 }

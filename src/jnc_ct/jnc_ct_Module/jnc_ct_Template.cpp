@@ -141,14 +141,14 @@ Template::instantiateImpl(const sl::ArrayRef<Type*>& argArray) {
 
 	sl::StringHashTableIterator<TemplateInstance> mapIt = m_instanceMap.visit(signature);
 	TemplateInstance* instance = &mapIt->m_value;
-	instance->m_template = this;
-	instance->m_argArray = argArray;
-
 	if (instance->m_item)
 		return instance->m_item;
 
 	if (instance->m_error)
 		return err::fail<ModuleItem*>(NULL, instance->m_error);
+
+	instance->m_template = this;
+	instance->m_argArray = argArray;
 
 	if (m_flags & PtrTypeFlag_ConstKindMask) {
 		ASSERT(argArray.getCount() == 2);
@@ -267,7 +267,7 @@ Template::deduceArgs(
 	if (deductionType->getTypeKind() != TypeKind_Function)
 		return err::fail("cannot deduce arguments of template '%s' (not a function)", getItemName().sz());
 
-	const sl::Array<FunctionArg*>& functionArgArray = deductionType->getArgArray();
+	const sl::RcArray<FunctionArg*>& functionArgArray = deductionType->getArgArray();
 	size_t functionArgCount = functionArgArray.getCount();
 	if (functionArgCount != argValueList.getCount())
 		return err::fail("'%s' does not take %d argument(s)", getItemName().sz(), argValueList.getCount());

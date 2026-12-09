@@ -297,7 +297,7 @@ nullable
 template_inst_type_name_list_save
 	: template_inst_type_name_list
 		{
-			sl::takeOver(&m_lastTypeArray, &$1.m_typeArray);
+			m_lastTypeArray = std::move($1.m_typeArray);
 		}
 	;
 

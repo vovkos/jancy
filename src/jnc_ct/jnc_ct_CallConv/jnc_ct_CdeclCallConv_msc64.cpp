@@ -21,7 +21,7 @@ namespace ct {
 void
 CdeclCallConv_msc64::prepareFunctionType(FunctionType* functionType) {
 	Type* returnType = functionType->getReturnType();
-	const sl::Array<FunctionArg*>& argArray = functionType->getArgArray();
+	const sl::RcArray<FunctionArg*>& argArray = functionType->getArgArray();
 	size_t argCount = argArray.getCount();
 
 	char buffer[256];
@@ -236,7 +236,7 @@ CdeclCallConv_msc64::createArgVariables(Function* function) {
 		llvmArg++;
 	}
 
-	const sl::Array<FunctionArg*>& argArray = function->getType()->getArgArray();
+	const sl::RcArray<FunctionArg*>& argArray = function->getType()->getArgArray();
 	size_t argCount = argArray.getCount();
 	for (; i < argCount; i++, llvmArg++) {
 		FunctionArg* arg = argArray[i];

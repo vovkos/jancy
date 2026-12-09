@@ -113,9 +113,9 @@ public:
 	);
 
 	bool
-	getArgTypeArray(
-		Module* module,
-		sl::Array<FunctionArg*>* argArray
+	filterArgArray(
+		const sl::ArrayRef<FunctionArg*>& formalArgArray,
+		sl::Array<FunctionArg*>* resultArgArray
 	);
 
 protected:

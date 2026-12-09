@@ -731,34 +731,45 @@ OperatorMgr::getArgCastKind(
 	size_t actualArgCount,
 	bool isFunctionPtrCast
 ) {
-	sl::Array<FunctionArg*> formalArgArray = functionType->getArgArray();
+	const sl::RcArray<FunctionArg*>& formalArgArray = functionType->getArgArray();
+	size_t formalArgCount = formalArgArray.getCount();
+
+	sl::BoxIterator<Value> closureIt; // k-th closure arg <-> k-th formal arg
 	if (closure) {
-		bool result = closure->getArgTypeArray(m_module, &formalArgArray);
-		if (!result)
+		if (closure->getArgValueList()->getCount() > formalArgCount)
 			return CastKind_None;
+
+		closureIt = closure->getArgValueList()->getHead();
 	}
 
 	CastKind worstCastKind = CastKind_Identity;
-	size_t formalArgCount = formalArgArray.getCount();
-	if (actualArgCount > formalArgCount) {
-		if (!(functionType->getFlags() & FunctionTypeFlag_VarArg))
-			worstCastKind = isFunctionPtrCast ? CastKind_ImplicitLossyFuntionCall : CastKind_None;
-	} else while (actualArgCount < formalArgCount) {
-		formalArgCount--;
-		if (!formalArgArray[formalArgCount]->hasInitializer())
-			return CastKind_None;
-	}
-
+	size_t actualIdx = 0;
 	for (size_t i = 0; i < formalArgCount; i++) {
 		Type* formalArgType = formalArgArray[i]->getType();
-		Type* actualArgType = actualArgArray[i]->getType();
+		CastKind castKind;
 
-		CastKind castKind = getCastKind(actualArgType, formalArgType);
-		if (!castKind)
+		sl::BoxIterator<Value> closureArg = closureIt++;
+		if (closureArg && !closureArg->isEmpty())  // bound by the closure
+			castKind = getCastKind(*closureArg, formalArgType);
+		else if (actualIdx < actualArgCount)
+			castKind = getCastKind(actualArgArray[actualIdx++]->getType(), formalArgType);
+		else if (formalArgArray[i]->hasInitializer())
+			continue;
+		else
 			return CastKind_None;
 
-		if (castKind < worstCastKind)
+		if (!castKind)
+			return CastKind_None;
+		else if (castKind < worstCastKind)
 			worstCastKind = castKind;
+	}
+
+	if (actualIdx < actualArgCount && !(functionType->getFlags() & FunctionTypeFlag_VarArg)) {
+		if (!isFunctionPtrCast)
+			return CastKind_None;
+
+		if (CastKind_ImplicitLossyFuntionCall < worstCastKind)
+			worstCastKind = CastKind_ImplicitLossyFuntionCall;
 	}
 
 	return worstCastKind;
@@ -772,7 +783,7 @@ OperatorMgr::getArgCastKind(
 	bool isFunctionPtrCast
 ) {
 	CastKind worstCastKind = CastKind_Identity;
-	const sl::Array<FunctionArg*>& formalArgArray = functionType->getArgArray();
+	const sl::RcArray<FunctionArg*>& formalArgArray = functionType->getArgArray();
 	size_t formalArgCount = formalArgArray.getCount();
 	if (actualArgCount > formalArgCount) {
 		if (!(functionType->getFlags() & FunctionTypeFlag_VarArg))
@@ -810,7 +821,7 @@ OperatorMgr::getArgCastKind(
 ) {
 	CastKind worstCastKind = CastKind_Identity;
 	size_t actualArgCount = argList.getCount();
-	const sl::Array<FunctionArg*>& formalArgArray = functionType->getArgArray();
+	const sl::RcArray<FunctionArg*>& formalArgArray = functionType->getArgArray();
 	size_t formalArgCount = formalArgArray.getCount();
 	if (actualArgCount > formalArgCount) {
 		if (!(functionType->getFlags() & FunctionTypeFlag_VarArg))
@@ -845,7 +856,7 @@ OperatorMgr::getFunctionPtrCastKind(
 	FunctionType* srcType,
 	FunctionType* dstType
 ) {
-	const sl::Array<FunctionArg*>& dstArgArray = dstType->getArgArray();
+	const sl::RcArray<FunctionArg*>& dstArgArray = dstType->getArgArray();
 	CastKind argCastKind = getArgCastKind(srcType, dstArgArray, dstArgArray.getCount(), true);
 	if (!argCastKind)
 		return CastKind_None;
@@ -887,20 +898,6 @@ OperatorMgr::getPropertyPtrCastKind(
 	}
 
 	return worstCastKind;
-}
-
-bool
-OperatorMgr::checkCastKind(
-	const Value& opValue,
-	Type* type
-) {
-	CastKind castKind = getCastKind(opValue, type);
-	if (castKind <= CastKind_Explicit) {
-		setCastError(opValue, type, castKind);
-		return false;
-	}
-
-	return true;
 }
 
 void

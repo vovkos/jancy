@@ -101,7 +101,7 @@ ControlFlowMgr::leaveReactor() {
 Function*
 ControlFlowMgr::createOnEventHandler(
 	const lex::LineCol& pos,
-	const sl::ArrayRef<FunctionArg*>& argArray
+	const sl::RcArrayRef<FunctionArg*>& argArray
 ) {
 	ASSERT(m_reactorBody);
 

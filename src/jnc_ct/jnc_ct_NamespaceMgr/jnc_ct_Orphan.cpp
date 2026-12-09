@@ -199,18 +199,25 @@ Orphan::resolveToFunction(ModuleItem* item) {
 		result = copyArgNames(originType);
 		if (!result)
 			return NULL;
-	} else {
-		sl::Array<FunctionArg*> argArray = m_functionType->getArgArray();
-		if (originType->isMemberMethodType())
-			argArray.insert(0, originType->getThisArg());
+	} else if (originType->isMemberMethodType()) {
+		char buffer[256];
+		sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+		argArray.append(originType->getThisArg());
+		argArray.append(m_functionType->getArgArray());
 
 		originFunction->m_type = m_module->m_typeMgr.createUserFunctionType(
 			originType->getCallConv(),
 			originType->getReturnType(),
-			argArray,
+			sl::moveToRcArray(std::move(argArray)),
 			originType->getFlags() & FunctionTypeFlag_All
 		);
-	}
+	} else
+		originFunction->m_type = m_module->m_typeMgr.createUserFunctionType(
+			originType->getCallConv(),
+			originType->getReturnType(),
+			m_functionType->getArgArray(),
+			originType->getFlags() & FunctionTypeFlag_All
+		);
 
 	return
 		originFunction->setBody(m_pragmaConfig, m_bodyPos, m_body) &&
@@ -257,8 +264,8 @@ Orphan::copyArgNames(FunctionType* targetFunctionType) {
 
 	// copy arg names and make sure orphan funciton does not override default values
 
-	const sl::Array<FunctionArg*>& dstArgArray = targetFunctionType->getArgArray();
-	const sl::Array<FunctionArg*>& srcArgArray = m_functionType->getArgArray();
+	const sl::RcArray<FunctionArg*>& dstArgArray = targetFunctionType->getArgArray();
+	const sl::RcArray<FunctionArg*>& srcArgArray = m_functionType->getArgArray();
 
 	size_t argCount = dstArgArray.getCount();
 
