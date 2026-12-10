@@ -61,8 +61,7 @@ RegKey::read(
 	String name,
 	DataPtr typePtr
 ) {
-	char buffer[256];
-	sl::Array<byte_t> value(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<byte_t> value;
 
 	dword_t type;
 	size_t size = self->readImpl(&value, name >> toAxl, &type);
@@ -78,15 +77,14 @@ RegKey::read(
 uint32_t
 JNC_CDECL
 RegKey::readDword(String name) {
-	char buffer[256];
-	sl::Array<byte_t> value(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<byte_t> value;
 
 	dword_t type;
 	size_t size = readImpl(&value, name >> toAxl, &type);
 	if (size == -1)
 		return 0;
 
-	sl::String string;
+	sl::SmallString string;
 
 	switch (type) {
 	case REG_DWORD:
@@ -113,8 +111,7 @@ RegKey::readString(
 	RegKey* self,
 	String name
 ) {
-	char buffer[256];
-	sl::Array<byte_t> value(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<byte_t> value;
 
 	dword_t type;
 	size_t size = self->readImpl(&value, name >> toAxl, &type);
@@ -122,7 +119,7 @@ RegKey::readString(
 		return g_nullString;
 
 	uint32_t dword;
-	sl::String string;
+	sl::SmallString string;
 
 	switch (type) {
 	case REG_DWORD:
@@ -154,7 +151,7 @@ RegKey::writeString(
 	String name,
 	String value
 ) {
-	sl::String_w string(value >> toAxl);
+	sl::SmallString_w string(value >> toAxl);
 	return writeImpl(name >> toAxl, REG_SZ, string.sz(), (string.getLength() + 1) * sizeof(wchar_t));
 }
 
@@ -165,8 +162,7 @@ RegKey::createImpl(
 ) {
 	close();
 
-	char buffer[256];
-	sl::String_w path_w(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallString_w path_w;
 	path_w = path;
 
 	long result = ::RegCreateKeyExW(
@@ -192,8 +188,7 @@ RegKey::openImpl(
 ) {
 	close();
 
-	char buffer[256];
-	sl::String_w path_w(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallString_w path_w;
 	path_w = path;
 
 	long result = ::RegOpenKeyExW(
@@ -215,8 +210,7 @@ RegKey::readImpl(
 ) {
 	dword_t size = 0;
 
-	char buffer_w[256];
-	sl::String_w name_w(mem::StorageKind_Transient, buffer_w, sizeof(buffer_w));
+	sl::SmallString_w name_w;
 	name_w = name;
 
 	long result = ::RegQueryValueExW(
@@ -257,8 +251,7 @@ RegKey::writeImpl(
 	const void* p,
 	size_t size
 ) {
-	char buffer[256];
-	sl::String_w name_w(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallString_w name_w;
 	name_w = name;
 
 	long result = ::RegSetValueExW(

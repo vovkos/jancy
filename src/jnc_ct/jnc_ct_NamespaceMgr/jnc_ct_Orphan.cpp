@@ -200,8 +200,7 @@ Orphan::resolveToFunction(ModuleItem* item) {
 		if (!result)
 			return NULL;
 	} else if (originType->isMemberMethodType()) {
-		char buffer[256];
-		sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+		sl::SmallArray<FunctionArg*> argArray;
 		argArray.append(originType->getThisArg());
 		argArray.append(m_functionType->getArgArray());
 

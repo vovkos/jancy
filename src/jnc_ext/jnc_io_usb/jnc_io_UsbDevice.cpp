@@ -175,15 +175,13 @@ UsbDevice::getStringDescriptor(
 	if (!self->m_isOpen)
 		return err::fail(g_nullString, err::SystemErrorCode_InvalidDeviceState);
 
-	char buffer[256];
-
 	if (!langId) {
-		sl::String string(mem::StorageKind_Transient, buffer, sizeof(buffer));
+		sl::SmallString string;
 		self->m_device.getStringDescriptorAscii(&string, stringId);
 		return allocateString(string);
 	}
 
-	sl::String_utf16 string(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallString_utf16 string;
 	self->m_device.getStringDescriptor(&string, stringId, langId);
 	return allocateString(string);
 }

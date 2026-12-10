@@ -718,8 +718,7 @@ appendFmtLiteralDirect_va(
 	const char* formatString,
 	axl_va_list va
 ) {
-	char buffer2[256];
-	sl::String string(mem::StorageKind_Transient, buffer2, sizeof(buffer2));
+	sl::SmallString string;
 	string.format_va(formatString, va);
 
 	return appendFmtLiteral_a(fmtLiteral, string, string.getLength());
@@ -746,8 +745,7 @@ appendFmtLiteralImpl(
 ) {
 	AXL_VA_DECL(va, defaultType);
 
-	char buffer1[256];
-	sl::String formatString(mem::StorageKind_Transient, buffer1, sizeof(buffer1));
+	sl::SmallString formatString;
 	prepareFormatString(&formatString, fmtSpecifier, defaultType);
 
 	return appendFmtLiteralDirect_va(fmtLiteral, formatString, va);
@@ -768,8 +766,7 @@ appendFmtLiteralStringImpl(
 	if (validator && p + length < (char*)validator->m_rangeEnd && !p[length])
 		return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, "s", p);
 
-	char buffer[256];
-	sl::String string(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallString string;
 	string.copy(p, length);
 	return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, "s", string.sz());
 }
@@ -854,8 +851,7 @@ appendFmtLiteral_v(
 	const char* fmtSpecifier,
 	Variant variant
 ) {
-	char buffer[256];
-	sl::String string(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallString string;
 	variant.format(&string, fmtSpecifier);
 	return appendFmtLiteral_a(fmtLiteral, string, string.getLength());
 }

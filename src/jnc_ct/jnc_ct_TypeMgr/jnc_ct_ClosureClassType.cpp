@@ -101,8 +101,7 @@ FunctionClosureClassType::compileThunkFunction(Function* function) {
 
 	size_t argCount = function->getType()->getArgArray().getCount();
 
-	char buffer[256];
-	sl::Array<Value> argValueArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<Value> argValueArray;
 	argValueArray.setCount(argCount);
 
 	m_module->m_functionMgr.internalPrologue(function, argValueArray.p(), argCount);
@@ -151,8 +150,7 @@ PropertyClosureClassType::compileAccessor(Function* accessor) {
 
 	size_t argCount = accessor->getType()->getArgArray().getCount();
 
-	char buffer[256];
-	sl::Array<Value> argValueArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<Value> argValueArray;
 	argValueArray.setCount(argCount);
 
 	m_module->m_functionMgr.internalPrologue(accessor, argValueArray.p(), argCount);

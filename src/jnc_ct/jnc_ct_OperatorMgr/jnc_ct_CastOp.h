@@ -161,8 +161,7 @@ CastOperator::constCastImpl(
 	Type* type,
 	Value* resultValue
 ) {
-	char buffer[256];
-	sl::Array<char> constData(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<char> constData;
 	constData.setCount(type->getSize());
 
 	bool result = constCast(opValue, type, constData.p());

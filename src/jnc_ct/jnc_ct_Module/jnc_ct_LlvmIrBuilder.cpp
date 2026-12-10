@@ -255,8 +255,7 @@ LlvmIrBuilder::createGep(
 ) {
 	ASSERT(m_llvmIrBuilder);
 
-	char buffer[256];
-	sl::Array<llvm::Value*> llvmIndexArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<llvm::Value*> llvmIndexArray;
 	llvmIndexArray.setCount(indexCount);
 
 	for (size_t i = 0; i < indexCount; i++)
@@ -283,8 +282,7 @@ LlvmIrBuilder::createGep(
 ) {
 	ASSERT(m_llvmIrBuilder);
 
-	char buffer[256];
-	sl::Array<llvm::Value*> llvmIndexArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<llvm::Value*> llvmIndexArray;
 	llvmIndexArray.setCount(indexCount);
 
 	for (size_t i = 0; i < indexCount; i++) {
@@ -348,8 +346,7 @@ LlvmIrBuilder::createCall(
 
 	size_t argCount = argValueList.getCount();
 
-	char buffer[256];
-	sl::Array<llvm::Value*> llvmArgValueArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<llvm::Value*> llvmArgValueArray;
 	llvmArgValueArray.setCount(argCount);
 
 	sl::ConstBoxIterator<Value> it = argValueList.getHead();
@@ -372,8 +369,7 @@ LlvmIrBuilder::createCall(
 ) {
 	ASSERT(m_llvmIrBuilder);
 
-	char buffer[256];
-	sl::Array<llvm::Value*> llvmArgValueArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<llvm::Value*> llvmArgValueArray;
 	llvmArgValueArray.setCount(argCount);
 
 	for (size_t i = 0; i < argCount; i++)
@@ -477,10 +473,8 @@ LlvmIrBuilder::makeAllocasVolatile(
 	for (; node; node = node->getIDom())
 		dominatorSet.visit(node->getBlock())->m_value = true;
 
-	char buffer1[256];
-	char buffer2[256];
-	sl::Array<llvm::Value*> stack(mem::StorageKind_Transient, buffer1, sizeof(buffer1));
-	sl::Array<llvm::Instruction*> accessArray(mem::StorageKind_Transient, buffer2, sizeof(buffer2));
+	sl::SmallArray<llvm::Value*> stack;
+	sl::SmallArray<llvm::Instruction*> accessArray;
 	sl::SimpleHashTable<llvm::Value*, bool> transitiveSet;
 
 	llvm::BasicBlock::iterator it = llvmAllocaBlock->begin();

@@ -49,8 +49,7 @@ public:
 
 class LlvmPodStruct {
 protected:
-	char _m_buffer[256];
-	sl::Array<llvm::Constant*> m_llvmFieldArray;
+	sl::SmallArray<llvm::Constant*> m_llvmFieldArray;
 	llvm::StructType* m_llvmType;
 	size_t m_llvmIdx;
 	size_t m_offset;
@@ -92,8 +91,7 @@ public:
 LlvmPodStruct::LlvmPodStruct(
 	StructType* type,
 	const void* p0
-):
-	m_llvmFieldArray(mem::StorageKind_Transient, _m_buffer, sizeof(_m_buffer)) {
+) {
 	ASSERT(type->getFlags() & TypeFlag_LayoutReady);
 	ASSERT(llvm::isa<llvm::StructType>(*type->getLlvmType()));
 	m_llvmType = (llvm::StructType*)type->getLlvmType();

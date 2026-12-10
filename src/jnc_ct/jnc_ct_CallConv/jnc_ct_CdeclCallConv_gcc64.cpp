@@ -38,8 +38,7 @@ CdeclCallConv_gcc64::prepareFunctionType(FunctionType* functionType) {
 	size_t argCount = argArray.getCount();
 	size_t argRegCount = 6; // rdi, rsi, rdx, rcx, r8, r9
 
-	char buffer[256];
-	sl::Array<llvm::Type*> llvmArgTypeArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<llvm::Type*> llvmArgTypeArray;
 	llvmArgTypeArray.setCount(argCount);
 
 	functionType->m_argFlagArray.setCountZeroConstruct(argCount);
@@ -163,8 +162,7 @@ CdeclCallConv_gcc64::call(
 		byValIdx++;
 	}
 
-	char buffer[256];
-	sl::Array<ByValArg> byValArgArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<ByValArg> byValArgArray;
 
 	for (; it; it++, byValIdx++) {
 		Type* type = it->getType();

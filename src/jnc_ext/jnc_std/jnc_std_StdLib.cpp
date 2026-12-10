@@ -695,8 +695,7 @@ format(
 
 	sl::StringRef formatString_axl = formatString_jnc >> toAxl;
 
-	char buffer[256];
-	sl::String string(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallString string;
 	string.format_va(formatString_axl.sz(), va);
 	size_t length = string.getLength();
 

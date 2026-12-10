@@ -511,8 +511,7 @@ DeclTypeCalc::getFunctionType(Type* returnType) {
 			typeFlags
 		);
 
-	char buffer[256];
-	sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<FunctionArg*> argArray;
 	return instantiateFunctionArgArray(&argArray, suffix->getArgArray()) ?
 		m_module->m_typeMgr.createUserFunctionType(
 			callConv,

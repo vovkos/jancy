@@ -43,11 +43,9 @@ OperatorMgr::createClosureObject(
 		srcFunctionType = ((PropertyPtrType*)opValue.getType())->getTargetType()->getGetterType();
 	}
 
-	char buffer1[256];
-	char buffer2[256];
 
-	sl::Array<Type*> closureArgTypeArray(mem::StorageKind_Transient, buffer1, sizeof(buffer1));
-	sl::Array<size_t> closureMap(mem::StorageKind_Transient, buffer2, sizeof(buffer2));
+	sl::SmallArray<Type*> closureArgTypeArray;
+	sl::SmallArray<size_t> closureMap;
 	size_t closureArgCount = 0;
 	size_t closureThisArgIdx = -1;
 

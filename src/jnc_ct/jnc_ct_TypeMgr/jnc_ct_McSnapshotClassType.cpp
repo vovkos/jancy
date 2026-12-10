@@ -55,8 +55,7 @@ McSnapshotClassType::compileCallMethod(Function* function) {
 	const sl::RcArray<FunctionArg*>& argArray = function->getType()->getArgArray();
 	size_t argCount = argArray.getCount();
 
-	char buffer[256];
-	sl::Array<Value> argValueArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<Value> argValueArray;
 	argValueArray.setCount(argCount);
 
 	m_module->m_functionMgr.internalPrologue(function, argValueArray.p(), argCount);

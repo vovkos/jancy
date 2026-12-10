@@ -93,8 +93,7 @@ createStdioPipe(
 	dword_t readMode,
 	dword_t writeMode
 ) {
-	char buffer[256];
-	sl::String_w pipeName(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallString_w pipeName;
 	pipeName.format(
 		L"\\\\.\\pipe\\jnc.ChildProcess.%p.%p",
 		sys::getCurrentProcessId(),
@@ -163,8 +162,7 @@ buildEnvironmentBlock(
 		::FreeEnvironmentStringsW(parentEnvironment);
 	}
 
-	char buffer[256];
-	sl::String_w variableDef(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallString_w variableDef;
 
 	StdMapEntry* entry = environment->m_map.getHead();
 	for (; entry; entry = entry->getNext()) {
@@ -236,8 +234,7 @@ buildEnvpArray(
 			envp->append(*p);
 	}
 
-	char buffer[256];
-	sl::Array<size_t> envpIndexArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<size_t> envpIndexArray;
 
 	block->clear();
 
@@ -268,11 +265,10 @@ exec(
 	StdHashTable* environment,
 	uint_t flags
 ) { // returns on failure only
-	char buffer[4][256];
-	sl::String argvString(mem::StorageKind_Transient, buffer[0], sizeof(buffer[0]));
-	sl::Array<char> envpBlock(mem::StorageKind_Transient, buffer[1], sizeof(buffer[1]));
-	sl::Array<char*> argv(mem::StorageKind_Transient, buffer[2], sizeof(buffer[2]));
-	sl::Array<char*> envp(mem::StorageKind_Transient, buffer[3], sizeof(buffer[3]));
+	sl::SmallString argvString;
+	sl::SmallArray<char> envpBlock;
+	sl::SmallArray<char*> argv;
+	sl::SmallArray<char*> envp;
 
 	int result =
 		buildArgvArray(&argv, &argvString, commandLine) != -1 &&
@@ -316,7 +312,7 @@ ChildProcess::start(
 	bool isSeparateStderr = (flags & ChildProcessFlag_SeparateStderr) != 0;
 
 #if (_JNC_OS_WIN)
-	sl::String_w cmdLine = commandLine >> toAxl;
+	sl::SmallString_w cmdLine = commandLine >> toAxl;
 
 	bool_t result;
 
@@ -335,8 +331,7 @@ ChildProcess::start(
 	if (!result)
 		return false;
 
-	char buffer[256];
-	sl::Array<wchar_t> environmentBlock(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<wchar_t> environmentBlock;
 	buildEnvironmentBlock(&environmentBlock, environment, flags);
 
 	STARTUPINFOW startupInfo = { 0 };

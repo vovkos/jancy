@@ -153,8 +153,7 @@ UsbEndpoint::ioThreadFunc() {
 
 void
 UsbEndpoint::cancelAllActiveTransfers() {
-	char buffer[256];
-	sl::Array<Transfer*> activeTransferArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<Transfer*> activeTransferArray;
 
 	m_lock.lock();
 

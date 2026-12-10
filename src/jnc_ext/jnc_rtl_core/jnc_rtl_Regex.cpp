@@ -384,8 +384,7 @@ Regex::captureSubmatches(
 	if (count > submatchCount)
 		count = submatchCount;
 
-	char buffer[256];
-	sl::Array<re2::Capture> submatchArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<re2::Capture> submatchArray;
 	submatchArray.setCount(count);
 	count = m_regex->captureSubmatches(matchText >> toAxl, submatchArray.p(), count);
 	if (count == -1)
@@ -416,8 +415,7 @@ Regex::captureSwitchCaseSubmatches(
 	if (count > submatchCount)
 		count = submatchCount;
 
-	char buffer[256];
-	sl::Array<re2::Capture> submatchArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<re2::Capture> submatchArray;
 	submatchArray.setCount(count);
 	count = m_regex->captureSwitchCaseSubmatches(switchCaseId, matchText >> toAxl, submatchArray.p(), count);
 	if (count == -1)

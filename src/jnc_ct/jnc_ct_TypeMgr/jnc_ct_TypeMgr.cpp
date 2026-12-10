@@ -697,8 +697,7 @@ TypeMgr::getMemberMethodType(
 	Type* thisArgType = parentType->getThisArgType(thisArgPtrTypeFlags);
 	FunctionArg* thisArg = getSimpleFunctionArg(StorageKind_This, thisArgType);
 
-	char buffer[256];
-	sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<FunctionArg*> argArray;
 	argArray.append(thisArg);
 	argArray.append(functionType->m_argArray);
 
@@ -814,8 +813,7 @@ TypeMgr::createIndexedPropertyType(
 	if (flags & PropertyTypeFlag_Const)
 		return getPropertyType(getterType, NULL, flags);
 
-	char buffer[256];
-	sl::Array<FunctionArg*> setterArgArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<FunctionArg*> setterArgArray;
 	setterArgArray.append(argArray);
 	setterArgArray.append(returnType->getSimpleFunctionArg());
 
@@ -842,8 +840,7 @@ TypeMgr::getMemberPropertyType(
 
 	size_t setterTypeOverloadCount = propertyType->m_setterType.getOverloadCount();
 
-	char buffer[256];
-	sl::Array<FunctionType*> setterTypeOverloadArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<FunctionType*> setterTypeOverloadArray;
 	setterTypeOverloadArray.setCount(setterTypeOverloadCount);
 
 	for (size_t i = 0; i < setterTypeOverloadCount; i++) {

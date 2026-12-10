@@ -72,8 +72,7 @@ Template::instantiate(const sl::ArrayRef<Type*>& argArray0) {
 		return item;
 	}
 
-	char buffer[256];
-	sl::Array<Type*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<Type*> argArray;
 	argArray.setCountZeroConstruct(argCount);
 	memcpy(argArray.p(), argArray0, actualArgCount * sizeof(Type*));
 
@@ -135,7 +134,7 @@ Template::instantiateImpl(const sl::ArrayRef<Type*>& argArray) {
 	size_t argCount = argArray.getCount();
 	ASSERT(argCount == m_argArray.getCount());
 
-	sl::String signature;
+	sl::SmallString signature;
 	for (size_t i = 0; i < argCount; i++)
 		signature += argArray[i]->getSignature();
 

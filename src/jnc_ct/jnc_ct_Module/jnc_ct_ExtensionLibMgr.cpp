@@ -133,8 +133,7 @@ ExtensionLibMgr::loadDynamicLib(const sl::StringRef& filePath) {
 	sl::String dynamicLibFileName;
 	sl::String dynamicLibFilePath;
 
-	char buffer[256];
-	sl::Array<size_t> forcedImportIdxArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<size_t> forcedImportIdxArray;
 
 	sl::Iterator<SourceFile> sourceFileIt = m_sourceFileList.getTail(); // save source file iterator
 

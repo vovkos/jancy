@@ -185,8 +185,7 @@ Lexer::createCharToken(
 			length--;
 	}
 
-	char buffer[256];
-	sl::String string(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallString string;
 
 	if (useEscapeEncoding) {
 		enc::EscapeEncoding::decode(&string, sl::StringRef(p, length));

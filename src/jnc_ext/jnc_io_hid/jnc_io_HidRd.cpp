@@ -147,8 +147,7 @@ HidReport::getField(size_t i) {
 size_t
 JNC_CDECL
 HidReport::saveDecodeInfo(std::Buffer* resultBuffer) {
-	char stackBuffer[256];
-	sl::Array<char> buffer(mem::StorageKind_Transient, stackBuffer, sizeof(stackBuffer));
+	sl::SmallArray<char> buffer;
 	m_report->saveDecodeInfo(&buffer);
 	return resultBuffer->copy_u(buffer.cp(), buffer.getCount());
 }

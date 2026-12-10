@@ -218,8 +218,7 @@ Function::compile() {
 
 	size_t argCount = m_type->getArgArray().getCount();
 
-	char buffer[256];
-	sl::Array<Value> argValueArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<Value> argValueArray;
 	argValueArray.setCount(argCount);
 
 	m_module->m_functionMgr.internalPrologue(this, argValueArray.p(), argCount);

@@ -90,8 +90,7 @@ LlvmDiBuilder::createSubroutineType(FunctionType* functionType) {
 	const sl::RcArray<FunctionArg*>& argArray = functionType->getArgArray();
 	size_t count = argArray.getCount();
 
-	char buffer[256];
-	sl::Array<llvm::Metadata*> argTypeArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<llvm::Metadata*> argTypeArray;
 	argTypeArray.setCount(count + 1);
 
 	llvm::Metadata** dst = argTypeArray.p();
@@ -150,8 +149,7 @@ LlvmDiBuilder::setStructTypeBody(StructType* structType) {
 	size_t fieldCount = fieldArray.getCount();
 	size_t count = baseTypeCount + fieldCount;
 
-	char buffer[256];
-	sl::Array<llvm::Metadata*> fieldTypeArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<llvm::Metadata*> fieldTypeArray;
 	fieldTypeArray.setCount(count);
 
 	size_t i = 0;
@@ -237,8 +235,7 @@ LlvmDiBuilder::setUnionTypeBody(UnionType* unionType) {
 	const sl::Array<Field*>& fieldArray = unionType->getFieldArray();
 	size_t count = fieldArray.getCount();
 
-	char buffer[256];
-	sl::Array<llvm::Metadata*> fieldTypeArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<llvm::Metadata*> fieldTypeArray;
 	fieldTypeArray.setCount(count);
 
 	for (size_t i = 0; i < count; i++) {
@@ -282,8 +279,7 @@ LlvmDiBuilder::setUnionTypeBody(UnionType* unionType) {
 
 llvm::DIType_vn
 LlvmDiBuilder::createArrayType(ArrayType* arrayType) {
-	char buffer[256];
-	sl::Array<llvm::Metadata*> dimArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<llvm::Metadata*> dimArray;
 
 	ArrayType* p = arrayType;
 	for (;;) {

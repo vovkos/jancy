@@ -58,8 +58,7 @@ CdeclCallConv_arm::prepareFunctionType(FunctionType* functionType) {
 	const sl::RcArray<FunctionArg*>& argArray = functionType->getArgArray();
 	size_t argCount = argArray.getCount();
 
-	char buffer[256];
-	sl::Array<llvm::Type*> llvmArgTypeArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<llvm::Type*> llvmArgTypeArray;
 	llvmArgTypeArray.setCount(argCount);
 
 	functionType->m_argFlagArray.setCountZeroConstruct(argCount);

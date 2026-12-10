@@ -19,28 +19,20 @@ namespace ct {
 //..............................................................................
 
 struct BaseTypeCoord {
-protected:
-	char m_buffer[256];
-
-public:
-	sl::Array<int32_t> m_llvmIndexArray;
+	sl::SmallArray<int32_t, 8> m_llvmIndexArray;
 	size_t m_offset;
 	size_t m_vtableIndex;
 
-	BaseTypeCoord();
+	BaseTypeCoord() {
+		m_offset = 0;
+		m_vtableIndex = 0;
+	}
 
 	void
 	reset();
 };
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-
-inline
-BaseTypeCoord::BaseTypeCoord():
-	m_llvmIndexArray(mem::StorageKind_Transient, m_buffer, sizeof(m_buffer)) {
-	m_offset = 0;
-	m_vtableIndex = 0;
-}
 
 inline
 void
@@ -69,15 +61,15 @@ struct UnionCoord {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 class MemberCoord: public BaseTypeCoord {
-protected:
-	char m_buffer[256];
-
 public:
-	sl::Array<UnionCoord> m_unionCoordArray;
+	sl::SmallArray<UnionCoord, 4> m_unionCoordArray;
 	Variable* m_variable; // alias can reroute to a static
 	uint_t m_flags;
 
-	MemberCoord();
+	MemberCoord() {
+		m_variable = NULL;
+		m_flags = 0;
+	}
 
 	void
 	reset();
@@ -87,13 +79,6 @@ public:
 };
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-
-inline
-MemberCoord::MemberCoord():
-	m_unionCoordArray(mem::StorageKind_Transient, m_buffer, sizeof(m_buffer)) {
-	m_variable = NULL;
-	m_flags = 0;
-}
 
 inline
 void

@@ -97,8 +97,7 @@ EnumType::getValueName_1(
 	Variant value,
 	String formatSpec
 ) {
-	char buffer[256];
-	sl::Array<char> valueBuffer(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<char> valueBuffer;
 	valueBuffer.setCount(self->m_item->getSize());
 
 	bool result = value.cast(self->m_item, valueBuffer.p());

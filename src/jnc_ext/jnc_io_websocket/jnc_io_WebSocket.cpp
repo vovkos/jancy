@@ -305,8 +305,7 @@ WebSocket::read(
 	if (!opcodePtr.m_p)
 		return bufferedRead(dataPtr, size);
 
-	char buffer[256];
-	sl::Array<char> params(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<char> params;
 	size_t result = bufferedRead(dataPtr, size, &params);
 
 	*(uint_t*)opcodePtr.m_p = !params.isEmpty() ?
@@ -323,8 +322,7 @@ WebSocket::write(
 	DataPtr ptr,
 	size_t size
 ) {
-	char buffer[256];
-	sl::Array<char> frame(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<char> frame;
 
 	size_t frameSize = buildWebSocketFrame(
 		&frame,
@@ -938,8 +936,7 @@ WebSocket::sslReadWriteLoop() {
 	sl::Array<char> writeBlock;
 	readBlock.setCount(Def_ReadBlockSize);
 
-	char buffer[256];
-	sl::Array<char> writeParams(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<char> writeParams;
 	writeParams.setCount(sizeof(SocketAddress));
 
 	bool canReadSocket = true;
@@ -1081,8 +1078,7 @@ WebSocket::tcpSendRecvLoop() {
 	sl::Array<char> writeBlock;
 	readBlock.setCount(Def_ReadBlockSize);
 
-	char buffer[256];
-	sl::Array<char> writeParams(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<char> writeParams;
 	writeParams.setCount(sizeof(SocketAddress));
 
 	bool canReadSocket = false;

@@ -466,7 +466,7 @@ FunctionMgr::getDirectThunkFunction(
 		thunkFunctionType = thunkFunctionType->getStdObjectMemberMethodType();
 	}
 
-	sl::String signature;
+	sl::SmallString signature;
 	signature.format(
 		"%c%x.%s",
 		signatureChar,
@@ -499,7 +499,7 @@ FunctionMgr::getDirectThunkProperty(
 	if (!hasUnusedClosure && targetProperty->m_type->isEqual(thunkPropertyType))
 		return targetProperty;
 
-	sl::String signature;
+	sl::SmallString signature;
 	signature.format(
 		"%c%x.%s",
 		hasUnusedClosure ? 'U' : 'D',
@@ -529,7 +529,7 @@ FunctionMgr::getDirectDataThunkProperty(
 ) {
 	bool result;
 
-	sl::String signature;
+	sl::SmallString signature;
 	signature.format(
 		"%c%x.%s",
 		hasUnusedClosure ? 'U' : 'D',
@@ -564,8 +564,7 @@ FunctionMgr::getSchedLauncherFunction(FunctionPtrType* targetFunctionPtrType) {
 
 	Type* schedulerPtrType = m_module->m_typeMgr.getStdType(StdType_SchedulerPtr);
 	FunctionType* targetFunctionType = targetFunctionPtrType->getTargetType();
-	char buffer[256];
-	sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<FunctionArg*> argArray;
 	argArray.append(targetFunctionPtrType->getSimpleFunctionArg());
 	argArray.append(schedulerPtrType->getSimpleFunctionArg());
 	argArray.append(targetFunctionType->getArgArray());

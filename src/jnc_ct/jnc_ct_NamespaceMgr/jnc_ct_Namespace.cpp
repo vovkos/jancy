@@ -147,8 +147,7 @@ Namespace::resolveOrphans() {
 	};
 
 	bool result;
-	char buffer[256];
-	sl::Array<Property*> propertyArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<Property*> propertyArray;
 	ModuleItem* nspaceItem = getDeclItem();
 
 	size_t count = m_orphanArray.getCount();

@@ -104,8 +104,7 @@ Parser::tokenizeBody(
 	lexer.create(unit->getFilePath(), body);
 	lexer.setLineColOffset(pos);
 
-	char buffer[256];
-	sl::Array<Token*> scopeAnchorTokenStack(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<Token*> scopeAnchorTokenStack;
 	bool isScopeFlagMarkupRequired = m_mode != Mode_Parse;
 
 	for (;;) {
@@ -593,8 +592,7 @@ Parser::prepareDynamicLayoutAttributes(
 		return true;
 	}
 
-	char buffer[256];
-	sl::Array<Attribute*> dynamicAttrArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<Attribute*> dynamicAttrArray;
 
 	const sl::Array<Attribute*>& attributeArray = attributeBlock->getAttributeArray();
 	size_t totalCount = attributeArray.getCount();
@@ -1779,8 +1777,7 @@ Parser::finalizeLastProperty(bool hasBody) {
 		FunctionType* getterType = prop->m_getter->getType()->getShortType();
 		Type* setterArgType = getterType->getReturnType();
 
-		char buffer[256];
-		sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+		sl::SmallArray<FunctionArg*> argArray;
 		argArray.append(getterType->getArgArray());
 		argArray.append(setterArgType->getSimpleFunctionArg());
 
@@ -3382,8 +3379,7 @@ Parser::finalizeLiteral(
 		return true;
 	}
 
-	char buffer[256];
-	sl::Array<Value*> argValueArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<Value*> argValueArray;
 	size_t argCount = 0;
 
 	if (argValueList) {
@@ -3406,7 +3402,7 @@ Parser::finalizeLiteral(
 
 	size_t offset = 0;
 
-	sl::BitMap argUsageMap;
+	sl::SmallBitMap<> argUsageMap;
 	argUsageMap.setBitCount(argCount);
 
 	sl::Iterator<FmtSite> siteIt = literal->m_fmtSiteList.getHead();

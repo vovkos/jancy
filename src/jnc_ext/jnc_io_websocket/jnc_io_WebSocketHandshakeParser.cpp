@@ -249,8 +249,7 @@ WebSocketHandshakeParser::verifyAccept() {
 	const WebSocketHandshakeHeader* accept = m_handshake->m_headers->getStdHeader(WebSocketHandshakeStdHeader_WebSocketAccept);
 	ASSERT(!m_key.isEmpty() && accept && m_handshake->m_statusCode == 101);
 
-	char buffer[256];
-	sl::Array<char> acceptHash(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<char> acceptHash;
 	enc::Base64Encoding::decode(&acceptHash, accept->m_firstValue);
 	if (acceptHash.getCount() != SHA_DIGEST_LENGTH)
 		return err::fail("invalid handshake: bad 'Sec-WebSocket-Accept' format");

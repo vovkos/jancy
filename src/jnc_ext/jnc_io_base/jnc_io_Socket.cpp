@@ -226,8 +226,7 @@ Socket::readDatagram(
 	if (!addressPtr.m_p) {
 		result = bufferedRead(dataPtr, dataSize);
 	} else {
-		char buffer[256];
-		sl::Array<char> params(mem::StorageKind_Transient, buffer, sizeof(buffer));
+		sl::SmallArray<char> params;
 		result = bufferedRead(dataPtr, dataSize, &params);
 
 		ASSERT(params.getCount() == sizeof(axl::io::SockAddr));
@@ -524,8 +523,7 @@ Socket::sendRecvLoop(
 	sl::Array<char> writeBlock;
 	readBlock.setCount(Def_ReadBlockSize);
 
-	char buffer[256];
-	sl::Array<char> writeParams(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<char> writeParams;
 	writeParams.setCount(sizeof(SocketAddress));
 
 	bool canReadSocket = false;

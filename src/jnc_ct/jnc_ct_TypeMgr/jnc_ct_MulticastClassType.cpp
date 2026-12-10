@@ -69,8 +69,7 @@ MulticastClassType::compileCallMethod(Function* function) {
 	if (!result)
 		return false;
 
-	char buffer[256];
-	sl::Array<Value> argValueArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<Value> argValueArray;
 
 	size_t argCount = function->getType()->getArgArray().getCount();
 	argValueArray.setCount(argCount);

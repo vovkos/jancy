@@ -35,7 +35,7 @@ namespace io {
 
 String
 getSymbolicLinkTarget(String name) {
-	sl::String linkTarget;
+	sl::SmallString linkTarget;
 	bool result = axl::io::getSymbolicLinkTarget(&linkTarget, name >> toAxl);
 	if (!result)
 		return g_nullString;

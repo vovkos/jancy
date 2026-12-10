@@ -63,10 +63,8 @@ ControlFlowMgr::leaveReactor() {
 		m_reactorBody->m_reactorType->m_userDataType = userDataType;
 	}
 
-	char buffer[256];
-	char buffer2[256];
-	sl::Array<BasicBlock*> blockArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
-	sl::Array<int64_t> caseIdArray(mem::StorageKind_Transient, buffer2, sizeof(buffer2));
+	sl::SmallArray<BasicBlock*> blockArray;
+	sl::SmallArray<int64_t> caseIdArray;
 	blockArray.setCount(reactionCount);
 	caseIdArray.setCount(reactionCount);
 

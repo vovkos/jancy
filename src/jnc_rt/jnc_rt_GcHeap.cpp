@@ -801,8 +801,7 @@ GcHeap::addStaticRootVariables(
 	if (!count)
 		return;
 
-	char buffer[256];
-	sl::Array<Root> rootArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<Root> rootArray;
 	rootArray.setCount(count);
 
 	for (size_t i = 0; i < count; i++) {

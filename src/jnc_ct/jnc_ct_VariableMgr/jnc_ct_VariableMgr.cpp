@@ -352,8 +352,7 @@ VariableMgr::createLlvmGlobalVariable(
 		(llvm::Constant*)initValue.getLlvmValue() :
 		(llvm::Constant*)type->getZeroValue().getLlvmValue();
 
-	char buffer[256];
-	sl::String llvmName(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallString llvmName;
 	llvmName.copyCu('?'); // as to avoid linking conflicts
 	llvmName += name;
 

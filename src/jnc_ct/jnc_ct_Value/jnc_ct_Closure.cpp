@@ -231,8 +231,7 @@ Closure::getFunctionClosureType(
 	if (type->getFlags() & FunctionTypeFlag_VarArg)
 		return err::fail<FunctionPtrType*>(NULL, "function closures cannot be applied to vararg functions");
 
-	char buffer[256];
-	sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<FunctionArg*> argArray;
 	result = filterArgArray(type->getArgArray(), &argArray);
 	if (!result)
 		return NULL;
@@ -261,8 +260,7 @@ Closure::getPropertyClosureType(
 	FunctionType* getterType = type->getGetterType();
 	FunctionTypeOverload* setterType = type->getSetterType();
 
-	char buffer[256];
-	sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<FunctionArg*> argArray;
 
 	result =
 		getterType->ensureLayout() &&

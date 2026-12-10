@@ -156,8 +156,7 @@ AsyncSequencerFunction::compile() {
 	m_module->m_controlFlowMgr.takeAsyncBlockArray(&asyncBlockArray);
 	size_t count = asyncBlockArray.getCount();
 
-	char buffer[256];
-	sl::Array<int64_t> stateIdArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<int64_t> stateIdArray;
 	stateIdArray.setCount(count);
 
 	for (size_t i = 0; i < count; i++)

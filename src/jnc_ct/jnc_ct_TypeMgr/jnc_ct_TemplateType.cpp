@@ -291,8 +291,7 @@ TemplateDeclType::createDeductionType() {
 	const sl::StringHashTable<ModuleItem*>& itemMap = m_parentNamespace->getItemMap();
 	size_t argCount = itemMap.getCount();
 
-	char buffer[256];
-	sl::Array<Type*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<Type*> argArray;
 	argArray.setCount(argCount);
 
 	TemplateNamespace* nspace = m_module->m_namespaceMgr.openTemplateInstNamespace(*this);

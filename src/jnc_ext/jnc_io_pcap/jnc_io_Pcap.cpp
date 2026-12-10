@@ -267,8 +267,7 @@ Pcap::read(
 	if (!timestampPtr.m_p) {
 		result = bufferedRead(dataPtr, size);
 	} else {
-		char buffer[256];
-		sl::Array<char> params(mem::StorageKind_Transient, buffer, sizeof(buffer));
+		sl::SmallArray<char> params;
 		result = bufferedRead(dataPtr, size, &params);
 
 		ASSERT(params.getCount() == sizeof(uint64_t));

@@ -259,8 +259,7 @@ ClassType::calcLayout() {
 
 	size_t baseTypeCount = m_baseTypeList.getCount();
 
-	char buffer[256];
-	sl::Array<BaseTypeSlot*> ifaceBaseTypeArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<BaseTypeSlot*> ifaceBaseTypeArray;
 	ifaceBaseTypeArray.setCount(baseTypeCount);
 
 	sl::Iterator<BaseTypeSlot> slotIt = m_baseTypeList.getHead();
@@ -560,8 +559,7 @@ ClassType::overrideVirtualFunction(Function* function) {
 	FunctionArg* origThisArg = function->m_type->m_argArray[0];
 	FunctionArg* thisArg = m_module->m_typeMgr.getSimpleFunctionArg(StorageKind_This, thisArgType, origThisArg->getPtrTypeFlags());
 
-	char buffer[256];
-	sl::Array<FunctionArg*> argArray(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<FunctionArg*> argArray;
 	argArray.append(function->m_type->m_argArray);
 	argArray[0] = thisArg;
 
@@ -627,8 +625,7 @@ ClassType::prepareForOperatorNew() {
 
 	count = m_vtable.getCount();
 
-	char buffer[256];
-	sl::Array<llvm::Constant*> llvmVtable(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<llvm::Constant*> llvmVtable;
 	llvmVtable.setCount(count);
 
 	for (size_t i = 0; i < count; i++) {

@@ -456,12 +456,10 @@ void ControlFlowMgr::finalizeFinallyScope(Scope* scope) {
 		return;
 	}
 
-	char buffer1[256];
-	sl::Array<int64_t> routeIdxArray(mem::StorageKind_Transient, buffer1, sizeof(buffer1));
+	sl::SmallArray<int64_t> routeIdxArray;
 	routeIdxArray.setCount(count);
 
-	char buffer2[256];
-	sl::Array<BasicBlock*> blockArray(mem::StorageKind_Transient, buffer2, sizeof(buffer2));
+	sl::SmallArray<BasicBlock*> blockArray;
 	blockArray.setCount(count);
 
 	sl::HashTableIterator<size_t, BasicBlock*> it = scope->m_finallyBlock->m_finallyRouteMap.getHead();
@@ -542,12 +540,10 @@ ControlFlowMgr::finalizeDisposableScope(Scope* scope) {
 
 	BasicBlock* switchBlock = m_currentBlock;
 
-	char buffer1[256];
-	sl::Array<int64_t> levelArray(mem::StorageKind_Transient, buffer1, sizeof(buffer1));
+	sl::SmallArray<int64_t> levelArray;
 	levelArray.setCount(count);
 
-	char buffer2[256];
-	sl::Array<BasicBlock*> blockArray(mem::StorageKind_Transient, buffer2, sizeof(buffer2));
+	sl::SmallArray<BasicBlock*> blockArray;
 	blockArray.setCount(count + 1);
 
 	for (size_t i = 0, j = count; i < count; i++, j--) {

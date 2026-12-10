@@ -615,8 +615,7 @@ Property::createVtableVariable() {
 
 	size_t count = m_vtable.getCount();
 
-	char buffer[256];
-	sl::Array<llvm::Constant*> llvmVtable(mem::StorageKind_Transient, buffer, sizeof(buffer));
+	sl::SmallArray<llvm::Constant*> llvmVtable;
 	llvmVtable.setCount(count);
 
 

@@ -206,7 +206,7 @@ OperatorMgr::callOperator(
 	if (valueKind == ValueKind_Template) {
 		Template* templ = opValue.getTemplate();
 
-		sl::Array<Type*> argTypeArray;
+		sl::SmallArray<Type*> argTypeArray;
 		result = templ->deduceArgs(
 			&argTypeArray,
 			closure ? closure->getTemplateArgArray() : sl::ArrayRef<Type*>(),

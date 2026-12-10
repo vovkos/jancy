@@ -408,7 +408,7 @@ DerivableType::calcDualConstType(
 		commonBase.m_ctype->m_templateInstance->m_argArray.getCount() == argCount
 	);
 
-	sl::Array<Type*> argArray;
+	sl::SmallArray<Type*> argArray;
 	argArray.setCount(argCount);
 	for (size_t i = 0; i < argCount; i++) {
 		Type* margType = commonBase.m_mtype->m_templateInstance->m_argArray[i];

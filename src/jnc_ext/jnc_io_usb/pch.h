@@ -20,6 +20,8 @@
 #include "axl_io_UsbTransfer.h"
 #include "axl_sl_CircularBuffer.h"
 #include "axl_sl_HandleTable.h"
+#include "axl_sl_SmallArray.h"
+#include "axl_sl_SmallString.h"
 #include "axl_mem_Pool.h"
 #include "axl_err_ErrorMgr.h"
 #include "axl_g_Module.h"
