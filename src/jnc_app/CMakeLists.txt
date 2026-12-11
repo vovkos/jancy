@@ -214,7 +214,7 @@ axl_create_setting(
 	" "
 	"--run"
 	"--jit"
-	"--compile-only"
+	"--compile"
 	"--no-codegen"
 )
 
