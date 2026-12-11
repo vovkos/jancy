@@ -481,9 +481,15 @@ OperatorMgr::castOperator(
 	if (!resultValue)
 		resultValue = &unusedResultValue;
 
-	if (!m_module->hasCodeGen()) { // shortcut
-		resultValue->setType(type);
-		return true;
+	if (!m_module->hasCodeGen()) {
+		bool isNumericConst = // constant expressions must evaluate even without codegen
+			rawOpValue.getValueKind() == ValueKind_Const &&
+			(type->getTypeKindFlags() & TypeKindFlag_Numeric);
+
+		if (!isNumericConst) { // shortcut
+			resultValue->setType(type);
+			return true;
+		}
 	}
 
 	result = prepareOperand(rawOpValue, &opValue, op->getOpFlags());
