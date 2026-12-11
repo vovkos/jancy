@@ -1,0 +1,26 @@
+// after an unrelated error, a local enum built from another enum's member must
+// still evaluate (it used to evaluate to 0 -> bogus array errors and an assert)
+
+enum E {
+	Size = 512,
+}
+
+void bar() {
+	int x = undeclared;
+}
+
+void foo() {
+	enum {
+		Max = E.Size / 4,
+	}
+
+	char a[Max];
+	uint64_t b[Max / 64];
+	char* p = a;
+}
+
+int main() {
+	bar();
+	foo();
+	return 0;
+}

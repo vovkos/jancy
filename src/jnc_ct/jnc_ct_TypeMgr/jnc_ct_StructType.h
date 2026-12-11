@@ -74,9 +74,7 @@ public:
 	append(StructType* type);
 
 	bool
-	ensureLayoutTo(Field* field) {
-		return (field->m_flags & FieldFlag_LayoutReady) ? true : calcLayoutTo(field);
-	}
+	ensureLayoutTo(Field* field);
 
 	virtual
 	void

@@ -277,7 +277,7 @@ FunctionType::getArgSignature() const {
 	if (m_flags & TypeFlag_SignatureFinal)
 		return m_argSignature;
 
-	if (!(m_flags & TypeFlag_SignatureReady) || (m_flags & TypeFlag_LayoutReady))
+	if (!(m_flags & TypeFlag_SignatureReady) || getLayoutStateFromFlags(m_flags) == LayoutState_Ready)
 		((FunctionType*)this)->prepareSignature(); // could be called multiple times
 
 	return m_argSignature;

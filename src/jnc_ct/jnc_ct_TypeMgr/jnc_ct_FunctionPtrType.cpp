@@ -125,7 +125,7 @@ void
 FunctionPtrType::prepareLlvmDiType() {
 	m_llvmDiType = getPtrKind() != FunctionPtrKind_Thin ?
 		m_module->m_typeMgr.getStdType(StdType_FunctionPtrStruct)->getLlvmDiType() :
-		(m_targetType->getFlags() & TypeFlag_LayoutReady) ?
+		getLayoutStateFromFlags(m_targetType->getFlags()) == LayoutState_Ready ?
 			m_module->m_llvmDiBuilder.createPointerType(m_targetType) :
 			m_module->m_llvmDiBuilder.createPointerType(m_module->m_typeMgr.getStdType(StdType_SimpleFunction));
 }

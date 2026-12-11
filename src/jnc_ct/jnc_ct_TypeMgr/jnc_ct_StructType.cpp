@@ -99,8 +99,27 @@ StructType::append(StructType* type) {
 }
 
 bool
+StructType::ensureLayoutTo(Field* field) {
+	if (field->m_flags & FieldFlag_LayoutReady)
+		return true;
+
+	if (getLayoutStateFromFlags(m_flags) == LayoutState_Error) {
+		setRecurrentLayoutError(this);
+		return false;
+	}
+
+	bool result = calcLayoutTo(field);
+	if (!result) {
+		m_flags &= ~TypeFlag_LayoutStateMask;
+		m_flags |= LayoutState_Error;
+	}
+
+	return result;
+}
+
+bool
 StructType::calcLayoutTo(Field* targetField) {
-	ASSERT(!(m_flags & TypeFlag_LayoutReady));
+	ASSERT(getLayoutStateFromFlags(m_flags) != LayoutState_Ready);
 	ASSERT(!targetField || !(targetField->m_flags & FieldFlag_LayoutReady));
 
 	bool result;

@@ -219,20 +219,22 @@ getPtrTypeFlagsFromModifiers(uint_t modifiers) {
 
 bool
 Type::prepareLayout() {
-	ASSERT(!(m_flags & TypeFlag_LayoutReady));
-
-	if (m_flags & TypeFlag_InCalcLayout)
+	LayoutState state = getLayoutStateFromFlags(m_flags);
+	if (state == LayoutState_InCalc)
 		return err::fail("can't calculate layout of '%s' due to recursion", getItemName().sz());
 
-	m_flags |= TypeFlag_InCalcLayout;
-	bool result = calcLayout();
-	if (!result) {
-		m_flags &= ~TypeFlag_InCalcLayout;
+	if (state == LayoutState_Error) {
+		setRecurrentLayoutError(this);
 		return false;
 	}
 
-	m_flags |= TypeFlag_LayoutReady; // no need to clear TypeFlag_InCalcLayout
-	return true;
+	ASSERT(state == LayoutState_NotReady);
+
+	m_flags |= LayoutState_InCalc;
+	bool result = calcLayout();
+	m_flags &= ~TypeFlag_LayoutStateMask;
+	m_flags |= result ? LayoutState_Ready : LayoutState_Error;
+	return result;
 }
 
 sl::StringRef

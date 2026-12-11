@@ -41,7 +41,7 @@
 //..............................................................................
 
 enum jnc_FieldFlag {
-	jnc_FieldFlag_LayoutReady = jnc_TypeFlag_LayoutReady, // so that a typo doesn't break things
+	jnc_FieldFlag_LayoutReady = 0x0100,
 };
 
 typedef enum jnc_FieldFlag jnc_FieldFlag;

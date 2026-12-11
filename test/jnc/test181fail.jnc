@@ -1,0 +1,11 @@
+// using a variable whose type failed layout must fail cleanly, not assert
+
+void foo() {
+	char a[0];
+	char* p = a;
+}
+
+int main() {
+	foo();
+	return 0;
+}

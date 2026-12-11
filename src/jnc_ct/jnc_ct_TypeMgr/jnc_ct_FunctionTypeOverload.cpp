@@ -265,7 +265,7 @@ FunctionTypeOverload::copy(
 
 bool
 FunctionTypeOverload::prepareImports() const {
-	ASSERT(!(m_flags & (TypeFlag_LayoutReady | TypeFlag_NoImports)));
+	ASSERT(getLayoutStateFromFlags(m_flags) != LayoutState_Ready && !(m_flags & TypeFlag_NoImports));
 	ASSERT(m_type);
 
 	bool result = m_type->ensureNoImports();
@@ -285,7 +285,7 @@ FunctionTypeOverload::prepareImports() const {
 
 bool
 FunctionTypeOverload::prepareLayout() const {
-	ASSERT(!(m_flags & TypeFlag_LayoutReady));
+	ASSERT(getLayoutStateFromFlags(m_flags) != LayoutState_Ready);
 	ASSERT(m_type);
 
 	bool result = m_type->ensureLayout();
@@ -299,7 +299,7 @@ FunctionTypeOverload::prepareLayout() const {
 			return false;
 	}
 
-	m_flags |= TypeFlag_LayoutReady;
+	m_flags |= LayoutState_Ready;
 	return true;
 }
 

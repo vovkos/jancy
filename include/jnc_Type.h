@@ -188,23 +188,43 @@ jnc_getTypeKindFlags(jnc_TypeKind typeKind);
 //..............................................................................
 
 enum jnc_TypeFlag {
-	jnc_TypeFlag_SignatureReady = 0x0010, // signature is ready (but can change due to imports)
-	jnc_TypeFlag_SignatureFinal = 0x0020, // signature is ready and final (won't change)
-	jnc_TypeFlag_SignatureMask  = 0x0030,
-	jnc_TypeFlag_InCalcLayout   = 0x0040, // detect layout recursion loops
-	jnc_TypeFlag_LayoutReady    = 0x0080,
-	jnc_TypeFlag_Pod            = 0x0100, // plain-old-data
-	jnc_TypeFlag_GcRoot         = 0x0200, // is or contains gc-traceable pointers
-	jnc_TypeFlag_StructRet      = 0x0400, // return through hidden 1st arg (gcc32 callconv)
-	jnc_TypeFlag_NoStack        = 0x1000, // try to avoid allocation on stack
-	jnc_TypeFlag_NoImports      = 0x2000, // all imports resolved (when generating documentation)
-	jnc_TypeFlag_Import         = 0x0008, // contains imports (supersedes TypeFlag_NoImports)
-	jnc_TypeFlag_DualByAccess   = 0x4000, // readonly/event
-	jnc_TypeFlag_DualByConst    = 0x8000, // autoconst
-	jnc_TypeFlag_Dual           = 0xc000, // must be folded in member operator
+	jnc_TypeFlag_SignatureReady  = 0x0010, // signature is ready (but can change due to imports)
+	jnc_TypeFlag_SignatureFinal  = 0x0020, // signature is ready and final (won't change)
+	jnc_TypeFlag_SignatureMask   = 0x0030,
+	jnc_TypeFlag_LayoutState_0   = 0x0040,
+	jnc_TypeFlag_LayoutState_1   = 0x0080,
+	jnc_TypeFlag_LayoutStateMask = 0x00c0,
+	jnc_TypeFlag_Pod             = 0x0100, // plain-old-data
+	jnc_TypeFlag_GcRoot          = 0x0200, // is or contains gc-traceable pointers
+	jnc_TypeFlag_StructRet       = 0x0400, // return through hidden 1st arg (gcc32 callconv)
+	jnc_TypeFlag_NoStack         = 0x1000, // try to avoid allocation on stack
+	jnc_TypeFlag_NoImports       = 0x2000, // all imports resolved (when generating documentation)
+	jnc_TypeFlag_Import          = 0x0008, // contains imports (supersedes TypeFlag_NoImports)
+	jnc_TypeFlag_DualByAccess    = 0x4000, // readonly/event
+	jnc_TypeFlag_DualByConst     = 0x8000, // autoconst
+	jnc_TypeFlag_Dual            = 0xc000, // must be folded in member operator
 };
 
 typedef enum jnc_TypeFlag jnc_TypeFlag;
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+enum jnc_LayoutState {
+	jnc_LayoutState_NotReady = 0x0000,
+	jnc_LayoutState_InCalc   = 0x0040, // detect layout recursion loops
+	jnc_LayoutState_Error    = 0x0080, // ensureLayout fails without recalculating
+	jnc_LayoutState_Ready    = 0x00c0,
+};
+
+typedef enum jnc_LayoutState jnc_LayoutState;
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+JNC_INLINE
+jnc_LayoutState
+jnc_getLayoutStateFromFlags(uint_t flags) {
+	return (jnc_LayoutState)(flags & jnc_TypeFlag_LayoutStateMask);
+}
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
@@ -806,20 +826,37 @@ getTypeKindFlags(TypeKind typeKind) {
 typedef jnc_TypeFlag TypeFlag;
 
 const TypeFlag
-	TypeFlag_SignatureReady = jnc_TypeFlag_SignatureReady,
-	TypeFlag_SignatureFinal = jnc_TypeFlag_SignatureFinal,
-	TypeFlag_SignatureMask  = jnc_TypeFlag_SignatureMask,
-	TypeFlag_InCalcLayout   = jnc_TypeFlag_InCalcLayout,
-	TypeFlag_LayoutReady    = jnc_TypeFlag_LayoutReady,
-	TypeFlag_Pod            = jnc_TypeFlag_Pod,
-	TypeFlag_GcRoot         = jnc_TypeFlag_GcRoot,
-	TypeFlag_StructRet      = jnc_TypeFlag_StructRet,
-	TypeFlag_NoStack        = jnc_TypeFlag_NoStack,
-	TypeFlag_NoImports      = jnc_TypeFlag_NoImports,
-	TypeFlag_Import         = jnc_TypeFlag_Import,
-	TypeFlag_DualByAccess   = jnc_TypeFlag_DualByAccess,
-	TypeFlag_DualByConst    = jnc_TypeFlag_DualByConst,
-	TypeFlag_Dual           = jnc_TypeFlag_Dual;
+	TypeFlag_SignatureReady  = jnc_TypeFlag_SignatureReady,
+	TypeFlag_SignatureFinal  = jnc_TypeFlag_SignatureFinal,
+	TypeFlag_SignatureMask   = jnc_TypeFlag_SignatureMask,
+	TypeFlag_LayoutState_0   = jnc_TypeFlag_LayoutState_0,
+	TypeFlag_LayoutState_1   = jnc_TypeFlag_LayoutState_1,
+	TypeFlag_LayoutStateMask = jnc_TypeFlag_LayoutStateMask,
+	TypeFlag_Pod             = jnc_TypeFlag_Pod,
+	TypeFlag_GcRoot          = jnc_TypeFlag_GcRoot,
+	TypeFlag_StructRet       = jnc_TypeFlag_StructRet,
+	TypeFlag_NoStack         = jnc_TypeFlag_NoStack,
+	TypeFlag_NoImports       = jnc_TypeFlag_NoImports,
+	TypeFlag_Import          = jnc_TypeFlag_Import,
+	TypeFlag_DualByAccess    = jnc_TypeFlag_DualByAccess,
+	TypeFlag_DualByConst     = jnc_TypeFlag_DualByConst,
+	TypeFlag_Dual            = jnc_TypeFlag_Dual;
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+typedef jnc_LayoutState LayoutState;
+
+const LayoutState
+	LayoutState_NotReady = jnc_LayoutState_NotReady,
+	LayoutState_InCalc   = jnc_LayoutState_InCalc,
+	LayoutState_Error    = jnc_LayoutState_Error,
+	LayoutState_Ready    = jnc_LayoutState_Ready;
+
+inline
+LayoutState
+getLayoutStateFromFlags(uint_t flags) {
+	return jnc_getLayoutStateFromFlags(flags);
+}
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 

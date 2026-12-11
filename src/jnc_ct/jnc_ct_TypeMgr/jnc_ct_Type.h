@@ -201,13 +201,13 @@ public:
 
 	size_t
 	getSize() {
-		ASSERT(m_flags & TypeFlag_LayoutReady);
+		ASSERT(getLayoutStateFromFlags(m_flags) == LayoutState_Ready);
 		return m_size;
 	}
 
 	size_t
 	getAlignment() {
-		ASSERT(m_flags & TypeFlag_LayoutReady);
+		ASSERT(getLayoutStateFromFlags(m_flags) == LayoutState_Ready);
 		return m_alignment;
 	}
 
@@ -279,12 +279,12 @@ public:
 
 	bool
 	ensureLayout() {
-		return (m_flags & TypeFlag_LayoutReady) ? true : prepareLayout();
+		return getLayoutStateFromFlags(m_flags) == LayoutState_Ready ? true : prepareLayout();
 	}
 
 	bool
 	ensureNoImports() {
-		return (m_flags & (TypeFlag_NoImports | TypeFlag_LayoutReady)) ? true : prepareImports();
+		return (m_flags & TypeFlag_NoImports) || getLayoutStateFromFlags(m_flags) == LayoutState_Ready ? true : prepareImports();
 	}
 
 	Type*
@@ -466,7 +466,7 @@ Type::getSignature() const {
 	if (m_flags & TypeFlag_SignatureFinal)
 		return m_signature;
 
-	if (!(m_flags & TypeFlag_SignatureReady) || (m_flags & TypeFlag_LayoutReady))
+	if (!(m_flags & TypeFlag_SignatureReady) || getLayoutStateFromFlags(m_flags) == LayoutState_Ready)
 		((Type*)this)->prepareSignature(); // could be called multiple times
 
 	return m_signature;
@@ -502,7 +502,7 @@ Type::getTypeVariable() {
 inline
 bool
 Type::prepareImports() {
-	ASSERT(!(m_flags & (TypeFlag_LayoutReady | TypeFlag_NoImports)));
+	ASSERT(getLayoutStateFromFlags(m_flags) != LayoutState_Ready && !(m_flags & TypeFlag_NoImports));
 
 	bool result = resolveImports();
 	if (!result)
@@ -724,6 +724,15 @@ setAutoConstError(
 		"incompatible autoconst type: '%s' vs '%s'",
 		mtype->getTypeString().sz(),
 		ctype->getTypeString().sz()
+	);
+}
+
+inline
+void
+setRecurrentLayoutError(Type* type) {
+	err::setError(
+		"recurrent layout error on type '%s' (see above for details)",
+		type->getItemName().sz()
 	);
 }
 

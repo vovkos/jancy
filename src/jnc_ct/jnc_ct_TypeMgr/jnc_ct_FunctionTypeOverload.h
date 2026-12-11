@@ -167,12 +167,12 @@ public:
 
 	bool
 	ensureNoImports() const {
-		return (m_flags & (TypeFlag_LayoutReady | TypeFlag_NoImports)) ? true : prepareImports();
+		return getLayoutStateFromFlags(m_flags) == LayoutState_Ready || (m_flags & TypeFlag_NoImports) ? true : prepareImports();
 	}
 
 	bool
 	ensureLayout() const {
-		return (m_flags & TypeFlag_LayoutReady) ? true : prepareLayout();
+		return getLayoutStateFromFlags(m_flags) == LayoutState_Ready ? true : prepareLayout();
 	}
 
 protected:

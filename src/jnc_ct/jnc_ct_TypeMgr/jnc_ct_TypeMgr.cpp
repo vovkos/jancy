@@ -1214,7 +1214,7 @@ TypeMgr::getDataPtrType(
 	if (targetType->getTypeKindFlags() & TypeKindFlag_Import)
 		((ImportType*)targetType)->addFixup(&type->m_targetType);
 	else if (!(targetTypeFlags & TypeFlag_Import))
-		type->m_flags |= TypeFlag_LayoutReady;
+		type->m_flags |= LayoutState_Ready;
 
 	m_typeList.insertTail(type);
 	it->m_value = type;
@@ -1273,7 +1273,7 @@ TypeMgr::getDataPtrType(
 	if (targetType->getTypeKindFlags() & TypeKindFlag_Import)
 		((ImportType*)targetType)->addFixup(&type->m_targetType);
 	else if (!(targetTypeFlags & TypeFlag_Import))
-		type->m_flags |= TypeFlag_LayoutReady;
+		type->m_flags |= LayoutState_Ready;
 
 	m_typeList.insertTail(type);
 	tuple->m_ptrTypeArray[i1][i2][i3][i4][i5] = type;
@@ -1289,7 +1289,7 @@ TypeMgr::getClassPtrType(
 	ASSERT(!(flags & ~PtrTypeFlag_All));
 	ASSERT(!(targetType->getFlags() & TypeFlag_Dual));
 
-	flags |= TypeFlag_GcRoot | TypeFlag_LayoutReady;
+	flags |= TypeFlag_GcRoot | LayoutState_Ready;
 
 	ClassPtrKind ptrKind = getClassPtrKindFromFlags(flags);
 	ConstKind constKind = getConstKindFromFlags(flags);
@@ -1344,7 +1344,9 @@ TypeMgr::getFunctionPtrType(
 	ASSERT(typeKind == TypeKind_FunctionPtr || typeKind == TypeKind_FunctionRef);
 	ASSERT(!(flags & ~PtrTypeFlag_All));
 
-	flags |= functionType->getFlags() & (TypeFlag_Import | TypeFlag_Dual | TypeFlag_LayoutReady);
+	flags |= functionType->getFlags() & (TypeFlag_Import | TypeFlag_Dual);
+	if (getLayoutStateFromFlags(functionType->getFlags()) == LayoutState_Ready)
+		flags |= LayoutState_Ready;
 
 	FunctionPtrKind ptrKind = getFunctionPtrKindFromFlags(flags);
 	if (ptrKind != FunctionPtrKind_Thin)
@@ -1387,7 +1389,9 @@ TypeMgr::getPropertyPtrType(
 	ASSERT(typeKind == TypeKind_PropertyPtr || typeKind == TypeKind_PropertyRef);
 	ASSERT(!(flags & ~PtrTypeFlag_All));
 
-	flags |= propertyType->getFlags() & (TypeFlag_Import | TypeFlag_Dual | TypeFlag_LayoutReady);
+	flags |= propertyType->getFlags() & (TypeFlag_Import | TypeFlag_Dual);
+	if (getLayoutStateFromFlags(propertyType->getFlags()) == LayoutState_Ready)
+		flags |= LayoutState_Ready;
 
 	PropertyPtrKind ptrKind = getPropertyPtrKindFromFlags(flags);
 	if (ptrKind != PropertyPtrKind_Thin)
@@ -1675,14 +1679,14 @@ TypeMgr::setupAllPrimitiveTypes() {
 			TypeFlag_Pod |
 			TypeFlag_SignatureReady |
 			TypeFlag_SignatureFinal |
-			TypeFlag_LayoutReady,
+			LayoutState_Ready,
 
 		StructFlags =
 			TypeFlag_StructRet |
 			TypeFlag_GcRoot |
 			TypeFlag_SignatureReady |
 			TypeFlag_SignatureFinal |
-			TypeFlag_LayoutReady,
+			LayoutState_Ready,
 	};
 
 	setupPrimitiveType(TypeKind_Void,    "v", 0, 0, PodFlags);

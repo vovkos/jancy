@@ -134,8 +134,6 @@ bitflag enum TypeFlags {
 	Import         = 0x0008, // contains imports (supersedes NoImports)
 	SignatureReady = 0x0010, // signature is ready (but can change due to imports)
 	SignatureFinal = 0x0020, // signature is ready and final (won't change)
-	InCalcLayout   = 0x0040, // detect layout recursion loops
-	LayoutReady    = 0x0080,
 	Pod            = 0x0100, // plain-old-data
 	GcRoot         = 0x0200, // is or contains gc-traceable pointers
 	StructRet      = 0x0400, // return through hidden 1st arg (gcc32 callconv)
@@ -143,6 +141,15 @@ bitflag enum TypeFlags {
 	NoImports      = 0x2000, // all imports resolved (when generating documentation)
 	DualByAccess   = 0x4000, // readonly/event
 	DualByConst    = 0x8000, // autoconst
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+enum LayoutState {
+	NotReady = 0x0000,
+	InCalc   = 0x0040, // detect layout recursion loops
+	Error    = 0x0080, // ensureLayout fails without recalculating
+	Ready    = 0x00c0,
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
