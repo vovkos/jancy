@@ -35,9 +35,10 @@ DynamicLayoutDataSection::createItemString(size_t index) {
 	}
 
 	sl::StringRef string = createItemStringImpl(index, this, type, m_ptrTypeFlags);
-	return index != ModuleItemStringKind_Synopsis ?
-		string :
-		sl::StringRef("dyfield " + string);
+	if (index != ModuleItemStringKind_Synopsis)
+		return string;
+
+	return "dyfield " + string;
 }
 
 //..............................................................................

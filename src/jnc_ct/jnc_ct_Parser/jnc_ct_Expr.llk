@@ -1049,7 +1049,7 @@ literal_atom<Literal* $literal>
 			}
 	|	TokenKind_FmtLiteral expression TokenKind_FmtSpecifier $s?
 			{
-				sl::StringRef fmtSpecifier = &$s ? $s.m_data.m_string : sl::StringRef();
+				const sl::StringRef& fmtSpecifier = &$s ? $s.m_data.m_string : sl::g_nullStringRef;
 				return addFmtSite(
 					$literal,
 					$1.m_data.m_string,

@@ -212,7 +212,7 @@ regex_switch_stmt
 				return m_module->m_controlFlowMgr.regexSwitchStmt_Condition(
 					&$stmt,
 					$p1.m_value,
-					&$p2 ? $p2.m_value : Value(),
+					&$p2 ? $p2.m_value : g_nullValue,
 					$l.m_pos
 				);
 			}
@@ -354,7 +354,7 @@ continue_stmt
 return_stmt
 	:	TokenKind_Return expression $e? ';'
 			{
-				return m_module->m_controlFlowMgr.ret(&$e ? $e.m_value : Value());
+				return m_module->m_controlFlowMgr.ret(&$e ? $e.m_value : g_nullValue);
 			}
 	;
 
@@ -420,7 +420,7 @@ unsafe_stmt
 assert_stmt
 	:	TokenKind_Assert '(' expression_pass1 (',' TokenKind_Literal $m)? ')' optional_semicolon
 			{
-				return assertStmt(&$3.m_tokenList, &$m ? $m.m_data.m_string : sl::StringRef());
+				return assertStmt(&$3.m_tokenList, &$m ? $m.m_data.m_string : sl::g_nullStringRef);
 			}
 	;
 
@@ -442,7 +442,7 @@ dynamic_layout_stmt
 dynamic_group_stmt
 	:	TokenKind_DynamicField TokenKind_Identifier $n? '{' $l
 			{
-				return openDynamicGroup($1.m_pos, &$n? $n.m_data.m_string : sl::StringRef(), $l.m_data.m_integer);
+				return openDynamicGroup($1.m_pos, &$n ? $n.m_data.m_string : sl::g_nullStringRef, $l.m_data.m_integer);
 			}
 		local_declaration_list
 		'}'

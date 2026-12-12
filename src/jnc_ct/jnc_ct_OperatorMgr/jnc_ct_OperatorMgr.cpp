@@ -599,7 +599,11 @@ OperatorMgr::castErrorCodeValue(
 	// narrowing can clearthe sign -- check the actual value
 
 	if (errorValue.getValueKind() ==  ValueKind_Const) { // preferably, at compile time
-		*resultValue = errorValue.integerCast64() < 0 ? errorValue : type->getErrorCodeValue();
+		if (errorValue.integerCast64() < 0)
+			*resultValue = errorValue;
+		else
+			*resultValue = type->getErrorCodeValue();
+
 		return true;
 	}
 

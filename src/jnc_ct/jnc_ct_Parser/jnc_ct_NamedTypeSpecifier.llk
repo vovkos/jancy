@@ -49,7 +49,7 @@ enum_specifier
 
 				return ($type = createEnumType(
 					&$n ? $n.m_pos : &$b ? $b.m_pos : $e.m_pos,
-					&$n ? $n.m_data.m_string : sl::String(),
+					&$n ? $n.m_data.m_string : sl::g_nullStringRef,
 					&$t ? $t.m_type : NULL,
 					flags
 				)) != NULL;
@@ -109,7 +109,7 @@ struct_specifier
 				{
 					return ($type = createStructType(
 						&$n1 ? $n1.m_pos : $1.m_pos,
-						&$n1 ? $n1.m_data.m_string : sl::StringRef(),
+						&$n1 ? $n1.m_data.m_string : sl::g_nullStringRef,
 						&$b1 ? $b1.m_typeArray : sl::ArrayRef<Type*>()
 					)) != NULL;
 				}
@@ -142,7 +142,7 @@ union_specifier
 				{
 					return ($type = createUnionType(
 						&$n1 ? $n1.m_pos : $1.m_pos,
-						&$n1 ? $n1.m_data.m_string : sl::StringRef()
+						&$n1 ? $n1.m_data.m_string : sl::g_nullStringRef
 					)) != NULL;
 				}
 			derivable_type_member_block<$type>

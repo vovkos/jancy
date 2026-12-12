@@ -62,9 +62,9 @@ ModuleItemInitializer::getInitializerString_xml() const {
 
 sl::StringRef
 ModuleItemPos::createQualifiedName(const sl::StringRef& name) const {
-	sl::StringRef parentName = m_parentNamespace ?
+	const sl::StringRef& parentName = m_parentNamespace ?
 		m_parentNamespace->getDeclItem()->getItemString(ModuleItemStringKind_QualifiedName) :
-		sl::StringRef();
+		sl::g_nullStringRef;
 
 	if (parentName.isEmpty() || parentName[0] == '!') // internal name
 		return !name.isEmpty() ? name :	"(unnamed)";
@@ -99,20 +99,21 @@ ModuleItemDecl::createLinkIdImpl(Module* module) const {
 
 	sl::String linkId = parentLinkId;
 	linkId.appendCu('.');
-	linkId += m_name.isEmpty() ?
-		module->createUniqueName("unnamed") :
-		m_name[0] == '!' ?
-			sl::StringRef(module->createUniqueName(m_name)) :
-			m_name;
+	if (m_name.isEmpty())
+		linkId += module->createUniqueName("unnamed");
+	else if (m_name[0] == '!')
+		linkId += module->createUniqueName(m_name);
+	else
+		linkId += m_name;
 
 	return linkId;
 }
 
 sl::StringRef
 ModuleItemDecl::createQualifiedNameImpl() const {
-	sl::StringRef parentName = m_parentNamespace ?
+	const sl::StringRef& parentName = m_parentNamespace ?
 		m_parentNamespace->getDeclItem()->getItemString(ModuleItemStringKind_QualifiedName) :
-		sl::StringRef();
+		sl::g_nullStringRef;
 
 	if (parentName.isEmpty() || parentName[0] == '!') // internal name
 		return !m_name.isEmpty() ? m_name :	"(unnamed)";

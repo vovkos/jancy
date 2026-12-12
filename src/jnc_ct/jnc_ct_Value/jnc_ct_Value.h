@@ -689,6 +689,8 @@ protected:
 	}
 };
 
+extern AXL_SELECT_ANY const Value g_nullValue = Value();
+
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 inline

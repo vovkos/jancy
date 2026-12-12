@@ -332,8 +332,12 @@ Orphan::createItemString(size_t index) {
 	sl::StringRef parentName = m_parentNamespace->getDeclItem()->getItemName();
 	sl::StringRef declaratorName = m_declaratorName->getFullName();
 
-	if (m_functionKind == FunctionKind_Normal)
-		return parentName.isEmpty() ? declaratorName : parentName + '.' + declaratorName;
+	if (m_functionKind == FunctionKind_Normal) {
+		if (parentName.isEmpty())
+			return declaratorName;
+
+		return parentName + '.' + declaratorName;
+	}
 
 	sl::String string = parentName.isEmpty() ? declaratorName : parentName + '.' + declaratorName;
 	string.appendCu('.');

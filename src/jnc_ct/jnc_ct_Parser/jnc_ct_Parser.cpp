@@ -3303,10 +3303,9 @@ Parser::finalizeFmtMlLiteral(
 
 	// unindent and append the final chunk
 
-	sl::String unindentedString = Lexer::unindentMlLiteral(
-		isFirstChunk ? string.getSubString(indent) : string,
-		indent
-	);
+	sl::String unindentedString = isFirstChunk ?
+		Lexer::unindentMlLiteral(string.getSubString(indent), indent) :
+		Lexer::unindentMlLiteral(string, indent);
 
 	literal->m_binData.setCount(dstOffset);
 	literal->m_binData.append(unindentedString.cp(), unindentedString.getLength());

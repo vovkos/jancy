@@ -107,7 +107,10 @@ ArrayType::getValueString(
 	if (m_elementType->getTypeKind() == TypeKind_Char) {
 		const char* null = (const char*)memchr(p, 0, m_elementCount);
 		sl::String string(p, null ? null - p : m_elementCount);
-		return formatSpec ? sl::formatString(formatSpec, string.sz()) : string;
+		if (!formatSpec)
+			return std::move(string);
+
+		return sl::formatString(formatSpec, string.sz());
 	}
 
 	if (!m_elementCount)

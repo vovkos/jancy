@@ -246,7 +246,10 @@ Type::createItemString(size_t index) {
 	case TypeStringKind_TypeName: {
 		sl::StringRef prefix = getTypeStringPrefix();
 		sl::StringRef suffix = getTypeStringSuffix();
-		return suffix.isEmpty() ? prefix : prefix + ' ' + suffix;
+		if (suffix.isEmpty())
+			return prefix;
+
+		return prefix + ' ' + suffix;
 		}
 
 	case ModuleItemStringKind_Synopsis:
@@ -509,7 +512,10 @@ getValueString_string(
 ) {
 	const String* string = (String*)p;
 	sl::StringRef stringRef((char*)string->m_ptr.m_p, string->m_length);
-	return formatSpec ? sl::StringRef(sl::formatString(formatSpec, stringRef.sz())) : stringRef;
+	if (!formatSpec)
+		return stringRef;
+
+	return sl::formatString(formatSpec, stringRef.sz());
 }
 
 sl::StringRef
