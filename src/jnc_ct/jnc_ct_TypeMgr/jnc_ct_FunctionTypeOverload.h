@@ -67,6 +67,11 @@ public:
 		return m_flags;
 	}
 
+	LayoutState
+	getLayoutState() const {
+		return getLayoutStateFromFlags(m_flags);
+	}
+
 	bool
 	isEmpty() const {
 		return m_type == NULL;
@@ -167,12 +172,12 @@ public:
 
 	bool
 	ensureNoImports() const {
-		return getLayoutStateFromFlags(m_flags) == LayoutState_Ready || (m_flags & TypeFlag_NoImports) ? true : prepareImports();
+		return getLayoutState() == LayoutState_Ready || (m_flags & TypeFlag_NoImports) ? true : prepareImports();
 	}
 
 	bool
 	ensureLayout() const {
-		return getLayoutStateFromFlags(m_flags) == LayoutState_Ready ? true : prepareLayout();
+		return getLayoutState() == LayoutState_Ready ? true : prepareLayout();
 	}
 
 protected:

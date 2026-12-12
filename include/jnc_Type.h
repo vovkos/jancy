@@ -460,6 +460,12 @@ jnc_Type_getTypeKindFlags(jnc_Type* type) {
 	return jnc_getTypeKindFlags(typeKind);
 }
 
+JNC_INLINE
+jnc_LayoutState
+jnc_Type_getLayoutState(jnc_Type* type) {
+	return jnc_getLayoutStateFromFlags(jnc_ModuleItem_getFlags((jnc_ModuleItem*)type));
+}
+
 JNC_EXTERN_C
 size_t
 jnc_Type_getSize(jnc_Type* type);
@@ -541,6 +547,11 @@ struct jnc_Type: jnc_ModuleItem {
 	uint_t
 	getTypeKindFlags() {
 		return jnc_Type_getTypeKindFlags(this);
+	}
+
+	jnc_LayoutState
+	getLayoutState() {
+		return jnc_Type_getLayoutState(this);
 	}
 
 	size_t

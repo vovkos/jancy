@@ -77,7 +77,7 @@ ClassPtrType::prepareLlvmType() {
 
 void
 ClassPtrType::prepareLlvmDiType() {
-	m_llvmDiType = getLayoutStateFromFlags(m_targetType->getFlags()) == LayoutState_Ready ?
+	m_llvmDiType = m_targetType->getLayoutState() == LayoutState_Ready ?
 		m_module->m_llvmDiBuilder.createPointerType(m_targetType->getIfaceStructType()) :
 		m_module->m_typeMgr.getStdType(StdType_ByteThinPtr)->getLlvmDiType();
 }
@@ -125,7 +125,7 @@ ClassPtrType::calcDualConstType(
 	Type* ctype0,
 	ConstKind constKind
 ) {
-	ASSERT(getLayoutStateFromFlags(m_flags) == LayoutState_Ready && getLayoutStateFromFlags(ctype0->getFlags()) == LayoutState_Ready);
+	ASSERT(getLayoutState() == LayoutState_Ready && ctype0->getLayoutState() == LayoutState_Ready);
 
 	uint_t ptrFlags;
 	ClassPtrType* ctype = (ClassPtrType*)ctype0;

@@ -92,7 +92,7 @@ LlvmPodStruct::LlvmPodStruct(
 	StructType* type,
 	const void* p0
 ) {
-	ASSERT(getLayoutStateFromFlags(type->getFlags()) == LayoutState_Ready);
+	ASSERT(type->getLayoutState() == LayoutState_Ready);
 	ASSERT(llvm::isa<llvm::StructType>(*type->getLlvmType()));
 	m_llvmType = (llvm::StructType*)type->getLlvmType();
 	m_llvmIdx = 0;
@@ -526,7 +526,7 @@ Value::setFunction(
 	Function* function,
 	FunctionType* functionType
 ) {
-	ASSERT(getLayoutStateFromFlags(functionType->getFlags()) == LayoutState_Ready);
+	ASSERT(functionType->getLayoutState() == LayoutState_Ready);
 
 	FunctionPtrType* resultType = functionType->getFunctionPtrType(
 		TypeKind_FunctionRef,
@@ -597,7 +597,7 @@ Value::trySetEnumConst(EnumConst* enumConst) {
 
 	bool result = createConst(
 		&enumValue,
-		getLayoutStateFromFlags(enumType->getFlags()) == LayoutState_Ready ?
+		enumType->getLayoutState() == LayoutState_Ready ?
 			enumType :
 			enumType->getBaseType()
 		);

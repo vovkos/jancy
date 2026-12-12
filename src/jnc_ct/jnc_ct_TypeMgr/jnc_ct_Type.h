@@ -199,15 +199,20 @@ public:
 		return m_stdType;
 	}
 
+	LayoutState
+	getLayoutState() const {
+		return getLayoutStateFromFlags(m_flags);
+	}
+
 	size_t
 	getSize() {
-		ASSERT(getLayoutStateFromFlags(m_flags) == LayoutState_Ready);
+		ASSERT(getLayoutState() == LayoutState_Ready);
 		return m_size;
 	}
 
 	size_t
 	getAlignment() {
-		ASSERT(getLayoutStateFromFlags(m_flags) == LayoutState_Ready);
+		ASSERT(getLayoutState() == LayoutState_Ready);
 		return m_alignment;
 	}
 
@@ -279,12 +284,12 @@ public:
 
 	bool
 	ensureLayout() {
-		return getLayoutStateFromFlags(m_flags) == LayoutState_Ready ? true : prepareLayout();
+		return getLayoutState() == LayoutState_Ready ? true : prepareLayout();
 	}
 
 	bool
 	ensureNoImports() {
-		return (m_flags & TypeFlag_NoImports) || getLayoutStateFromFlags(m_flags) == LayoutState_Ready ? true : prepareImports();
+		return (m_flags & TypeFlag_NoImports) || getLayoutState() == LayoutState_Ready ? true : prepareImports();
 	}
 
 	Type*
@@ -466,7 +471,7 @@ Type::getSignature() const {
 	if (m_flags & TypeFlag_SignatureFinal)
 		return m_signature;
 
-	if (!(m_flags & TypeFlag_SignatureReady) || getLayoutStateFromFlags(m_flags) == LayoutState_Ready)
+	if (!(m_flags & TypeFlag_SignatureReady) || getLayoutState() == LayoutState_Ready)
 		((Type*)this)->prepareSignature(); // could be called multiple times
 
 	return m_signature;
@@ -502,7 +507,7 @@ Type::getTypeVariable() {
 inline
 bool
 Type::prepareImports() {
-	ASSERT(getLayoutStateFromFlags(m_flags) != LayoutState_Ready && !(m_flags & TypeFlag_NoImports));
+	ASSERT(getLayoutState() != LayoutState_Ready && !(m_flags & TypeFlag_NoImports));
 
 	bool result = resolveImports();
 	if (!result)

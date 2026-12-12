@@ -103,7 +103,7 @@ StructType::ensureLayoutTo(Field* field) {
 	if (field->m_flags & FieldFlag_LayoutReady)
 		return true;
 
-	if (getLayoutStateFromFlags(m_flags) == LayoutState_Error) {
+	if (getLayoutState() == LayoutState_Error) {
 		setRecurrentLayoutError(this);
 		return false;
 	}
@@ -119,7 +119,7 @@ StructType::ensureLayoutTo(Field* field) {
 
 bool
 StructType::calcLayoutTo(Field* targetField) {
-	ASSERT(getLayoutStateFromFlags(m_flags) != LayoutState_Ready);
+	ASSERT(getLayoutState() != LayoutState_Ready);
 	ASSERT(!targetField || !(targetField->m_flags & FieldFlag_LayoutReady));
 
 	bool result;

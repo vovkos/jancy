@@ -140,7 +140,7 @@ ArrayType::calcDualConstType(
 	Type* ctype0,
 	ConstKind constKind
 ) {
-	ASSERT(getLayoutStateFromFlags(m_flags) == LayoutState_Ready && getLayoutStateFromFlags(ctype0->getFlags()) == LayoutState_Ready);
+	ASSERT(getLayoutState() == LayoutState_Ready && ctype0->getLayoutState() == LayoutState_Ready);
 
 	ArrayType* ctype = (ArrayType*)ctype0;
 	if (ctype->getTypeKind() != TypeKind_Array || m_elementCount != ctype->m_elementCount) {

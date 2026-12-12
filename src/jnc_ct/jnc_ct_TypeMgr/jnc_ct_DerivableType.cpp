@@ -123,7 +123,7 @@ DerivableType::getFieldByIndex(size_t index) {
 
 Property*
 DerivableType::createIndexerProperty() {
-	ASSERT(getLayoutStateFromFlags(m_flags) != LayoutState_Ready && !m_indexerProperty);
+	ASSERT(getLayoutState() != LayoutState_Ready && !m_indexerProperty);
 
 	Property* prop = m_module->m_functionMgr.createInternalProperty("!m_indexer");
 	prop->m_parentNamespace = this;
@@ -383,7 +383,7 @@ DerivableType::calcDualConstType(
 	Type* ctype0,
 	ConstKind constKind
 ) {
-	ASSERT(getLayoutStateFromFlags(m_flags) == LayoutState_Ready && getLayoutStateFromFlags(ctype0->getFlags()) == LayoutState_Ready);
+	ASSERT(getLayoutState() == LayoutState_Ready && ctype0->getLayoutState() == LayoutState_Ready);
 
 	DerivableType* ctype = (DerivableType*)ctype0;
 	if (m_typeKind == TypeKind_Class || // only structs & unions can be dual
@@ -620,7 +620,7 @@ DerivableType::findBaseTypeTraverseImpl(
 	sl::Iterator<BaseTypeSlot> slotIt = m_baseTypeList.getHead();
 	for (; slotIt; slotIt++) {
 		BaseTypeSlot* slot = *slotIt;
-		ASSERT(getLayoutStateFromFlags(slot->m_type->getFlags()) == LayoutState_Ready);
+		ASSERT(slot->m_type->getLayoutState() == LayoutState_Ready);
 
 		bool result = slot->m_type->findBaseTypeTraverseImpl(type, coord, level + 1);
 		if (result) {

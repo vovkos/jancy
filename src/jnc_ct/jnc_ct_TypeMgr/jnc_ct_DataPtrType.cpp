@@ -106,7 +106,7 @@ void
 DataPtrType::prepareLlvmDiType() {
 	m_llvmDiType =
 		getPtrKind() == DataPtrKind_Normal ? m_module->m_typeMgr.getStdType(StdType_DataPtrStruct)->getLlvmDiType() :
-		m_targetType->getTypeKind() != TypeKind_Void && getLayoutStateFromFlags(m_targetType->getFlags()) == LayoutState_Ready ?
+		m_targetType->getTypeKind() != TypeKind_Void && m_targetType->getLayoutState() == LayoutState_Ready ?
 				m_module->m_llvmDiBuilder.createPointerType(m_targetType) :
 				m_module->m_typeMgr.getStdType(StdType_ByteThinPtr)->getLlvmDiType();
 }
@@ -149,7 +149,7 @@ DataPtrType::calcDualConstType(
 	Type* ctype0,
 	ConstKind constKind
 ) {
-	ASSERT(getLayoutStateFromFlags(m_flags) == LayoutState_Ready && getLayoutStateFromFlags(ctype0->getFlags()) == LayoutState_Ready);
+	ASSERT(getLayoutState() == LayoutState_Ready && ctype0->getLayoutState() == LayoutState_Ready);
 
 	DataPtrType* ctype = (DataPtrType*)ctype0;
 	uint_t ptrFlags;

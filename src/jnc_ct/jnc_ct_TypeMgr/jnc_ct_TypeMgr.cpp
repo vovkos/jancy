@@ -1345,7 +1345,7 @@ TypeMgr::getFunctionPtrType(
 	ASSERT(!(flags & ~PtrTypeFlag_All));
 
 	flags |= functionType->getFlags() & (TypeFlag_Import | TypeFlag_Dual);
-	if (getLayoutStateFromFlags(functionType->getFlags()) == LayoutState_Ready)
+	if (functionType->getLayoutState() == LayoutState_Ready)
 		flags |= LayoutState_Ready;
 
 	FunctionPtrKind ptrKind = getFunctionPtrKindFromFlags(flags);
@@ -1390,7 +1390,7 @@ TypeMgr::getPropertyPtrType(
 	ASSERT(!(flags & ~PtrTypeFlag_All));
 
 	flags |= propertyType->getFlags() & (TypeFlag_Import | TypeFlag_Dual);
-	if (getLayoutStateFromFlags(propertyType->getFlags()) == LayoutState_Ready)
+	if (propertyType->getLayoutState() == LayoutState_Ready)
 		flags |= LayoutState_Ready;
 
 	PropertyPtrKind ptrKind = getPropertyPtrKindFromFlags(flags);

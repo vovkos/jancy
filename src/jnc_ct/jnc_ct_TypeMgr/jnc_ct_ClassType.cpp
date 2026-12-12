@@ -601,7 +601,7 @@ ClassType::ensureClassFieldsCreatable() {
 
 bool
 ClassType::prepareForOperatorNew() {
-	ASSERT(getLayoutStateFromFlags(m_flags) == LayoutState_Ready);
+	ASSERT(getLayoutState() == LayoutState_Ready);
 
 	if (m_destructor)
 		m_destructor->require();

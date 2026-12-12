@@ -219,7 +219,7 @@ getPtrTypeFlagsFromModifiers(uint_t modifiers) {
 
 bool
 Type::prepareLayout() {
-	LayoutState state = getLayoutStateFromFlags(m_flags);
+	LayoutState state = getLayoutState();
 	if (state == LayoutState_InCalc)
 		return err::fail("can't calculate layout of '%s' due to recursion", getItemName().sz());
 
