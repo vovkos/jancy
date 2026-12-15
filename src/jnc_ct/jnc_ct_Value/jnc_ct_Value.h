@@ -694,6 +694,26 @@ extern AXL_SELECT_ANY const Value g_nullValue = Value();
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 inline
+void
+Value::init() {
+	m_valueKind = ValueKind_Void;
+	m_type = NULL;
+	m_variable = NULL;
+	m_llvmValue = NULL;
+}
+
+inline
+void
+Value::clear() {
+	m_valueKind = ValueKind_Void;
+	m_type = NULL;
+	m_item = NULL;
+	m_llvmValue = NULL;
+	m_closure = rc::g_nullPtr;
+	m_leanDataPtrValidator = rc::g_nullPtr;
+}
+
+inline
 llvm::Value*
 Value::getLlvmValue() const {
 	if (!m_llvmValue)
