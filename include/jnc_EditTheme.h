@@ -57,10 +57,6 @@ public:
 public:
 	EditTheme(Init init = InitLight);
 
-	bool isDark() const {
-		return m_colorTable[BaseBack].value() < 0x80;
-	}
-
 	QColor color(Role role) const {
 		ASSERT((size_t)role < RoleCount);
 		return m_colorTable[role];
