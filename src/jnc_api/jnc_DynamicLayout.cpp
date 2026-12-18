@@ -39,7 +39,7 @@ jnc_createDynamicLayout(
 	size_t size
 ) {
 	jnc::rtl::DynamicLayout* layout = jnc::createClass<jnc::rtl::DynamicLayout>(runtime);
-	layout->reset(mode, (jnc::rtl::DynamicLayoutSink*)sink, ptr, size);
+	layout->reset_0(mode, (jnc::rtl::DynamicLayoutSink*)sink, ptr, size);
 	return (jnc_DynamicLayout*)layout;
 }
 
@@ -112,7 +112,7 @@ jnc_DynamicLayout_reset(
 	jnc_DataPtr ptr,
 	size_t size
 ) {
-	((jnc::rtl::DynamicLayout*)layout)->reset(mode, (jnc::rtl::DynamicLayoutSink*)sink, ptr, size);
+	((jnc::rtl::DynamicLayout*)layout)->reset_0(mode, (jnc::rtl::DynamicLayoutSink*)sink, ptr, size);
 }
 
 JNC_EXTERN_C

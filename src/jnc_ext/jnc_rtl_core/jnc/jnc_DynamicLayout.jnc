@@ -152,6 +152,13 @@ public:
 		size_t size
 	);
 
+	// keeps the current mode and sink
+
+	void reset(
+		void const* p,
+		size_t size
+	);
+
 	void reset(
 		DynamicLayoutSink* sink,
 		void const* p,

@@ -37,7 +37,8 @@ JNC_DEFINE_OPAQUE_CLASS_TYPE(
 JNC_BEGIN_TYPE_FUNCTION_MAP(DynamicLayout)
 	JNC_MAP_FUNCTION("init", &jnc::construct<DynamicLayout>)
 	JNC_MAP_DESTRUCTOR(&jnc::destruct<DynamicLayout>)
-	JNC_MAP_FUNCTION("reset", &DynamicLayout::reset)
+	JNC_MAP_FUNCTION("reset", &DynamicLayout::reset_0)
+	JNC_MAP_OVERLOAD(&DynamicLayout::reset_1)
 	JNC_MAP_FUNCTION("closeAllGroups", &DynamicLayout::closeAllGroups)
 	JNC_MAP_FUNCTION("resume", &DynamicLayout::resume)
 	JNC_MAP_FUNCTION("asyncScanTo", &DynamicLayout::asyncScanTo)
@@ -117,16 +118,25 @@ DynamicLayout::markOpaqueGcRoots(GcHeap* gcHeap) {
 
 void
 JNC_CDECL
-DynamicLayout::reset(
+DynamicLayout::reset_0(
 	uint_t mode,
 	DynamicLayoutSink* sink,
 	DataPtr ptr,
 	size_t size
 ) {
+	m_mode = mode;
+	m_sink = sink;
+	reset_1(ptr, size);
+}
+
+void
+JNC_CDECL
+DynamicLayout::reset_1(
+	DataPtr ptr,
+	size_t size
+) {
 	m_buffer->clear();
 	m_promise = NULL;
-	m_sink = sink;
-	m_mode = mode;
 	m_ptr = limitDataPtr(ptr, size); // prevent data access beyond the end-of-buffer
 	m_size = 0;
 	m_bufferSize = size;

@@ -299,14 +299,21 @@ public:
 	void
 	JNC_CDECL
 	clear() {
-		reset(DynamicLayoutMode_Block, NULL, g_nullDataPtr, 0);
+		reset_0(DynamicLayoutMode_Block, NULL, g_nullDataPtr, 0);
 	}
 
 	void
 	JNC_CDECL
-	reset(
+	reset_0(
 		uint_t mode,
 		DynamicLayoutSink* sink,
+		DataPtr ptr,
+		size_t size
+	);
+
+	void
+	JNC_CDECL
+	reset_1(
 		DataPtr ptr,
 		size_t size
 	);
