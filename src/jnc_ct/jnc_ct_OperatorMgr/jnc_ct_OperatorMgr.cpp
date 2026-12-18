@@ -356,6 +356,7 @@ OperatorMgr::getConditionalOperatorResultType(
 
 	Type* resultType =
 		trueType->isEqual(falseType) ? trueType :
+		trueValue.isNull() ? falseType : // null takes the type of the other operand
 		(trueType->getTypeKindFlags() & falseType->getTypeKindFlags() & TypeKindFlag_Numeric) ?
 			getConditionalNumericOperatorResultType(trueValue, trueType, falseValue, falseType) :
 			getCastKind(falseValue, trueType) ? // prefer true-type unless can't cast to true-type
