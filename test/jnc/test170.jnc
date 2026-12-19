@@ -8,21 +8,48 @@
 // - groups inside async/errorcode functions (compile-time recursion regression)
 // - groups closed on return; on exceptions, closeAllGroups closes the rest
 // - buffer underflow in block mode throws, m_size still tells the needed size
+// - sink results: Stop escapes to the end of dylayout (block, stream, group close,
+//   nested layout functions); Error fails the layout; onGroupClosed never throws
+//   into the layout and the group gets closed exactly once
 
 //..............................................................................
 
+// throws dynamically (a void function can't return an error code)
+
+void throwDynamic(string_t description) {
+	std.setError(description);
+	throw;
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
 class RecordingSink: jnc.DynamicLayoutSink {
 	string_t m_log;
+	string_t m_stopOn;         // section/group name (or "struct@offset") to stop on
+	string_t m_failOn;         // ... to fail on (errorcode throw)
+	string_t m_stopOnClose;    // group name to stop on close
+	string_t m_failOnClose;    // group name to fail on close (errorcode throw)
+	string_t m_throwOnClose;   // group name to throw on close (dynamic throw)
 
-	override void onStruct(
+	jnc.DynamicLayoutSinkResult errorcode getResult(string_t name) {
+		if (name == m_failOn) {
+			std.setError($"fail $name");
+			throw;
+		}
+
+		return name == m_stopOn ? jnc.DynamicLayoutSinkResult.Stop : jnc.DynamicLayoutSinkResult.Continue;
+	}
+
+	override jnc.DynamicLayoutSinkResult errorcode onStruct(
 		jnc.StructType* structType,
 		size_t offset,
 		void const* p
 	) {
 		m_log = $"$(m_log)struct@$offset;";
+		return getResult($"struct@$offset");
 	}
 
-	override void onArray(
+	override jnc.DynamicLayoutSinkResult errorcode onArray(
 		jnc.ModuleItemDecl* decl,
 		jnc.Type* type,
 		size_t elementCount,
@@ -31,9 +58,10 @@ class RecordingSink: jnc.DynamicLayoutSink {
 		void const* p
 	) {
 		m_log = $"$(m_log)$(decl.m_name)[$elementCount]=$(*(uint8_t const*)p)@$offset;";
+		return getResult(decl.m_name);
 	}
 
-	override void onField(
+	override jnc.DynamicLayoutSinkResult errorcode onField(
 		jnc.ModuleItemDecl* decl,
 		jnc.Type* type,
 		jnc.PtrTypeFlags ptrTypeFlags,
@@ -41,9 +69,10 @@ class RecordingSink: jnc.DynamicLayoutSink {
 		void const* p
 	) {
 		m_log = $"$(m_log)$(decl.m_name)=$(*(uint8_t const*)p)@$offset;";
+		return getResult(decl.m_name);
 	}
 
-	override void onBitField(
+	override jnc.DynamicLayoutSinkResult errorcode onBitField(
 		jnc.ModuleItemDecl* decl,
 		jnc.Type* type,
 		uint_t bitOffset,
@@ -53,22 +82,34 @@ class RecordingSink: jnc.DynamicLayoutSink {
 		void const* p
 	) {
 		m_log = $"$(m_log)$(decl.m_name):$bitOffset:$bitCount@$offset;";
+		return getResult(decl.m_name);
 	}
 
-	override void onGroupOpened(
+	override jnc.DynamicLayoutSinkResult errorcode onGroupOpened(
 		jnc.ModuleItemDecl* decl,
 		size_t offset
 	) {
 		m_log = $"$(m_log)<$(decl.m_name)@$offset;";
+		return getResult(decl.m_name);
 	}
 
-	override void onGroupClosed(
+	override jnc.DynamicLayoutSinkResult errorcode onGroupClosed(
 		jnc.ModuleItemDecl* decl,
 		size_t offset,
 		void const* p,
 		size_t size
 	) {
 		m_log = $"$(m_log)>$(decl.m_name):$size;";
+
+		if (decl.m_name == m_failOnClose) {
+			std.setError($"fail close $(decl.m_name)");
+			throw;
+		}
+
+		if (decl.m_name == m_throwOnClose)
+			throwDynamic($"throw close $(decl.m_name)"); // bypasses the errorcode return
+
+		return decl.m_name == m_stopOnClose ? jnc.DynamicLayoutSinkResult.Stop : jnc.DynamicLayoutSinkResult.Continue;
 	}
 }
 
@@ -116,10 +157,12 @@ void testStream() {
 	RecordingSink sink;
 	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Stream, sink, g_basicData, 1);
 	jnc.Promise* promise = layoutBasic(layout);
+	assert(layout.m_state == jnc.DynamicLayoutState.AwaitSize && layout.m_isAwaiting);
 	for (size_t i = 1; i < sizeof(g_basicData); i++)
 		layout.resume(&g_basicData[i], 1);
 
 	promise.blockingWait();
+	assert(layout.m_state == jnc.DynamicLayoutState.Normal && !layout.m_isAwaiting);
 	assert(layout.m_size == sizeof(g_basicData));
 	assert(sink.m_log == g_basicLog);
 
@@ -312,7 +355,7 @@ void testThrow(
 	string_t closeLog = ">inner:0;>grp:0;";
 	assert(sink.m_log == (isClosedOnThrow ? openLog + closeLog : openLog));
 
-	layout.closeAllGroups();
+	assert(layout.closeAllGroups() == jnc.DynamicLayoutSinkResult.Continue);
 	assert(sink.m_log == openLog + closeLog);
 
 	// buffer underflow -- m_size tells the needed size
@@ -335,6 +378,342 @@ void testThrow(
 
 //..............................................................................
 
+// a digest sink stops the layout as soon as it got what it needs; the code after
+// dylayout still runs (no error), and the stop is sticky until reset()
+
+size_t g_afterCount;
+
+void layoutStop(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield uint8_t a;
+		dyfield grp {
+			dyfield uint8_t n;
+			dyfield uint8_t data[n];
+			dyfield inner {
+				[ tag = $"tag $n" ]
+				dyfield uint8_t f;
+			}
+		}
+		dyfield uint8_t z;
+	}
+
+	g_afterCount++;
+}
+
+async void layoutStopAsync(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield uint8_t a;
+		dyfield grp {
+			dyfield uint8_t n;
+			dyfield uint8_t data[n];
+			dyfield inner {
+				[ tag = $"tag $n" ]
+				dyfield uint8_t f;
+			}
+		}
+		dyfield uint8_t z;
+	}
+
+	g_afterCount++;
+}
+
+void testStop() {
+	// stop on a data section (void layout, block mode)
+
+	RecordingSink sink;
+	sink.m_stopOn = "data";
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Block, sink, g_basicData, sizeof(g_basicData));
+
+	g_afterCount = 0;
+	layoutStop(layout);
+	assert(g_afterCount == 1);
+	assert(layout.m_isStopped && layout.m_size == 4 && layout.m_groupDepth == 0);
+	assert(sink.m_log == "struct@0;<grp@1;struct@1;data[2]=33@2;>grp:3;");
+
+	// sticky -- nothing is added until reset()
+
+	layoutStop(layout);
+	assert(g_afterCount == 2);
+	assert(layout.m_size == 4);
+	assert(sink.m_log == "struct@0;<grp@1;struct@1;data[2]=33@2;>grp:3;");
+
+	// stop on a group open (async layout) -- the group is open, so it gets closed
+
+	RecordingSink sink2;
+	sink2.m_stopOn = "inner";
+	layout.reset(jnc.DynamicLayoutMode.Block, sink2, g_basicData, sizeof(g_basicData));
+	layoutStopAsync(layout).blockingWait();
+	assert(g_afterCount == 3);
+	assert(layout.m_isStopped && layout.m_groupDepth == 0);
+	assert(sink2.m_log == "struct@0;<grp@1;struct@1;data[2]=33@2;<inner@4;>inner:0;>grp:3;");
+
+	// stop on a group close
+
+	RecordingSink sink3;
+	sink3.m_stopOnClose = "inner";
+	layout.reset(jnc.DynamicLayoutMode.Block, sink3, g_basicData, sizeof(g_basicData));
+	layoutStop(layout);
+	assert(g_afterCount == 4);
+	assert(layout.m_isStopped && layout.m_size == 5);
+	assert(sink3.m_log == "struct@0;<grp@1;struct@1;data[2]=33@2;<inner@4;f=48@4;>inner:1;>grp:4;");
+
+	// no stop -- the same as layoutBasic
+
+	RecordingSink sink4;
+	layout.reset(jnc.DynamicLayoutMode.Block, sink4, g_basicData, sizeof(g_basicData));
+	layoutStop(layout);
+	assert(g_afterCount == 5);
+	assert(!layout.m_isStopped && layout.m_size == sizeof(g_basicData));
+	assert(sink4.m_log == g_basicLog);
+}
+
+void testStopStream() {
+	// the stop arrives with a pending notification from resume()
+
+	RecordingSink sink;
+	sink.m_stopOn = "data";
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Stream, sink, g_basicData, 1);
+
+	g_afterCount = 0;
+	jnc.Promise* promise = layoutStopAsync(layout);
+	size_t i = 1;
+	while (i < sizeof(g_basicData) && layout.m_isIncomplete)
+		i += layout.resume(&g_basicData[i], 1);
+
+	promise.blockingWait();
+	assert(!promise.m_error);
+	assert(g_afterCount == 1);
+	assert(i == 4); // nothing past the data section is consumed
+	assert(layout.m_isStopped && !layout.m_isIncomplete && layout.m_size == 4);
+	assert(sink.m_log == "struct@0;<grp@1;struct@1;data[2]=33@2;>grp:3;");
+}
+
+// a stop in a nested layout function propagates up: the outer layout escapes on
+// its next section, closing its own groups
+
+void layoutNestedInner(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield inner {
+			dyfield uint8_t f;
+		}
+		dyfield uint8_t g;
+	}
+}
+
+void layoutNestedOuter(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield outer {
+			dyfield uint8_t a;
+			layoutNestedInner(layout);
+			g_afterCount++; // the outer code still runs up to its next section
+			size_t n = 1;
+			dyfield uint8_t b[n]; // not batched with a (plain fields would be)
+		}
+		dyfield uint8_t z;
+	}
+}
+
+void testStopNested() {
+	static char const data[] = { 1, 2, 3, 4, 5 };
+
+	RecordingSink sink;
+	sink.m_stopOnClose = "inner";
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Block, sink, data, sizeof(data));
+
+	g_afterCount = 0;
+	layoutNestedOuter(layout);
+	assert(g_afterCount == 1);
+	assert(layout.m_isStopped && layout.m_size == 2 && layout.m_groupDepth == 0);
+	assert(sink.m_log == "<outer@0;struct@0;<inner@1;struct@1;>inner:1;>outer:2;");
+}
+
+// errors from sinks: section/group-open errors throw; a group whose open failed is not
+// open; close errors fail the layout but every group gets closed exactly once
+
+async void layoutGroups(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield grp {
+			size_t n = 1;
+			dyfield uint8_t a[n];
+			dyfield inner {
+				dyfield uint8_t b[n];
+			}
+			dyfield uint8_t c[n];
+		}
+		dyfield uint8_t z;
+	}
+
+	g_afterCount++;
+}
+
+async void layoutGroupsReturn(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield grp {
+			size_t n = 1;
+			dyfield uint8_t a[n];
+			dyfield inner {
+				dyfield uint8_t b[n];
+				return; // closes both groups (a normal escape)
+			}
+		}
+	}
+}
+
+void testSinkError(
+	RecordingSink* sink,
+	string_t expectedError,
+	string_t expectedLog
+) {
+	static char const data[] = { 1, 2, 3, 4 };
+
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Block, sink, data, sizeof(data));
+
+	g_afterCount = 0;
+	jnc.Promise* promise = layoutGroups(layout); // block mode -- completes synchronously
+	assert(promise.m_error && promise.m_error.m_description == expectedError);
+	assert(g_afterCount == 0);
+	assert(sink.m_log == expectedLog);
+	assert(layout.m_groupDepth == 0); // async layouts close all groups on a throw
+	assert(layout.closeAllGroups() == jnc.DynamicLayoutSinkResult.Continue);
+	assert(sink.m_log == expectedLog); // nothing is closed twice
+}
+
+void testErrors() {
+	string_t fullOpenLog = "<grp@0;a[1]=1@0;<inner@1;b[1]=2@1;";
+
+	RecordingSink sink1;
+	sink1.m_failOn = "b";
+	testSinkError(sink1, "fail b", fullOpenLog + ">inner:1;>grp:2;");
+
+	RecordingSink sink2;
+	sink2.m_failOn = "inner";
+	testSinkError(sink2, "fail inner", "<grp@0;a[1]=1@0;<inner@1;>grp:1;"); // inner is not open
+
+	RecordingSink sink3;
+	sink3.m_failOnClose = "inner";
+	testSinkError(sink3, "fail close inner", fullOpenLog + ">inner:1;>grp:2;");
+
+	RecordingSink sink4;
+	sink4.m_throwOnClose = "inner";
+	testSinkError(sink4, "throw close inner", fullOpenLog + ">inner:1;>grp:2;");
+
+	RecordingSink sink5;
+	sink5.m_failOnClose = "grp";
+	testSinkError(sink5, "fail close grp", fullOpenLog + ">inner:1;c[1]=3@2;>grp:3;");
+
+	// a close error while escaping via return -- the layout throws
+
+	static char const data[] = { 1, 2 };
+
+	RecordingSink sink6;
+	sink6.m_failOnClose = "inner";
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Block, sink6, data, sizeof(data));
+	jnc.Promise* promise = layoutGroupsReturn(layout);
+	assert(promise.m_error && promise.m_error.m_description == "fail close inner");
+	assert(sink6.m_log == "<grp@0;a[1]=1@0;<inner@1;b[1]=2@1;>inner:1;>grp:2;");
+	assert(layout.m_groupDepth == 0);
+
+	// a close error while unwinding another error -- no recursion, closed once
+	// (the last error wins)
+
+	RecordingSink sink7;
+	sink7.m_failOn = "b";
+	sink7.m_failOnClose = "inner";
+	layout.reset(jnc.DynamicLayoutMode.Block, sink7, data, sizeof(data));
+	promise = layoutGroupsReturn(layout);
+	assert(promise.m_error && promise.m_error.m_description == "fail close inner");
+	assert(sink7.m_log == "<grp@0;a[1]=1@0;<inner@1;b[1]=2@1;>inner:1;>grp:2;");
+	assert(layout.m_groupDepth == 0);
+}
+
+// a dynamic throw out of a void layout leaves groups open; closeAllGroups closes
+// each exactly once, even if onGroupClosed throws
+
+void layoutGroupsVoid(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield grp {
+			size_t n = 1;
+			dyfield uint8_t a[n];
+			dyfield inner {
+				dyfield uint8_t b[n];
+			}
+		}
+	}
+}
+
+bool errorcode runGroupsVoid(jnc.DynamicLayout* layout) {
+	layoutGroupsVoid(layout);
+	return true;
+}
+
+void testCloseAllGroups() {
+	static char const data[] = { 1, 2 };
+
+	RecordingSink sink;
+	sink.m_failOn = "b";
+	sink.m_throwOnClose = "inner";
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Block, sink, data, sizeof(data));
+
+	bool result = try runGroupsVoid(layout);
+	assert(!result && std.getLastError().m_description == "fail b");
+	assert(layout.m_groupDepth == 2);
+	assert(sink.m_log == "<grp@0;a[1]=1@0;<inner@1;b[1]=2@1;");
+
+	assert(layout.closeAllGroups() == jnc.DynamicLayoutSinkResult.Error);
+	assert(std.getLastError().m_description == "throw close inner");
+	assert(layout.m_groupDepth == 0);
+	assert(sink.m_log == "<grp@0;a[1]=1@0;<inner@1;b[1]=2@1;>inner:1;>grp:2;");
+
+	assert(layout.closeAllGroups() == jnc.DynamicLayoutSinkResult.Continue);
+	assert(sink.m_log == "<grp@0;a[1]=1@0;<inner@1;b[1]=2@1;>inner:1;>grp:2;");
+}
+
+// the state: AwaitChar while scanning, AwaitSize while waiting for a section, Normal
+// when done; after a stop, scanning never awaits (reports the end of buffer)
+
+async void layoutScan(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield uint8_t a;
+		size_t length = await layout.asyncStrlen();
+		dyfield char s[length + 1];
+		dyfield uint8_t z;
+	}
+
+	if (layout.m_isStopped) // not via ?: -- await in a conditional operator breaks the IR (compiler bug)
+		g_afterCount = await layout.asyncStrlen();
+}
+
+void testState() {
+	static char const data[] = { 1, 'a', 'b', 0, 2 };
+
+	RecordingSink sink;
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Stream, sink, data, 1);
+	jnc.Promise* promise = layoutScan(layout);
+	assert(layout.m_state == jnc.DynamicLayoutState.AwaitChar && layout.m_awaitChar == 0);
+
+	assert(layout.resume(&data[1], 2) == 2);
+	assert(layout.m_state == jnc.DynamicLayoutState.AwaitChar && layout.m_isAwaiting);
+
+	assert(layout.resume(&data[3], 2) == 2); // the terminator, then s and z complete
+	promise.blockingWait();
+	assert(layout.m_state == jnc.DynamicLayoutState.Normal);
+	assert(layout.m_size == sizeof(data));
+	assert(sink.m_log == "struct@0;s[3]=97@1;struct@4;");
+
+	// stop on the first section, then scan -- no await, the end of buffer is reported
+
+	RecordingSink sink2;
+	sink2.m_stopOn = "struct@0";
+	layout.reset(jnc.DynamicLayoutMode.Stream, sink2, data, 3);
+	g_afterCount = -1;
+	promise = layoutScan(layout);
+	assert(layout.m_state == jnc.DynamicLayoutState.Stopped);
+	promise.blockingWait();
+	assert(g_afterCount == 2); // 'a', 'b'
+}
+
+//..............................................................................
+
 int main() {
 	testBlock();
 	testNoSink();
@@ -345,6 +724,12 @@ int main() {
 	testThrow(0, true);
 	testThrow(1, true);
 	testThrow(2, false);
+	testStop();
+	testState();
+	testStopStream();
+	testStopNested();
+	testErrors();
+	testCloseAllGroups();
 	return 0;
 }
 

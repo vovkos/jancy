@@ -400,7 +400,83 @@ ControlFlowMgr::breakJump(size_t level) {
 	if (!targetScope)
 		return err::fail("illegal break");
 
-	escapeScope(targetScope, targetScope->m_breakBlock);
+	escapeScope(targetScope, targetScope->m_breakBlock, false);
+	return true;
+}
+
+bool
+ControlFlowMgr::checkDynamicLayoutState(
+	Scope* layoutScope,
+	bool canAwait
+) {
+	// a single load & compare on the fast path; after an add, the only state to await is
+	// AwaitSize (AwaitChar is only set by asyncScanTo, which is awaited explicitly)
+
+	ASSERT(layoutScope && layoutScope->m_dynamicLayoutStmt);
+
+	if (!m_module->hasCodeGen())
+		return true;
+
+	DynamicLayoutStmt* stmt = layoutScope->m_dynamicLayoutStmt;
+	if (!stmt->m_stopBlock)
+		stmt->m_stopBlock = createBlock("dylayout_stop");
+
+	BasicBlock* escapeBlock = createBlock("dylayout_stop_escape");
+	BasicBlock* followBlock = createBlock("dylayout_follow");
+	OperatorMgr* operatorMgr = &m_module->m_operatorMgr;
+	Value stateValue;
+	Value condValue;
+
+	m_module->disableAccessChecks();
+
+	bool result =
+		operatorMgr->memberOperator(stmt->m_layoutValue, "m_state", &stateValue) &&
+		operatorMgr->prepareOperand(&stateValue); // enum -> int
+
+	if (!result) {
+		m_module->enableAccessChecks();
+		return false;
+	}
+
+	Type* stateType = stateValue.getType();
+	Value stoppedValue(DynamicLayoutState_Stopped, stateType);
+
+	if (!canAwait) {
+		result =
+			operatorMgr->binaryOperator(BinOpKind_Eq, stateValue, stoppedValue, &condValue) &&
+			conditionalJump(condValue, escapeBlock, followBlock);
+	} else {
+		ASSERT(m_module->m_functionMgr.getCurrentFunction()->getFunctionKind() == FunctionKind_AsyncSequencer);
+
+		BasicBlock* slowBlock = createBlock("dylayout_slow");
+		BasicBlock* awaitBlock = createBlock("dylayout_await");
+		BasicBlock* noAwaitBlock = createBlock("dylayout_no_await");
+		Value isStoppedValue;
+		Value promiseValue;
+
+		result =
+			operatorMgr->binaryOperator(BinOpKind_Ne, stateValue, Value(DynamicLayoutState_Normal, stateType), &condValue) &&
+			conditionalJump(condValue, slowBlock, followBlock) &&
+			operatorMgr->binaryOperator(BinOpKind_Eq, stateValue, stoppedValue, &isStoppedValue) &&
+			operatorMgr->binaryOperator(BinOpKind_Eq, stateValue, Value(DynamicLayoutState_AwaitSize, stateType), &condValue) &&
+			conditionalJump(condValue, awaitBlock, noAwaitBlock) &&
+			operatorMgr->memberOperator(stmt->m_layoutValue, "m_promise", &promiseValue) &&
+			operatorMgr->awaitOperator(promiseValue) &&
+			operatorMgr->memberOperator(stmt->m_layoutValue, "m_state", &stateValue) && // resume() may have stopped it
+			operatorMgr->prepareOperand(&stateValue) &&
+			operatorMgr->binaryOperator(BinOpKind_Eq, stateValue, stoppedValue, &condValue) &&
+			conditionalJump(condValue, escapeBlock, followBlock) &&
+			(setCurrentBlock(noAwaitBlock), true) && // no await -- the state hasn't changed
+			conditionalJump(isStoppedValue, escapeBlock, followBlock);
+	}
+
+	m_module->enableAccessChecks();
+
+	if (!result)
+		return false;
+
+	escapeScope(layoutScope->getParentScope(), stmt->m_stopBlock, false); // the stop block follows the dylayout
+	setCurrentBlock(followBlock);
 	return true;
 }
 
@@ -410,14 +486,15 @@ ControlFlowMgr::continueJump(size_t level) {
 	if (!targetScope)
 		return err::fail("illegal continue");
 
-	escapeScope(targetScope, targetScope->m_continueBlock);
+	escapeScope(targetScope, targetScope->m_continueBlock, false);
 	return true;
 }
 
 void
 ControlFlowMgr::escapeScope(
 	Scope* targetScope,
-	BasicBlock* targetBlock
+	BasicBlock* targetBlock,
+	bool isThrow
 ) {
 	if (!m_module->hasCodeGen())
 		return;
@@ -427,7 +504,7 @@ ControlFlowMgr::escapeScope(
 	BasicBlock* firstFinallyBlock = NULL;
 	BasicBlock* prevFinallyBlock = NULL;
 
-	size_t dynamicGroupCount = 0;
+	Scope* outerGroupScope = NULL; // the outermost escaped group of the current dylayout
 
 	Scope* scope = m_module->m_namespaceMgr.getCurrentScope();
 	while (scope && scope != targetScope) {
@@ -445,24 +522,34 @@ ControlFlowMgr::escapeScope(
 		}
 
 		if (scope->m_flags & ScopeFlag_DynamicGroup)
-			dynamicGroupCount++;
-		else if (scope->m_dynamicLayoutStmt && dynamicGroupCount) {
-			bool result = m_module->m_operatorMgr.closeDynamicGroups(scope->m_dynamicLayoutStmt->m_layoutValue, dynamicGroupCount);
+			outerGroupScope = scope;
+		else if (scope->m_dynamicLayoutStmt && outerGroupScope) {
+			bool result = m_module->m_operatorMgr.closeDynamicGroups(
+				scope->m_dynamicLayoutStmt,
+				outerGroupScope->m_dynamicGroupLevel,
+				isThrow
+			);
+
 			ASSERT(result);
-			dynamicGroupCount = 0;
+			outerGroupScope = NULL;
 		}
 
 		scope = scope->getParentScope();
 	}
 
-	if (dynamicGroupCount) {
+	if (outerGroupScope) { // the target is inside the dylayout
 		if (scope)
 			scope = m_module->m_namespaceMgr.findDynamicLayoutScope(scope);
 
 		if (!scope) {
 			TRACE("-- WARNING: dynamic layout scope not found (broken scope structure)");
 		} else {
-			bool result = m_module->m_operatorMgr.closeDynamicGroups(scope->m_dynamicLayoutStmt->m_layoutValue, dynamicGroupCount);
+			bool result = m_module->m_operatorMgr.closeDynamicGroups(
+				scope->m_dynamicLayoutStmt,
+				outerGroupScope->m_dynamicGroupLevel,
+				isThrow
+			);
+
 			ASSERT(result);
 		}
 	}
@@ -509,7 +596,10 @@ ControlFlowMgr::asyncRet(BasicBlock* nextBlock) {
 }
 
 bool
-ControlFlowMgr::ret(const Value& value) {
+ControlFlowMgr::ret(
+	const Value& value,
+	bool isThrow
+) {
 	Function* function = m_module->m_functionMgr.getCurrentFunction();
 	ASSERT(function);
 
@@ -532,11 +622,11 @@ ControlFlowMgr::ret(const Value& value) {
 			);
 
 		if ((scope->m_flags & ScopeFlag_Finalizable) || isAsync) {
-			escapeScope(function->getScope(), getReturnBlock());
+			escapeScope(function->getScope(), getReturnBlock(), isThrow);
 			return true;
 		}
 
-		escapeScope(NULL, NULL);
+		escapeScope(NULL, NULL, isThrow);
 
 		if (m_module->hasCodeGen())
 			m_module->m_llvmIrBuilder.createRet();
@@ -565,11 +655,11 @@ ControlFlowMgr::ret(const Value& value) {
 				return true;
 
 			m_module->m_llvmIrBuilder.createStore(returnValue, getReturnValueVariable());
-			escapeScope(function->getScope(), getReturnBlock());
+			escapeScope(function->getScope(), getReturnBlock(), isThrow);
 			return true;
 		}
 
-		escapeScope(NULL, NULL);
+		escapeScope(NULL, NULL, isThrow);
 
 		if (m_module->hasCodeGen())
 			functionType->getCallConv()->ret(function, returnValue);

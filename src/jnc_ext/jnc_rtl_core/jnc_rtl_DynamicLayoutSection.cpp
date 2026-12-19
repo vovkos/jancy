@@ -136,7 +136,7 @@ DynamicLayoutSectionBuilder::reset() {
 	m_sectionGroup = createClass<DynamicLayoutSectionGroup>(getCurrentThreadRuntime());
 }
 
-void
+DynamicLayoutSinkResult
 JNC_CDECL
 DynamicLayoutSectionBuilder::onStruct(
 	Type* type,
@@ -144,9 +144,10 @@ DynamicLayoutSectionBuilder::onStruct(
 	DataPtr ptr
 ) {
 	addSection(DynamicLayoutSectionKind_Struct, NULL, type, offset, type->getItem()->getSize());
+	return DynamicLayoutSinkResult_Continue;
 }
 
-void
+DynamicLayoutSinkResult
 JNC_CDECL
 DynamicLayoutSectionBuilder::onArray(
 	ModuleItemDecl* decl,
@@ -166,9 +167,10 @@ DynamicLayoutSectionBuilder::onArray(
 
 	section->m_elementCount = elementCount;
 	section->m_ptrTypeFlags = ptrTypeFlags;
+	return DynamicLayoutSinkResult_Continue;
 }
 
-void
+DynamicLayoutSinkResult
 JNC_CDECL
 DynamicLayoutSectionBuilder::onField(
 	ModuleItemDecl* decl,
@@ -179,9 +181,10 @@ DynamicLayoutSectionBuilder::onField(
 ) {
 	DynamicLayoutSection* section = addSection(DynamicLayoutSectionKind_Field, decl, type, offset, type->getItem()->getSize());
 	section->m_ptrTypeFlags = ptrTypeFlags;
+	return DynamicLayoutSinkResult_Continue;
 }
 
-void
+DynamicLayoutSinkResult
 JNC_CDECL
 DynamicLayoutSectionBuilder::onBitField(
 	ModuleItemDecl* decl,
@@ -196,9 +199,10 @@ DynamicLayoutSectionBuilder::onBitField(
 	section->m_bitOffset = bitOffset;
 	section->m_bitCount = bitCount;
 	section->m_ptrTypeFlags = ptrTypeFlags;
+	return DynamicLayoutSinkResult_Continue;
 }
 
-void
+DynamicLayoutSinkResult
 JNC_CDECL
 DynamicLayoutSectionBuilder::onGroupOpened(
 	ModuleItemDecl* decl,
@@ -206,9 +210,10 @@ DynamicLayoutSectionBuilder::onGroupOpened(
 ) {
 	DynamicLayoutSection* group = addSection(DynamicLayoutSectionKind_Group, decl, NULL, offset, 0);
 	m_groupStack.append(group);
+	return DynamicLayoutSinkResult_Continue;
 }
 
-void
+DynamicLayoutSinkResult
 JNC_CDECL
 DynamicLayoutSectionBuilder::onGroupClosed(
 	ModuleItemDecl* decl,
@@ -219,6 +224,7 @@ DynamicLayoutSectionBuilder::onGroupClosed(
 	ASSERT(!m_groupStack.isEmpty() && m_groupStack.getBack()->m_decl == decl);
 	DynamicLayoutSection* group = m_groupStack.getBackAndPop();
 	group->m_size = size;
+	return DynamicLayoutSinkResult_Continue;
 }
 
 DynamicLayoutSection*

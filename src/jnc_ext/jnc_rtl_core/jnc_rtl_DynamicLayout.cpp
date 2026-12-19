@@ -47,8 +47,7 @@ JNC_BEGIN_TYPE_FUNCTION_MAP(DynamicLayout)
 	JNC_MAP_FUNCTION("addField", &DynamicLayout::addField)
 	JNC_MAP_FUNCTION("addBitField", &DynamicLayout::addBitField)
 	JNC_MAP_FUNCTION("openGroup", &DynamicLayout::openGroup)
-	JNC_MAP_FUNCTION("closeGroup", &DynamicLayout::closeGroup)
-	JNC_MAP_FUNCTION("closeGroups", &DynamicLayout::closeGroups)
+	JNC_MAP_FUNCTION("closeGroupsTo", &DynamicLayout::closeGroupsTo)
 JNC_END_TYPE_FUNCTION_MAP()
 
 //..............................................................................
@@ -103,6 +102,21 @@ getRtlDecl(
 	return decl_rtl;
 }
 
+static
+DataPtr
+createLastErrorPtr() {
+	err::ErrorRef error = err::getLastError();
+
+	GcHeap* gcHeap = getCurrentThreadGcHeap();
+	ASSERT(gcHeap);
+
+	DataPtr errorPtr = gcHeap->tryAllocateBuffer(error->m_size);
+	if (errorPtr.m_p)
+		memcpy(errorPtr.m_p, error, error->m_size);
+
+	return errorPtr;
+}
+
 //..............................................................................
 
 void
@@ -144,8 +158,9 @@ DynamicLayout::reset_1(
 	m_currentType = NULL;
 	m_pendingNotification.reset();
 	m_groupStack.clear();
+	m_groupDepth = 0;
 	m_lastBitFieldType = NULL;
-	m_awaitKind = DynamicLayoutAwaitKind_None;
+	m_state = DynamicLayoutState_Normal;
 }
 
 size_t
@@ -154,7 +169,7 @@ DynamicLayout::resume(
 	DataPtr ptr,
 	size_t size
 ) {
-	if (!m_promise || !m_awaitKind) {
+	if (!m_promise || !isAwaiting()) {
 		err::setError("dynamic layout is not in a resumable state");
 		dynamicThrow();
 	}
@@ -163,13 +178,13 @@ DynamicLayout::resume(
 	char* p = p0;
 	char* end = p + size;
 
-	while (p < end && m_awaitKind) {
+	while (p < end && isAwaiting()) {
 		size_t bufferLeftover = end - p;
 		size_t packetLeftover = 0;
 		Variant awaitResult = g_nullVariant;
 
-		switch (m_awaitKind) {
-		case DynamicLayoutAwaitKind_Size:
+		switch (m_state) {
+		case DynamicLayoutState_AwaitSize:
 			ASSERT(m_size > m_bufferSize);
 			packetLeftover = m_size - m_bufferSize;
 			if (bufferLeftover < packetLeftover) { // not yet
@@ -179,7 +194,7 @@ DynamicLayout::resume(
 
 			break;
 
-		case DynamicLayoutAwaitKind_Char: {
+		case DynamicLayoutState_AwaitChar: {
 			char* p2 = (char*)memchr(p, m_awaitChar, bufferLeftover);
 			if (!p2) { // not yet
 				m_bufferSize = m_buffer->append(p, bufferLeftover);
@@ -199,15 +214,18 @@ DynamicLayout::resume(
 		}
 
 		m_bufferSize = m_buffer->append(p, packetLeftover);
-		m_awaitKind = DynamicLayoutAwaitKind_None; // this await is satisified
+		m_state = DynamicLayoutState_Normal; // this await is satisified (a pending notification may stop it)
 		p += packetLeftover;
 
 		m_ptr = m_buffer->m_ptr;
 
-		if (m_pendingNotification)
-			sendPendingNotification();
+		// completing the promise resumes the layout coroutine; on a sink error, it throws at its await
+		// (on a stop, it escapes after its await)
 
-		m_promise->complete(awaitResult, g_nullDataPtr); // this will resume the layout coroutine
+		if (m_pendingNotification && sendPendingNotification() == DynamicLayoutSinkResult_Error)
+			m_promise->complete(g_nullVariant, createLastErrorPtr());
+		else
+			m_promise->complete(awaitResult, g_nullDataPtr);
 	}
 
 	return p - p0;
@@ -216,7 +234,7 @@ DynamicLayout::resume(
 Promise*
 JNC_CDECL
 DynamicLayout::asyncScanTo(char c) {
-	if (m_awaitKind) {
+	if (isAwaiting()) {
 		err::setError("dynamic layout is not in an awaitable state");
 		dynamicThrow();
 	}
@@ -227,14 +245,14 @@ DynamicLayout::asyncScanTo(char c) {
 	char* p2 = p < end ? (char*)memchr(p, c, end - p) : NULL;
 
 	if (!p2) {
-		if (m_mode == DynamicLayoutMode_Stream) {
+		if (m_mode == DynamicLayoutMode_Stream && m_state != DynamicLayoutState_Stopped) {
 			prepareForAwait();
-			m_awaitKind = DynamicLayoutAwaitKind_Char;
+			m_state = DynamicLayoutState_AwaitChar;
 			m_awaitChar = c;
 			return m_promise;
 		}
 
-		p2 = end; // if we are not in the stream mode -- report the end of buffer
+		p2 = end; // not in the stream mode (or stopped -- never await) -- report the end of buffer
 	}
 
 	preparePromise();
@@ -274,7 +292,7 @@ DynamicLayout::addSize(
 		return err::fail<SizeStatus>(SizeStatus_Error, "dynamic layout buffer underflow");
 
 	prepareForAwait();
-	m_awaitKind = DynamicLayoutAwaitKind_Size; // the sink will be notified in resume()
+	m_state = DynamicLayoutState_AwaitSize; // the sink will be notified in resume()
 	return SizeStatus_Incomplete;
 }
 
@@ -284,6 +302,9 @@ DynamicLayout::addStruct(
 	ct::StructType* type,
 	bool isAsync
 ) {
+	if (m_state == DynamicLayoutState_Stopped)
+		return m_size;
+
 	size_t offset = m_size;
 	size_t size = type->getSize();
 	SizeStatus status = addSize(size, isAsync);
@@ -295,8 +316,10 @@ DynamicLayout::addStruct(
 		if (status != SizeStatus_Complete)
 			m_pendingNotification.setupStruct(offset);
 		else {
-			m_sink->onStruct(m_currentType, offset, m_ptr.getOffsetPtr(offset));
+			DynamicLayoutSinkResult result = m_sink->onStruct(m_currentType, offset, m_ptr.getOffsetPtr(offset));
 			m_currentType = NULL;
+			if (!processSinkResult(result))
+				return -1;
 		}
 	}
 
@@ -315,6 +338,9 @@ DynamicLayout::addArray(
 	uint_t ptrTypeFlags,
 	bool isAsync
 ) {
+	if (m_state == DynamicLayoutState_Stopped)
+		return m_size;
+
 	size_t offset = m_size;
 	size_t size = getArraySize(type, elementCount);
 	if (size == -1)
@@ -331,7 +357,7 @@ DynamicLayout::addArray(
 		if (status != SizeStatus_Complete)
 			m_pendingNotification.setupArray(elementCount, ptrTypeFlags, offset);
 		else {
-			m_sink->onArray(
+			DynamicLayoutSinkResult result = m_sink->onArray(
 				m_currentDecl,
 				m_currentType,
 				elementCount,
@@ -342,6 +368,8 @@ DynamicLayout::addArray(
 
 			m_currentDecl = NULL;
 			m_currentType = NULL;
+			if (!processSinkResult(result))
+				return -1;
 		}
 	}
 
@@ -359,6 +387,9 @@ DynamicLayout::addField(
 	uint_t ptrTypeFlags,
 	bool isAsync
 ) {
+	if (m_state == DynamicLayoutState_Stopped)
+		return m_size;
+
 	size_t offset = m_size;
 	size_t size = type->getSize();
 	SizeStatus status = addSize(size, isAsync);
@@ -372,7 +403,7 @@ DynamicLayout::addField(
 		if (status != SizeStatus_Complete)
 			m_pendingNotification.setupField(ptrTypeFlags, offset);
 		else {
-			m_sink->onField(
+			DynamicLayoutSinkResult result = m_sink->onField(
 				m_currentDecl,
 				m_currentType,
 				ptrTypeFlags,
@@ -382,6 +413,8 @@ DynamicLayout::addField(
 
 			m_currentDecl = NULL;
 			m_currentType = NULL;
+			if (!processSinkResult(result))
+				return -1;
 		}
 	}
 
@@ -401,6 +434,9 @@ DynamicLayout::addBitField(
 	bool isAsync
 ) {
 	ASSERT(ptrTypeFlags & PtrTypeFlag_BitField);
+
+	if (m_state == DynamicLayoutState_Stopped)
+		return (uint64_t)m_size << 8;
 
 	size_t size = type->getSize();
 	size_t baseBitCount = size * 8;
@@ -450,7 +486,7 @@ DynamicLayout::addBitField(
 				offset
 			);
 		else {
-			m_sink->onBitField(
+			DynamicLayoutSinkResult result = m_sink->onBitField(
 				m_currentDecl,
 				m_currentType,
 				bitOffset,
@@ -462,6 +498,8 @@ DynamicLayout::addBitField(
 
 			m_currentDecl = NULL;
 			m_currentType = NULL;
+			if (!processSinkResult(result))
+				return -1;
 		}
 	}
 
@@ -478,36 +516,83 @@ DynamicLayout::openGroup(
 	const Variant* dynamicAttrArray,
 	size_t dynamicAttrCount
 ) {
+	if (m_state == DynamicLayoutState_Stopped)
+		return m_size;
+
 	Group group;
 	group.m_offset = m_size;
 	group.m_decl = m_sink ? getRtlDecl(decl, dynamicAttrArray, dynamicAttrCount) : NULL;
 	m_groupStack.append(group); // gc-marked from now on
+	m_groupDepth++;
 
-	if (m_sink)
-		m_sink->onGroupOpened(group.m_decl, group.m_offset);
+	if (m_sink) {
+		DynamicLayoutSinkResult result = m_sink->onGroupOpened(group.m_decl, group.m_offset);
+		if (!processSinkResult(result)) { // the group is not open -- no close notification
+			m_groupStack.pop();
+			m_groupDepth--;
+			return -1;
+		}
+	}
 
 	return group.m_offset;
 }
 
-void
+DynamicLayoutSinkResult
 JNC_CDECL
-DynamicLayout::closeGroups(size_t count) {
-	if (count > m_groupStack.getCount())
-		count = m_groupStack.getCount();
+DynamicLayout::closeGroupsTo(size_t depth) {
+	// never throws: each group gets closed even if the sink fails;
+	// the first error is NOT preserved -- the last failing sink sets the error
 
-	if (!m_sink) {
-		m_groupStack.pop(count);
-		return;
-	}
-
+	DynamicLayoutSinkResult result = DynamicLayoutSinkResult_Continue;
 	size_t end = m_size < m_bufferSize ? m_size : m_bufferSize; // don't pass bytes beyond the end-of-buffer
 
-	for (size_t i = 0; i < count; i++) {
-		Group group = m_groupStack.getBack(); // keep it on the stack (gc-marked) during the call
-		size_t offset = group.m_offset < end ? group.m_offset : end;
-		m_sink->onGroupClosed(group.m_decl, group.m_offset, m_ptr.getOffsetPtr(offset), end - offset);
+	while (m_groupStack.getCount() > depth) {
+		if (m_sink) {
+			Group group = m_groupStack.getBack(); // keep it on the stack (gc-marked) during the call
+			DynamicLayoutSinkResult closeResult = notifyGroupClosed(group, end);
+			if (closeResult < 0)
+				result = DynamicLayoutSinkResult_Error;
+			else if (closeResult == DynamicLayoutSinkResult_Stop) {
+				m_state = DynamicLayoutState_Stopped;
+				if (result != DynamicLayoutSinkResult_Error)
+					result = DynamicLayoutSinkResult_Stop;
+			}
+		}
+
 		m_groupStack.pop();
 	}
+
+	m_groupDepth = m_groupStack.getCount();
+	return result;
+}
+
+DynamicLayoutSinkResult
+DynamicLayout::notifyGroupClosed(
+	const Group& group,
+	size_t end
+) {
+	// a protected call site -- a throwing sink can't leave the group open
+
+	size_t offset = group.m_offset < end ? group.m_offset : end;
+	DynamicLayoutSinkResult result = DynamicLayoutSinkResult_Error;
+	bool isOk;
+
+	JNC_BEGIN_CALL_SITE(getCurrentThreadRuntime())
+		result = m_sink->onGroupClosed(group.m_decl, group.m_offset, m_ptr.getOffsetPtr(offset), end - offset);
+	JNC_END_CALL_SITE_EX(&isOk)
+
+	return isOk ? result : DynamicLayoutSinkResult_Error;
+}
+
+bool
+DynamicLayout::processSinkResult(DynamicLayoutSinkResult result) {
+	if (result < 0)
+		return false;
+
+	if (result == DynamicLayoutSinkResult_Stop)
+		m_state = DynamicLayoutState_Stopped;
+
+	return true;
 }
 
 void
@@ -533,18 +618,19 @@ DynamicLayout::preparePromise() {
 	}
 }
 
-void
+DynamicLayoutSinkResult
 DynamicLayout::sendPendingNotification() {
 	ASSERT(m_pendingNotification.m_sectionKind && m_sink);
 
+	DynamicLayoutSinkResult result;
 	DataPtr ptr = m_ptr.getOffsetPtr(m_pendingNotification.m_offset);
 	switch (m_pendingNotification.m_sectionKind) {
 	case DynamicLayoutSectionKind_Struct:
-		m_sink->onStruct(m_currentType, m_pendingNotification.m_offset, ptr);
+		result = m_sink->onStruct(m_currentType, m_pendingNotification.m_offset, ptr);
 		break;
 
 	case DynamicLayoutSectionKind_Array:
-		m_sink->onArray(
+		result = m_sink->onArray(
 			m_currentDecl,
 			m_currentType,
 			m_pendingNotification.m_elementCount,
@@ -556,7 +642,7 @@ DynamicLayout::sendPendingNotification() {
 
 	case DynamicLayoutSectionKind_Field:
 		if (m_pendingNotification.m_ptrTypeFlags & PtrTypeFlag_BitField)
-			m_sink->onBitField(
+			result = m_sink->onBitField(
 				m_currentDecl,
 				m_currentType,
 				m_pendingNotification.m_bitOffset,
@@ -566,7 +652,7 @@ DynamicLayout::sendPendingNotification() {
 				ptr
 			);
 		else
-			m_sink->onField(
+			result = m_sink->onField(
 				m_currentDecl,
 				m_currentType,
 				m_pendingNotification.m_ptrTypeFlags,
@@ -578,11 +664,14 @@ DynamicLayout::sendPendingNotification() {
 
 	default:
 		ASSERT(false);
+		result = DynamicLayoutSinkResult_Continue;
 	}
 
 	m_pendingNotification.reset();
 	m_currentDecl = NULL;
 	m_currentType = NULL;
+	processSinkResult(result);
+	return result;
 }
 
 //..............................................................................

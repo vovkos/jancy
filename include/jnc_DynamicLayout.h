@@ -37,13 +37,28 @@ typedef enum jnc_DynamicLayoutMode jnc_DynamicLayoutMode;
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
-enum jnc_DynamicLayoutAwaitKind {
-	jnc_DynamicLayoutAwaitKind_None = 0,
-	jnc_DynamicLayoutAwaitKind_Size, // awaiting (size - bufferSize) more bytes
-	jnc_DynamicLayoutAwaitKind_Char, // awaiting awaitChar (scanning since size)
+// the mode is set from outside (create, reset); the state is internal
+
+enum jnc_DynamicLayoutState {
+	jnc_DynamicLayoutState_Normal = 0,
+	jnc_DynamicLayoutState_AwaitSize, // awaiting (size - bufferSize) more bytes (stream mode)
+	jnc_DynamicLayoutState_AwaitChar, // awaiting awaitChar, scanning since size (stream mode)
+	jnc_DynamicLayoutState_Stopped,   // a sink returned Stop (sticky until reset)
 };
 
-typedef enum jnc_DynamicLayoutAwaitKind jnc_DynamicLayoutAwaitKind;
+typedef enum jnc_DynamicLayoutState jnc_DynamicLayoutState;
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// returned by sink notification callbacks
+
+enum jnc_DynamicLayoutSinkResult {
+	jnc_DynamicLayoutSinkResult_Error = -1, // the layout fails (the sink has set the error)
+	jnc_DynamicLayoutSinkResult_Stop,       // the layout escapes to the end of dylayout (no error)
+	jnc_DynamicLayoutSinkResult_Continue,
+};
+
+typedef enum jnc_DynamicLayoutSinkResult jnc_DynamicLayoutSinkResult;
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
@@ -85,8 +100,8 @@ jnc_DynamicLayoutSink*
 jnc_DynamicLayout_getSink(jnc_DynamicLayout* layout);
 
 JNC_EXTERN_C
-jnc_DynamicLayoutAwaitKind
-jnc_DynamicLayout_getAwaitKind(jnc_DynamicLayout* layout);
+jnc_DynamicLayoutState
+jnc_DynamicLayout_getState(jnc_DynamicLayout* layout);
 
 JNC_EXTERN_C
 char
@@ -109,7 +124,7 @@ jnc_DynamicLayout_clear(jnc_DynamicLayout* layout) {
 }
 
 JNC_EXTERN_C
-void
+jnc_DynamicLayoutSinkResult
 jnc_DynamicLayout_closeAllGroups(jnc_DynamicLayout* layout);
 
 JNC_EXTERN_C
@@ -154,9 +169,9 @@ struct jnc_DynamicLayout: jnc_IfaceHdr {
 		return jnc_DynamicLayout_getSink(this);
 	}
 
-	jnc_DynamicLayoutAwaitKind
-	getAwaitKind() {
-		return jnc_DynamicLayout_getAwaitKind(this);
+	jnc_DynamicLayoutState
+	getState() {
+		return jnc_DynamicLayout_getState(this);
 	}
 
 	char
@@ -179,9 +194,9 @@ struct jnc_DynamicLayout: jnc_IfaceHdr {
 		jnc_DynamicLayout_reset(this, mode, sink, ptr, size);
 	}
 
-	void
+	jnc_DynamicLayoutSinkResult
 	closeAllGroups() {
-		jnc_DynamicLayout_closeAllGroups(this);
+		return jnc_DynamicLayout_closeAllGroups(this);
 	}
 
 	size_t
@@ -203,16 +218,23 @@ namespace jnc {
 typedef jnc_DynamicLayout     DynamicLayout;
 typedef jnc_DynamicLayoutSink DynamicLayoutSink;
 typedef jnc_DynamicLayoutMode DynamicLayoutMode;
-typedef jnc_DynamicLayoutAwaitKind DynamicLayoutAwaitKind;
+typedef jnc_DynamicLayoutState DynamicLayoutState;
+typedef jnc_DynamicLayoutSinkResult DynamicLayoutSinkResult;
 
 const DynamicLayoutMode
 	DynamicLayoutMode_Block  = jnc_DynamicLayoutMode_Block,
 	DynamicLayoutMode_Stream = jnc_DynamicLayoutMode_Stream;
 
-const DynamicLayoutAwaitKind
-	DynamicLayoutAwaitKind_None = jnc_DynamicLayoutAwaitKind_None,
-	DynamicLayoutAwaitKind_Size = jnc_DynamicLayoutAwaitKind_Size,
-	DynamicLayoutAwaitKind_Char = jnc_DynamicLayoutAwaitKind_Char;
+const DynamicLayoutState
+	DynamicLayoutState_Normal    = jnc_DynamicLayoutState_Normal,
+	DynamicLayoutState_AwaitSize = jnc_DynamicLayoutState_AwaitSize,
+	DynamicLayoutState_AwaitChar = jnc_DynamicLayoutState_AwaitChar,
+	DynamicLayoutState_Stopped   = jnc_DynamicLayoutState_Stopped;
+
+const DynamicLayoutSinkResult
+	DynamicLayoutSinkResult_Error    = jnc_DynamicLayoutSinkResult_Error,
+	DynamicLayoutSinkResult_Stop     = jnc_DynamicLayoutSinkResult_Stop,
+	DynamicLayoutSinkResult_Continue = jnc_DynamicLayoutSinkResult_Continue;
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 

@@ -2088,17 +2088,15 @@ Parser::declareData(
 				result =
 					nspace->addItem(field) &&
 					m_module->m_operatorMgr.memberOperator(stmt->m_layoutValue, "addArray", &funcValue) &&
-					m_module->m_operatorMgr.callOperator(funcValue, &argValueList, &offsetValue) && (
-						!isAsync ||
-						m_module->m_operatorMgr.awaitDynamicLayout(stmt->m_layoutValue)
-					);
+					m_module->m_operatorMgr.callOperator(funcValue, &argValueList, &offsetValue);
+
+				m_module->enableAccessChecks();
 
 				if (!result)
 					return false;
 
-				m_module->enableAccessChecks();
 				field->m_offsetValue = offsetValue;
-				return result;
+				return m_module->m_controlFlowMgr.checkDynamicLayoutState(m_module->m_namespaceMgr.findDynamicLayoutScope(), isAsync);
 			}
 		}
 
@@ -2154,10 +2152,7 @@ Parser::declareData(
 			result =
 				nspace->addItem(field) &&
 				m_module->m_operatorMgr.memberOperator(stmt->m_layoutValue, addMethodName, &funcValue) &&
-				m_module->m_operatorMgr.callOperator(funcValue, &argValueList, &offsetValue) && (
-					!isAsync ||
-					m_module->m_operatorMgr.awaitDynamicLayout(stmt->m_layoutValue)
-				);
+				m_module->m_operatorMgr.callOperator(funcValue, &argValueList, &offsetValue);
 
 			m_module->enableAccessChecks();
 
@@ -2175,7 +2170,9 @@ Parser::declareData(
 
 			field->m_offsetValue = offsetValue;
 
-			return result;
+			return
+				result &&
+				m_module->m_controlFlowMgr.checkDynamicLayoutState(m_module->m_namespaceMgr.findDynamicLayoutScope(), isAsync);
 		}
 
 		if (stmt->m_structType &&
@@ -2205,12 +2202,13 @@ Parser::declareData(
 
 			result =
 				m_module->m_operatorMgr.memberOperator(stmt->m_layoutValue, "addStruct", &funcValue) &&
-				m_module->m_operatorMgr.callOperator(funcValue, typeValue, isAsyncValue, &offsetValue) && (
-					!isAsync ||
-					m_module->m_operatorMgr.awaitDynamicLayout(stmt->m_layoutValue)
-				);
+				m_module->m_operatorMgr.callOperator(funcValue, typeValue, isAsyncValue, &offsetValue);
 
 			m_module->enableAccessChecks();
+
+			result =
+				result &&
+				m_module->m_controlFlowMgr.checkDynamicLayoutState(m_module->m_namespaceMgr.findDynamicLayoutScope(), isAsync);
 
 			if (!result)
 				return false;
@@ -3703,11 +3701,33 @@ Parser::initializeDynamicLayoutStmt(
 
 	DynamicLayoutStmt* stmt = m_module->m_namespaceMgr.createScopeExtension<DynamicLayoutStmt>();
 	stmt->m_layoutValue = layoutValue;
+	stmt->m_groupDepthVariable = NULL;
+	stmt->m_stopBlock = NULL;
+	stmt->m_groupLevel = 0;
 	stmt->m_structType = NULL;
 	stmt->m_structBlock = NULL;
 #if (_JNC_DYLAYOUT_FINALIZE_STRUCT_SECTIONS_ON_CALLS)
 	stmt->m_callCount = 0;
 #endif
+
+	if (m_module->hasCodeGen()) {
+		Value groupDepthValue;
+		stmt->m_groupDepthVariable = m_module->m_variableMgr.createSimpleStackVariable(
+			"!dyGroupDepth",
+			m_module->m_typeMgr.getPrimitiveType(TypeKind_SizeT)
+		);
+
+		m_module->disableAccessChecks();
+
+		result =
+			m_module->m_operatorMgr.memberOperator(layoutValue, "m_groupDepth", &groupDepthValue) &&
+			m_module->m_operatorMgr.binaryOperator(BinOpKind_Assign, stmt->m_groupDepthVariable, groupDepthValue);
+
+		m_module->enableAccessChecks();
+
+		if (!result)
+			return NULL;
+	}
 
 	Scope* scope = m_module->m_namespaceMgr.openScope(pos, flags);
 	scope->m_dynamicLayoutStmt = stmt;
@@ -3740,6 +3760,10 @@ Parser::finalizeDynamicLayoutStmt(DynamicLayoutStmt* stmt) {
 
 	bool result = finalizeDynamicLayoutStructSection(stmt); // finalize inside the scope
 	m_module->m_namespaceMgr.closeScope();
+
+	if (stmt->m_stopBlock) // a sink stop escapes here
+		m_module->m_controlFlowMgr.follow(stmt->m_stopBlock);
+
 	return result;
 }
 
@@ -3771,7 +3795,8 @@ Parser::openDynamicGroup(
 	if (!result)
 		return false;
 
-	m_module->m_namespaceMgr.openScope(pos, scopeFlags | ScopeFlag_DynamicGroup);
+	Scope* scope = m_module->m_namespaceMgr.openScope(pos, scopeFlags | ScopeFlag_DynamicGroup);
+	scope->m_dynamicGroupLevel = stmt->m_groupLevel++;
 
 	m_storageKind = StorageKind_Undefined;
 	DynamicLayoutSection* group = m_module->m_dynamicLayoutMgr.createGroup(name);
@@ -3793,7 +3818,10 @@ Parser::openDynamicGroup(
 		);
 
 	m_module->enableAccessChecks();
-	return result;
+
+	return
+		result &&
+		m_module->m_controlFlowMgr.checkDynamicLayoutState(m_module->m_namespaceMgr.findDynamicLayoutScope(), false);
 }
 
 bool
@@ -3805,12 +3833,19 @@ Parser::closeDynamicGroup() {
 	DynamicLayoutStmt* stmt = findDynamicLayoutStmt();
 	ASSERT(stmt);
 
-	bool result =
-		finalizeDynamicLayoutStructSection(stmt) && // finalize inside the scope
-		m_module->m_operatorMgr.closeDynamicGroup(stmt->m_layoutValue);
+	size_t level = scope->m_dynamicGroupLevel;
+	stmt->m_groupLevel--;
 
+	bool result = finalizeDynamicLayoutStructSection(stmt); // finalize inside the scope
 	m_module->m_namespaceMgr.closeScope();
-	return result;
+
+	// close (and check) from the parent scope -- so a throw on a failed close
+	// doesn't account for this group anymore
+
+	return
+		result &&
+		m_module->m_operatorMgr.closeDynamicGroups(stmt, level, false) &&
+		m_module->m_controlFlowMgr.checkDynamicLayoutState(m_module->m_namespaceMgr.findDynamicLayoutScope(), false);
 }
 
 Token*

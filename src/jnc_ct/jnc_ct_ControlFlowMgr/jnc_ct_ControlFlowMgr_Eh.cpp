@@ -84,7 +84,7 @@ ControlFlowMgr::throwException(const Value& value) {
 			it->m_value = value;
 		}
 
-		escapeScope(catchScope, catchScope->getCatchBlock());
+		escapeScope(catchScope, catchScope->getCatchBlock(), true);
 	} else {
 		FunctionType* currentFunctionType = m_module->m_functionMgr.getCurrentFunction()->getType();
 		ASSERT(currentFunctionType->getFlags() & FunctionTypeFlag_ErrorCode);
@@ -92,7 +92,7 @@ ControlFlowMgr::throwException(const Value& value) {
 		Value throwValue;
 		bool result =
 			m_module->m_operatorMgr.castErrorCodeValue(value, currentFunctionType->getReturnType(), &throwValue) &&
-			ret(throwValue);
+			ret(throwValue, true);
 
 		ASSERT(result);
 	}

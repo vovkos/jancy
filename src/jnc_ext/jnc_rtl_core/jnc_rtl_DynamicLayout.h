@@ -28,7 +28,7 @@ JNC_DECLARE_OPAQUE_CLASS_TYPE(DynamicLayout)
 //..............................................................................
 
 typedef
-void
+DynamicLayoutSinkResult
 DynamicLayoutSink_OnStructFunc(
 	DynamicLayoutSink* sink,
 	Type* type,
@@ -37,7 +37,7 @@ DynamicLayoutSink_OnStructFunc(
 );
 
 typedef
-void
+DynamicLayoutSinkResult
 DynamicLayoutSink_OnArrayFunc(
 	DynamicLayoutSink* sink,
 	ModuleItemDecl* decl,
@@ -49,7 +49,7 @@ DynamicLayoutSink_OnArrayFunc(
 );
 
 typedef
-void
+DynamicLayoutSinkResult
 DynamicLayoutSink_OnFieldFunc(
 	DynamicLayoutSink* sink,
 	ModuleItemDecl* decl,
@@ -60,7 +60,7 @@ DynamicLayoutSink_OnFieldFunc(
 );
 
 typedef
-void
+DynamicLayoutSinkResult
 DynamicLayoutSink_OnBitFieldFunc(
 	DynamicLayoutSink* sink,
 	ModuleItemDecl* decl,
@@ -73,7 +73,7 @@ DynamicLayoutSink_OnBitFieldFunc(
 );
 
 typedef
-void
+DynamicLayoutSinkResult
 DynamicLayoutSink_OnGroupOpenedFunc(
 	DynamicLayoutSink* sink,
 	ModuleItemDecl* decl,
@@ -81,7 +81,7 @@ DynamicLayoutSink_OnGroupOpenedFunc(
 );
 
 typedef
-void
+DynamicLayoutSinkResult
 DynamicLayoutSink_OnGroupClosedFunc(
 	DynamicLayoutSink* sink,
 	ModuleItemDecl* decl,
@@ -105,16 +105,16 @@ struct DynamicLayoutSinkVtable {
 
 class DynamicLayoutSink: public IfaceHdr {
 public:
-	void
+	DynamicLayoutSinkResult
 	onStruct(
 		Type* type,
 		size_t offset,
 		DataPtr ptr
 	) {
-		((DynamicLayoutSinkVtable*)m_vtable)->m_onStructFunc(this, type, offset, ptr);
+		return ((DynamicLayoutSinkVtable*)m_vtable)->m_onStructFunc(this, type, offset, ptr);
 	}
 
-	void
+	DynamicLayoutSinkResult
 	onArray(
 		ModuleItemDecl* decl,
 		Type* type,
@@ -123,10 +123,10 @@ public:
 		size_t offset,
 		DataPtr ptr
 	) {
-		((DynamicLayoutSinkVtable*)m_vtable)->m_onArrayFunc(this, decl, type, elementCount, ptrTypeFlags, offset, ptr);
+		return ((DynamicLayoutSinkVtable*)m_vtable)->m_onArrayFunc(this, decl, type, elementCount, ptrTypeFlags, offset, ptr);
 	}
 
-	void
+	DynamicLayoutSinkResult
 	onField(
 		ModuleItemDecl* decl,
 		Type* type,
@@ -134,10 +134,10 @@ public:
 		size_t offset,
 		DataPtr ptr
 	) {
-		((DynamicLayoutSinkVtable*)m_vtable)->m_onFieldFunc(this, decl, type, ptrTypeFlags, offset, ptr);
+		return ((DynamicLayoutSinkVtable*)m_vtable)->m_onFieldFunc(this, decl, type, ptrTypeFlags, offset, ptr);
 	}
 
-	void
+	DynamicLayoutSinkResult
 	onBitField(
 		ModuleItemDecl* decl,
 		Type* type,
@@ -147,25 +147,25 @@ public:
 		size_t offset,
 		DataPtr ptr
 	) {
-		((DynamicLayoutSinkVtable*)m_vtable)->m_onBitFieldFunc(this, decl, type, bitOffset, bitCount, ptrTypeFlags, offset, ptr);
+		return ((DynamicLayoutSinkVtable*)m_vtable)->m_onBitFieldFunc(this, decl, type, bitOffset, bitCount, ptrTypeFlags, offset, ptr);
 	}
 
-	void
+	DynamicLayoutSinkResult
 	onGroupOpened(
 		ModuleItemDecl* decl,
 		size_t offset
 	) {
-		((DynamicLayoutSinkVtable*)m_vtable)->m_onGroupOpenedFunc(this, decl, offset);
+		return ((DynamicLayoutSinkVtable*)m_vtable)->m_onGroupOpenedFunc(this, decl, offset);
 	}
 
-	void
+	DynamicLayoutSinkResult
 	onGroupClosed(
 		ModuleItemDecl* decl,
 		size_t offset,
 		DataPtr ptr,
 		size_t size
 	) {
-		((DynamicLayoutSinkVtable*)m_vtable)->m_onGroupClosedFunc(this, decl, offset, ptr, size);
+		return ((DynamicLayoutSinkVtable*)m_vtable)->m_onGroupClosedFunc(this, decl, offset, ptr, size);
 	}
 };
 
@@ -275,8 +275,9 @@ public:
 	size_t m_bufferSize;
 	size_t m_sizeLimit;
 	uint_t m_mode;
-	DynamicLayoutAwaitKind m_awaitKind;
+	DynamicLayoutState m_state;
 	char m_awaitChar;
+	size_t m_groupDepth; // the number of open groups
 
 protected:
 	ModuleItemDecl* m_currentDecl;
@@ -295,6 +296,11 @@ public:
 	void
 	JNC_CDECL
 	markOpaqueGcRoots(GcHeap* gcHeap);
+
+	bool
+	isAwaiting() {
+		return m_state == DynamicLayoutState_AwaitSize || m_state == DynamicLayoutState_AwaitChar;
+	}
 
 	void
 	JNC_CDECL
@@ -318,10 +324,10 @@ public:
 		size_t size
 	);
 
-	void
+	DynamicLayoutSinkResult
 	JNC_CDECL
 	closeAllGroups() {
-		closeGroups(m_groupStack.getCount());
+		return closeGroupsTo(0);
 	}
 
 	size_t
@@ -385,15 +391,9 @@ public:
 		size_t dynamicAttrCount
 	);
 
-	void
+	DynamicLayoutSinkResult
 	JNC_CDECL
-	closeGroup() {
-		closeGroups(1);
-	}
-
-	void
-	JNC_CDECL
-	closeGroups(size_t count);
+	closeGroupsTo(size_t depth);
 
 protected:
 	SizeStatus
@@ -408,8 +408,17 @@ protected:
 	void
 	preparePromise();
 
-	void
+	DynamicLayoutSinkResult
 	sendPendingNotification();
+
+	bool
+	processSinkResult(DynamicLayoutSinkResult result);
+
+	DynamicLayoutSinkResult
+	notifyGroupClosed(
+		const Group& group,
+		size_t end
+	);
 };
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .

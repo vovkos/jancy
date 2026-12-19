@@ -346,11 +346,23 @@ public:
 	bool
 	breakJump(size_t level);
 
+	// after a dynamic layout operation: awaits more data (if canAwait) and escapes
+	// to the end of dylayout if a sink has stopped the layout
+
+	bool
+	checkDynamicLayoutState(
+		Scope* layoutScope,
+		bool canAwait
+	);
+
 	bool
 	continueJump(size_t level);
 
 	bool
-	ret(const Value& value);
+	ret(
+		const Value& value,
+		bool isThrow = false
+	);
 
 	bool
 	ret() {
@@ -650,10 +662,13 @@ public:
 	);
 
 protected:
+	// isThrow: escaping on a static throw -- closing dynamic groups must not throw again
+
 	void
 	escapeScope(
 		Scope* targetScope,
-		BasicBlock* targetBlock
+		BasicBlock* targetBlock,
+		bool isThrow
 	);
 
 	BasicBlock*

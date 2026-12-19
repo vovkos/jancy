@@ -69,13 +69,13 @@ opaque class DynamicLayoutSectionBuilder: DynamicLayoutSink {
 
 	void reset();
 
-	override void onStruct(
+	override DynamicLayoutSinkResult errorcode onStruct(
 		StructType* structType,
 		size_t offset,
 		void const* p
 	);
 
-	override void onArray(
+	override DynamicLayoutSinkResult errorcode onArray(
 		ModuleItemDecl* decl,
 		Type* type,
 		size_t elementCount,
@@ -84,7 +84,7 @@ opaque class DynamicLayoutSectionBuilder: DynamicLayoutSink {
 		void const* p
 	);
 
-	override void onField(
+	override DynamicLayoutSinkResult errorcode onField(
 		ModuleItemDecl* decl,
 		Type* type,
 		PtrTypeFlags ptrTypeFlags,
@@ -92,7 +92,7 @@ opaque class DynamicLayoutSectionBuilder: DynamicLayoutSink {
 		void const* p
 	);
 
-	override void onBitField(
+	override DynamicLayoutSinkResult errorcode onBitField(
 		ModuleItemDecl* decl,
 		Type* type,
 		uint_t bitOffset,
@@ -102,12 +102,12 @@ opaque class DynamicLayoutSectionBuilder: DynamicLayoutSink {
 		void const* p
 	);
 
-	override void onGroupOpened(
+	override DynamicLayoutSinkResult errorcode onGroupOpened(
 		ModuleItemDecl* decl,
 		size_t offset
 	);
 
-	override void onGroupClosed(
+	override DynamicLayoutSinkResult errorcode onGroupClosed(
 		ModuleItemDecl* decl,
 		size_t offset,
 		void const* p,

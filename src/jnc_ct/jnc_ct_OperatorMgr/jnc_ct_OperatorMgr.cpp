@@ -1828,29 +1828,6 @@ OperatorMgr::awaitOperator(
 }
 
 bool
-OperatorMgr::awaitDynamicLayout(const Value& opValue) {
-	ASSERT(m_module->m_functionMgr.getCurrentFunction()->getFunctionKind() == FunctionKind_AsyncSequencer);
-
-	Value shouldAwaitValue;
-	Value promiseValue;
-
-	BasicBlock* awaitBlock = m_module->m_controlFlowMgr.createBlock("await_block");
-	BasicBlock* followBlock = m_module->m_controlFlowMgr.createBlock("follow_block");
-
-	bool result =
-		memberOperator(opValue, "m_shouldAwait", &shouldAwaitValue) &&
-		m_module->m_controlFlowMgr.conditionalJump(shouldAwaitValue, awaitBlock, followBlock) &&
-		memberOperator(opValue, "m_promise", &promiseValue) &&
-		awaitOperator(promiseValue);
-
-	if (!result)
-		return false;
-
-	m_module->m_controlFlowMgr.follow(followBlock);
-	return true;
-}
-
-bool
 OperatorMgr::getRegexGroup(
 	size_t index,
 	Value* resultValue

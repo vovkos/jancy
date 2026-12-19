@@ -50,6 +50,7 @@ namespace ct {
 class Module;
 class DynamicLibNamespace;
 struct FunctionCompileContext;
+struct DynamicLayoutStmt;
 
 //..............................................................................
 
@@ -730,9 +731,6 @@ public:
 		return awaitOperator(*value, value);
 	}
 
-	bool
-	awaitDynamicLayout(const Value& value);
-
 	// memory block ops
 
 	void
@@ -1075,13 +1073,14 @@ public:
 	void
 	gcSafePoint();
 
-	bool
-	closeDynamicGroup(const Value& layoutValue);
+	// closes groups down to the given group level of a dylayout; checks the result
+	// (and throws on an error) unless it's closing on a throw
 
 	bool
 	closeDynamicGroups(
-		const Value& layoutValue,
-		size_t count
+		DynamicLayoutStmt* stmt,
+		size_t level,
+		bool isThrow
 	);
 
 	bool

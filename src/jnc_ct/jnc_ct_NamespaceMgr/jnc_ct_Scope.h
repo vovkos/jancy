@@ -43,7 +43,10 @@ struct TryExpr: ScopeExtension {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct DynamicLayoutStmt: ScopeExtension {
-	Value m_layoutValue; // jnc.DynamicLayout
+	Value m_layoutValue;            // jnc.DynamicLayout
+	Variable* m_groupDepthVariable; // group depth on entry (groups are closed by depth)
+	BasicBlock* m_stopBlock;        // escape target on a sink stop (follows the dylayout)
+	size_t m_groupLevel;            // the current group nesting (compile-time)
 	StructType* m_structType;
 	BasicBlock* m_structBlock;
 	sl::Array<Value> m_offsetValueArray;
@@ -92,6 +95,7 @@ public:
 	BasicBlock* m_finallyBlock;
 	TryExpr* m_tryExpr;
 	DynamicLayoutStmt* m_dynamicLayoutStmt;
+	size_t m_dynamicGroupLevel; // for dynamic groups: the number of enclosing groups in the same dylayout
 	size_t m_sjljFrameIdx;
 
 	LlvmIrInsertPoint m_gcShadowStackFrameMapInsertPoint;
@@ -182,6 +186,7 @@ Scope::Scope() {
 	m_finallyBlock = NULL;
 	m_tryExpr = NULL;
 	m_dynamicLayoutStmt = NULL;
+	m_dynamicGroupLevel = 0;
 	m_firstStackVariable = NULL;
 	m_regexMatchVariable = NULL;
 	m_disposeLevelVariable = NULL;

@@ -613,38 +613,42 @@ OperatorMgr::gcSafePoint() {
 }
 
 bool
-OperatorMgr::closeDynamicGroup(const Value& layoutValue) {
-	Value funcValue;
-
-	m_module->disableAccessChecks();
-
-	bool result =
-		m_module->m_operatorMgr.memberOperator(layoutValue, "closeGroup", &funcValue) &&
-		m_module->m_operatorMgr.callOperator(funcValue);
-
-	m_module->enableAccessChecks();
-	return result;
-}
-
-bool
 OperatorMgr::closeDynamicGroups(
-	const Value& layoutValue,
-	size_t count
+	DynamicLayoutStmt* stmt,
+	size_t level,
+	bool isThrow
 ) {
-	if (count == 1)
-		return closeDynamicGroup(layoutValue);
+	// groups are closed by depth (idempotent), so a throw out of a failed close
+	// (or out of a normal escape) can safely close the same groups again
 
+	if (!m_module->hasCodeGen())
+		return true;
+
+	ASSERT(stmt->m_groupDepthVariable);
+
+	Type* sizeType = m_module->m_typeMgr.getPrimitiveType(TypeKind_SizeT);
+	Value depthValue;
 	Value funcValue;
-	Value countValue(count, m_module->m_typeMgr.getPrimitiveType(TypeKind_SizeT));
+	Value resultValue;
 
 	m_module->disableAccessChecks();
 
 	bool result =
-		m_module->m_operatorMgr.memberOperator(layoutValue, "closeGroups", &funcValue) &&
-		m_module->m_operatorMgr.callOperator(funcValue, countValue);
+		binaryOperator(BinOpKind_Add, stmt->m_groupDepthVariable, Value(level, sizeType), &depthValue) &&
+		memberOperator(stmt->m_layoutValue, "closeGroupsTo", &funcValue) &&
+		callOperator(funcValue, depthValue, &resultValue);
 
 	m_module->enableAccessChecks();
-	return result;
+
+	if (!result)
+		return false;
+
+	// on a throw, close errors are ignored (otherwise, it's infinite recursion)
+
+	if (!isThrow)
+		m_module->m_controlFlowMgr.checkErrorCode(resultValue, resultValue.getType());
+
+	return true;
 }
 
 bool

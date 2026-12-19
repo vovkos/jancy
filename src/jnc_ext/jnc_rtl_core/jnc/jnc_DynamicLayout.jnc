@@ -18,34 +18,60 @@ namespace jnc {
 
 //..............................................................................
 
+// returned by sink notification callbacks
+
+enum DynamicLayoutSinkResult {
+	Error = -1, // the layout fails with the error set by the sink
+	Stop,       // the layout escapes to the end of dylayout -- no error (sticky until reset)
+	Continue,
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
 // the sink is notified of data sections once their bytes are available, and of
 // groups on open and on close. p is only valid during the call (stream buffer may move)
+//
+// - Error (or throw) fails the layout; a group whose open fails is not open (no close notification);
+// - Stop makes the layout escape to the end of dylayout after closing all open groups
+//   (a digest sink can stop as soon as it got what it needs); after a stop, the layout
+//   adds no more sections or groups, so a stop in a nested layout function propagates up;
+// - onGroupClosed is errorcode, too, but its errors are handled differently: closing a group
+//   never throws into the layout immediately. It's called from a protected call site (even a
+//   dynamic throw is caught) and the group gets closed regardless; the remaining groups are
+//   closed, too. Only then the layout fails -- unless it's already unwinding an exception, in
+//   which case close errors are ignored (the last error set wins)
 
 class DynamicLayoutSink {
-	virtual void onStruct(
+	virtual DynamicLayoutSinkResult errorcode onStruct(
 		StructType* structType,
 		size_t offset,
 		void const* p
-	) {}
+	) {
+		return DynamicLayoutSinkResult.Continue;
+	}
 
-	virtual void onArray(
+	virtual DynamicLayoutSinkResult errorcode onArray(
 		ModuleItemDecl* decl,
 		Type* type,
 		size_t elementCount,
 		PtrTypeFlags ptrTypeFlags,
 		size_t offset,
 		void const* p
-	) {}
+	) {
+		return DynamicLayoutSinkResult.Continue;
+	}
 
-	virtual void onField(
+	virtual DynamicLayoutSinkResult errorcode onField(
 		ModuleItemDecl* decl,
 		Type* type,
 		PtrTypeFlags ptrTypeFlags,
 		size_t offset,
 		void const* p
-	) {}
+	) {
+		return DynamicLayoutSinkResult.Continue;
+	}
 
-	virtual void onBitField(
+	virtual DynamicLayoutSinkResult errorcode onBitField(
 		ModuleItemDecl* decl,
 		Type* type,
 		uint_t bitOffset,
@@ -53,19 +79,25 @@ class DynamicLayoutSink {
 		PtrTypeFlags ptrTypeFlags,
 		size_t offset,
 		void const* p
-	) {}
+	) {
+		return DynamicLayoutSinkResult.Continue;
+	}
 
-	virtual void onGroupOpened(
+	virtual DynamicLayoutSinkResult errorcode onGroupOpened(
 		ModuleItemDecl* decl,
 		size_t offset // we don't know the group size at this point
-	) {}
+	) {
+		return DynamicLayoutSinkResult.Continue;
+	}
 
-	virtual void onGroupClosed(
+	virtual DynamicLayoutSinkResult errorcode onGroupClosed( // see above on error handling
 		ModuleItemDecl* decl, // same as onGroupOpened's decl
 		size_t offset,        // same as onGroupOpened's offset
 		void const* p,
 		size_t size
-	) {}
+	) {
+		return DynamicLayoutSinkResult.Continue;
+	}
 }
 
 //..............................................................................
@@ -78,10 +110,13 @@ enum DynamicLayoutMode {
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
-enum DynamicLayoutAwaitKind {
-	None, // not awaiting
-	Size, // awaiting (m_size - m_bufferSize) more bytes
-	Char, // awaiting m_awaitChar (scanning since m_size)
+// the mode is set from outside (construct, reset); the state is internal
+
+enum DynamicLayoutState {
+	Normal,
+	AwaitSize, // awaiting (m_size - m_bufferSize) more bytes (stream mode)
+	AwaitChar, // awaiting m_awaitChar, scanning since m_size (stream mode)
+	Stopped,   // a sink returned Stop (sticky until reset)
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -102,14 +137,20 @@ public:
 	size_t m_sizeLimit;           // freely adjustible (affects addStruct and addArray)
 
 	DynamicLayoutMode readonly m_mode;
-
-	// only for DynamicLayoutMode.Stream
-
-	DynamicLayoutAwaitKind readonly m_awaitKind;
-	char readonly m_awaitChar;
+	DynamicLayoutState readonly m_state;
+	char readonly m_awaitChar;    // only for DynamicLayoutState.AwaitChar
+	size_t readonly m_groupDepth; // the number of open groups
 
 	bool const property m_isIncomplete {
 		return m_size > m_bufferSize;
+	}
+
+	bool const property m_isAwaiting {
+		return m_state == DynamicLayoutState.AwaitSize || m_state == DynamicLayoutState.AwaitChar;
+	}
+
+	bool const property m_isStopped {
+		return m_state == DynamicLayoutState.Stopped;
 	}
 
 	void const* const property m_end {
@@ -167,9 +208,10 @@ public:
 		reset(DynamicLayoutMode.Default, sink, p, size);
 	}
 
-	// notify the sink about all groups which are still open (e.g. after an exception)
+	// notify the sink about all groups which are still open (e.g. after an exception);
+	// never throws -- returns Error if any sink notification failed
 
-	void closeAllGroups();
+	DynamicLayoutSinkResult closeAllGroups();
 
 	// only for DynamicLayoutMode.Stream
 
@@ -188,10 +230,6 @@ public:
 
 protected:
 	void init();
-
-	bool const property m_shouldAwait {
-		return m_mode == DynamicLayoutMode.Stream && m_isIncomplete;
-	}
 
 	size_t errorcode addStruct(
 		void thin* structType,
@@ -231,14 +269,15 @@ protected:
 		bool isAsync
 	);
 
-	size_t openGroup(
+	size_t errorcode openGroup(
 		void thin* decl,
 		variant_t const thin* dynamicAttrArray,
 		size_t dynamicAttrCount
 	);
 
-	void closeGroup();
-	void closeGroups(size_t count);
+	// closes groups down to depth (idempotent); never throws
+
+	DynamicLayoutSinkResult closeGroupsTo(size_t depth);
 }
 
 //! @}

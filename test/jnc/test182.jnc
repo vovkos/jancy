@@ -1,0 +1,351 @@
+//..............................................................................
+// dynamic layout sinks built on Stop/Error results (protocol analyzer use cases)
+//
+// - digest sink: collects [ digest ] fields (walking batched struct sections) and
+//   stops as soon as it has enough; [ digestEnd ] on a group stops on its close
+// - two passes: digest first, then the full section tree from the same layout
+// - validator sink: fails the layout with its own error
+// - tee sink: feeds several sinks in one pass; a stopped child gets nothing more,
+//   the layout stops only when all children have stopped; errors propagate
+
+//..............................................................................
+
+// address, code, flags are batched into one struct section; so are count and crc
+
+async void layoutPacket(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		[ digest ]
+		dyfield uint8_t address;
+
+		[ digest ]
+		dyfield uint8_t code;
+
+		dyfield uint8_t flags;
+
+		[ digestEnd ]
+		dyfield payload {
+			dyfield uint8_t count;
+
+			[ digest ]
+			dyfield uint8_t data[count];
+		}
+
+		dyfield uint8_t crc;
+	}
+}
+
+char const g_packet[] = { 0x11, 0x03, 0x00, 2, 0xaa, 0xbb, 0x5c };
+char const g_badPacket[] = { 0x11, 0x7f, 0x00, 2, 0xaa, 0xbb, 0x5c };
+
+//..............................................................................
+
+class DigestSink: jnc.DynamicLayoutSink {
+	string_t m_digest;
+	size_t m_count;
+	size_t m_needCount = -1;   // stop once that many digest values are collected
+	bool m_isStopOnDigestEnd;  // stop on closing a [ digestEnd ] group
+
+	jnc.DynamicLayoutSinkResult add(string_t item) {
+		m_digest = m_digest ? $"$m_digest $item" : item;
+		return ++m_count >= m_needCount ?
+			jnc.DynamicLayoutSinkResult.Stop :
+			jnc.DynamicLayoutSinkResult.Continue;
+	}
+
+	override jnc.DynamicLayoutSinkResult errorcode onStruct(
+		jnc.StructType* structType,
+		size_t offset,
+		void const* p
+	) {
+		jnc.DynamicLayoutSinkResult result = jnc.DynamicLayoutSinkResult.Continue;
+		size_t count = structType.m_fieldCount;
+		for (size_t i = 0; i < count; i++) {
+			jnc.Field* field = structType.m_fieldArray[i];
+			if (field.findAttribute("digest"))
+				result = add($"$(field.m_name)=$(field.getValueString(p + field.m_offset))");
+		}
+
+		return result;
+	}
+
+	override jnc.DynamicLayoutSinkResult errorcode onArray(
+		jnc.ModuleItemDecl* decl,
+		jnc.Type* type,
+		size_t elementCount,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	) {
+		return decl.findAttribute("digest") ?
+			add($"$(decl.m_name)[$elementCount]") :
+			jnc.DynamicLayoutSinkResult.Continue;
+	}
+
+	override jnc.DynamicLayoutSinkResult errorcode onGroupClosed(
+		jnc.ModuleItemDecl* decl,
+		size_t offset,
+		void const* p,
+		size_t size
+	) {
+		return m_isStopOnDigestEnd && decl.findAttribute("digestEnd") ?
+			jnc.DynamicLayoutSinkResult.Stop :
+			jnc.DynamicLayoutSinkResult.Continue;
+	}
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+class ValidatorSink: jnc.DynamicLayoutSink {
+	override jnc.DynamicLayoutSinkResult errorcode onStruct(
+		jnc.StructType* structType,
+		size_t offset,
+		void const* p
+	) {
+		size_t count = structType.m_fieldCount;
+		for (size_t i = 0; i < count; i++) {
+			jnc.Field* field = structType.m_fieldArray[i];
+			if (field.m_name != "code")
+				continue;
+
+			uint8_t code = *(uint8_t const*)(p + field.m_offset);
+			if (code < 1 || code > 4) {
+				std.setError($"invalid function $code");
+				throw;
+			}
+		}
+
+		return jnc.DynamicLayoutSinkResult.Continue;
+	}
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+class TeeSink: jnc.DynamicLayoutSink {
+	jnc.DynamicLayoutSink* m_sinkArray[2];
+	bool m_isStoppedArray[2];
+
+	construct(
+		jnc.DynamicLayoutSink* sink0,
+		jnc.DynamicLayoutSink* sink1
+	) {
+		m_sinkArray[0] = sink0;
+		m_sinkArray[1] = sink1;
+	}
+
+	// a stopped child gets nothing more; the tee stops when all children have stopped
+
+	jnc.DynamicLayoutSinkResult update(
+		size_t i,
+		jnc.DynamicLayoutSinkResult result
+	) {
+		if (result == jnc.DynamicLayoutSinkResult.Stop)
+			m_isStoppedArray[i] = true;
+
+		return m_isStoppedArray[0] && m_isStoppedArray[1] ?
+			jnc.DynamicLayoutSinkResult.Stop :
+			jnc.DynamicLayoutSinkResult.Continue;
+	}
+
+	override jnc.DynamicLayoutSinkResult errorcode onStruct(
+		jnc.StructType* structType,
+		size_t offset,
+		void const* p
+	) {
+		jnc.DynamicLayoutSinkResult result = jnc.DynamicLayoutSinkResult.Continue;
+		for (size_t i = 0; i < countof(m_sinkArray); i++)
+			if (!m_isStoppedArray[i])
+				result = update(i, m_sinkArray[i].onStruct(structType, offset, p)); // errors propagate
+
+		return result;
+	}
+
+	override jnc.DynamicLayoutSinkResult errorcode onArray(
+		jnc.ModuleItemDecl* decl,
+		jnc.Type* type,
+		size_t elementCount,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	) {
+		jnc.DynamicLayoutSinkResult result = jnc.DynamicLayoutSinkResult.Continue;
+		for (size_t i = 0; i < countof(m_sinkArray); i++)
+			if (!m_isStoppedArray[i])
+				result = update(i, m_sinkArray[i].onArray(decl, type, elementCount, ptrTypeFlags, offset, p));
+
+		return result;
+	}
+
+	override jnc.DynamicLayoutSinkResult errorcode onGroupOpened(
+		jnc.ModuleItemDecl* decl,
+		size_t offset
+	) {
+		jnc.DynamicLayoutSinkResult result = jnc.DynamicLayoutSinkResult.Continue;
+		for (size_t i = 0; i < countof(m_sinkArray); i++)
+			if (!m_isStoppedArray[i])
+				result = update(i, m_sinkArray[i].onGroupOpened(decl, offset));
+
+		return result;
+	}
+
+	override jnc.DynamicLayoutSinkResult errorcode onGroupClosed(
+		jnc.ModuleItemDecl* decl,
+		size_t offset,
+		void const* p,
+		size_t size
+	) {
+		jnc.DynamicLayoutSinkResult result = jnc.DynamicLayoutSinkResult.Continue;
+		for (size_t i = 0; i < countof(m_sinkArray); i++)
+			if (!m_isStoppedArray[i])
+				result = update(i, m_sinkArray[i].onGroupClosed(decl, offset, p, size));
+
+		return result;
+	}
+}
+
+//..............................................................................
+
+string_t digest(
+	DigestSink* sink,
+	void const* p,
+	size_t size,
+	size_t expectedSize,
+	bool isStopExpected
+) {
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Block, sink, p, size);
+	jnc.Promise* promise = layoutPacket(layout); // block mode -- completes synchronously
+	assert(!promise.m_error);
+	assert(layout.m_size == expectedSize);
+	assert(layout.m_isStopped == isStopExpected);
+	assert(layout.m_groupDepth == 0);
+	return sink.m_digest;
+}
+
+void testDigest() {
+	// both header fields are in the first struct section -- nothing else is parsed
+
+	DigestSink sink1;
+	sink1.m_needCount = 2;
+	assert(digest(sink1, g_packet, sizeof(g_packet), 3, true) == "address=17 code=3");
+
+	// the digest array is inside a group -- the group is closed on the stop
+
+	DigestSink sink2;
+	sink2.m_needCount = 3;
+	assert(digest(sink2, g_packet, sizeof(g_packet), 6, true) == "address=17 code=3 data[2]");
+
+	// stop on closing the [ digestEnd ] group -- crc is not parsed
+
+	DigestSink sink3;
+	sink3.m_isStopOnDigestEnd = true;
+	assert(digest(sink3, g_packet, sizeof(g_packet), 6, true) == "address=17 code=3 data[2]");
+
+	// never satisfied -- runs to the end, no stop
+
+	DigestSink sink4;
+	assert(digest(sink4, g_packet, sizeof(g_packet), sizeof(g_packet), false) == "address=17 code=3 data[2]");
+
+	// a digest stops before a truncated tail is ever touched (block mode would throw on it)
+
+	DigestSink sink5;
+	sink5.m_needCount = 2;
+	assert(digest(sink5, g_packet, 3, 3, true) == "address=17 code=3");
+}
+
+void testTwoPasses() {
+	jnc.DynamicLayout layout;
+
+	// pass 1: digest
+
+	DigestSink digestSink;
+	digestSink.m_needCount = 2;
+	layout.reset(jnc.DynamicLayoutMode.Block, digestSink, g_packet, sizeof(g_packet));
+	layoutPacket(layout);
+	assert(layout.m_isStopped && layout.m_size == 3);
+	assert(digestSink.m_digest == "address=17 code=3");
+
+	// pass 2 (expand): the full tree -- reset() clears the stop
+
+	jnc.DynamicLayoutSectionBuilder builder;
+	layout.reset(jnc.DynamicLayoutMode.Block, builder, g_packet, sizeof(g_packet));
+	layoutPacket(layout);
+	assert(!layout.m_isStopped && layout.m_size == sizeof(g_packet));
+
+	jnc.DynamicLayoutSectionGroup const* root = builder.m_sectionGroup;
+	assert(root.m_sectionCount == 3);
+	assert(root.m_sectionArray[0].m_sectionKind == jnc.DynamicLayoutSectionKind.Struct);
+	assert(root.m_sectionArray[0].m_offset == 0 && root.m_sectionArray[0].m_size == 3);
+	assert(root.m_sectionArray[2].m_sectionKind == jnc.DynamicLayoutSectionKind.Struct);
+	assert(root.m_sectionArray[2].m_offset == 6);
+
+	jnc.DynamicLayoutSection const* payload = root.m_sectionArray[1];
+	assert(payload.m_sectionKind == jnc.DynamicLayoutSectionKind.Group);
+	assert(payload.m_decl.m_name == "payload");
+	assert(payload.m_offset == 3 && payload.m_size == 3 && payload.m_sectionCount == 2);
+	assert(payload.m_sectionArray[1].m_sectionKind == jnc.DynamicLayoutSectionKind.Array);
+	assert(payload.m_sectionArray[1].m_elementCount == 2);
+}
+
+void testValidator() {
+	ValidatorSink validator;
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Block, validator, g_packet, sizeof(g_packet));
+	jnc.Promise* promise = layoutPacket(layout);
+	assert(!promise.m_error && layout.m_size == sizeof(g_packet));
+
+	layout.reset(jnc.DynamicLayoutMode.Block, validator, g_badPacket, sizeof(g_badPacket));
+	promise = layoutPacket(layout);
+	assert(promise.m_error && promise.m_error.m_description == "invalid function 127");
+	assert(layout.m_size == 3 && !layout.m_isStopped);
+}
+
+void testTee() {
+	// builder + digest in one pass: the digest stops early, the builder keeps going
+
+	jnc.DynamicLayoutSectionBuilder builder;
+	DigestSink digestSink;
+	digestSink.m_needCount = 2;
+	TeeSink tee(builder, digestSink);
+
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Block, tee, g_packet, sizeof(g_packet));
+	layoutPacket(layout);
+	assert(!layout.m_isStopped && layout.m_size == sizeof(g_packet));
+	assert(digestSink.m_digest == "address=17 code=3");
+	assert(builder.m_sectionGroup.m_sectionCount == 3);
+	assert(builder.m_sectionGroup.m_sectionArray[1].m_size == 3); // the payload group is closed in the builder
+
+	// two digests: the layout stops when the last one is satisfied
+
+	DigestSink digest1;
+	digest1.m_needCount = 1;
+	DigestSink digest2;
+	digest2.m_needCount = 3;
+	TeeSink tee2(digest1, digest2);
+
+	layout.reset(jnc.DynamicLayoutMode.Block, tee2, g_packet, sizeof(g_packet));
+	layoutPacket(layout);
+	assert(layout.m_isStopped && layout.m_size == 6);
+	assert(digest1.m_digest == "address=17 code=3"); // a section is delivered as a whole
+	assert(digest2.m_digest == "address=17 code=3 data[2]");
+
+	// an error from a child propagates through the tee
+
+	jnc.DynamicLayoutSectionBuilder builder2;
+	ValidatorSink validator;
+	TeeSink tee3(builder2, validator);
+
+	layout.reset(jnc.DynamicLayoutMode.Block, tee3, g_badPacket, sizeof(g_badPacket));
+	jnc.Promise* promise = layoutPacket(layout);
+	assert(promise.m_error && promise.m_error.m_description == "invalid function 127");
+	assert(builder2.m_sectionGroup.m_sectionCount == 1); // the builder got the bad section first
+}
+
+//..............................................................................
+
+int main() {
+	testDigest();
+	testTwoPasses();
+	testValidator();
+	testTee();
+	return 0;
+}
+
+//..............................................................................

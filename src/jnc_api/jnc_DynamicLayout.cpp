@@ -90,9 +90,9 @@ jnc_DynamicLayout_getSink(jnc_DynamicLayout* layout) {
 
 JNC_EXTERN_C
 JNC_EXPORT_O
-jnc_DynamicLayoutAwaitKind
-jnc_DynamicLayout_getAwaitKind(jnc_DynamicLayout* layout) {
-	return ((jnc::rtl::DynamicLayout*)layout)->m_awaitKind;
+jnc_DynamicLayoutState
+jnc_DynamicLayout_getState(jnc_DynamicLayout* layout) {
+	return ((jnc::rtl::DynamicLayout*)layout)->m_state;
 }
 
 JNC_EXTERN_C
@@ -117,9 +117,9 @@ jnc_DynamicLayout_reset(
 
 JNC_EXTERN_C
 JNC_EXPORT_O
-void
+jnc_DynamicLayoutSinkResult
 jnc_DynamicLayout_closeAllGroups(jnc_DynamicLayout* layout) {
-	((jnc::rtl::DynamicLayout*)layout)->closeAllGroups();
+	return ((jnc::rtl::DynamicLayout*)layout)->closeAllGroups();
 }
 
 JNC_EXTERN_C
