@@ -679,8 +679,7 @@ async void layoutScan(jnc.DynamicLayout* layout) {
 		dyfield uint8_t z;
 	}
 
-	if (layout.m_isStopped) // not via ?: -- await in a conditional operator breaks the IR (compiler bug)
-		g_afterCount = await layout.asyncStrlen();
+	g_afterCount = layout.m_isStopped ? await layout.asyncStrlen() : 0;
 }
 
 void testState() {

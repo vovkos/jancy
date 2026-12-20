@@ -1,0 +1,77 @@
+//..............................................................................
+// await inside conditional operator arms
+//
+// - the result phi gets an incoming value from a post-await block (then, else, both
+//   arms, nested) -- the value must be reloaded on the incoming edge, not before the phi
+// - a phi result used after a later await is preserved (stored after all the phis)
+// - every await really suspends (the promise is completed from outside)
+
+//..............................................................................
+
+jnc.Promisifier* g_promise;
+
+async size_t awaitValue() {
+	g_promise = new jnc.Promisifier;
+	return await g_promise;
+}
+
+size_t sum(
+	size_t a,
+	size_t b
+) {
+	return a + b;
+}
+
+async size_t thenArm(bool c) {
+	return c ? await awaitValue() : 2;
+}
+
+async size_t elseArm(bool c) {
+	return c ? 1 : await awaitValue();
+}
+
+async size_t bothArms(bool c) {
+	return c ? await awaitValue() : await awaitValue() + 10;
+}
+
+async size_t nested(
+	bool c1,
+	bool c2
+) {
+	return c1 ? (c2 ? await awaitValue() : 2) : 3;
+}
+
+async size_t phiAcrossAwait(bool c) {
+	return sum(c ? 10 : 20, await awaitValue());
+}
+
+// completes the pending await (if any) with value
+
+size_t run(
+	jnc.Promise* promise,
+	size_t value
+) {
+	if (!promise.m_isCompleted)
+		g_promise.complete(value, null);
+
+	return promise.blockingWait();
+}
+
+//..............................................................................
+
+int main() {
+	assert(run(thenArm(true), 7) == 7);
+	assert(run(thenArm(false), 7) == 2);
+	assert(run(elseArm(true), 7) == 1);
+	assert(run(elseArm(false), 7) == 7);
+	assert(run(bothArms(true), 7) == 7);
+	assert(run(bothArms(false), 7) == 17);
+	assert(run(nested(true, true), 7) == 7);
+	assert(run(nested(true, false), 7) == 2);
+	assert(run(nested(false, true), 7) == 3);
+	assert(run(phiAcrossAwait(true), 7) == 17);
+	assert(run(phiAcrossAwait(false), 7) == 27);
+	return 0;
+}
+
+//..............................................................................

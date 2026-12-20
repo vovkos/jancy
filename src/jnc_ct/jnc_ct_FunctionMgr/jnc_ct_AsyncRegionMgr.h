@@ -56,10 +56,14 @@ protected:
 	);
 
 	void
-	preserveCrossRegionValue(
+	preservePhiIncomingValues(llvm::PHINode* llvmPhi);
+
+	// spills llvmOpInst to an alloca (once) and reloads it right before llvmInsertBeforeInst
+
+	llvm::LoadInst*
+	loadCrossRegionValue(
 		llvm::Instruction* llvmOpInst,
-		llvm::Instruction* llvmTargetInst,
-		size_t opIdx
+		llvm::Instruction* llvmInsertBeforeInst
 	);
 };
 

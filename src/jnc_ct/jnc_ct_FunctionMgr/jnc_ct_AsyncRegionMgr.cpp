@@ -101,6 +101,11 @@ AsyncRegionMgr::preserveCrossRegionValues() {
 		llvm::BasicBlock::iterator instIt = llvmBlock->begin();
 		for (; instIt != llvmBlock->end(); instIt++) {
 			llvm::Instruction* llvmInst = &*instIt;
+			if (llvm::isa<llvm::PHINode>(llvmInst)) {
+				preservePhiIncomingValues((llvm::PHINode*)llvmInst);
+				continue;
+			}
+
 			size_t opCount = llvmInst->getNumOperands();
 			for (size_t i = 0; i < opCount; i++) {
 				llvm::Value* llvmOp = llvmInst->getOperand(i);
@@ -108,12 +113,45 @@ AsyncRegionMgr::preserveCrossRegionValues() {
 					continue;
 
 				llvm::Instruction* llvmOpInst = (llvm::Instruction*)llvmOp;
-				llvm::BasicBlock* llvmOpBlock = llvmOpInst->getParent();
-				Region* opRegion = m_basicBlockMap.findValue(llvmOpBlock, NULL);
+				Region* opRegion = m_basicBlockMap.findValue(llvmOpInst->getParent(), NULL);
 				if (opRegion && opRegion != blockIt->m_value)
-					preserveCrossRegionValue(llvmOpInst, llvmInst, i);
+					llvmInst->setOperand(i, loadCrossRegionValue(llvmOpInst, llvmInst));
 			}
 		}
+	}
+}
+
+void
+AsyncRegionMgr::preservePhiIncomingValues(llvm::PHINode* llvmPhi) {
+	// a phi uses its incoming values at the ends of the incoming blocks -- so that's
+	// the region to compare with and the place to reload (never before the phi itself)
+
+	size_t count = llvmPhi->getNumIncomingValues();
+	for (size_t i = 0; i < count; i++) {
+		llvm::Value* llvmValue = llvmPhi->getIncomingValue(i);
+		if (!llvm::isa<llvm::Instruction>(llvmValue))
+			continue;
+
+		llvm::Instruction* llvmOpInst = (llvm::Instruction*)llvmValue;
+		llvm::BasicBlock* llvmIncomingBlock = llvmPhi->getIncomingBlock(i);
+		Region* opRegion = m_basicBlockMap.findValue(llvmOpInst->getParent(), NULL);
+		Region* incomingRegion = m_basicBlockMap.findValue(llvmIncomingBlock, NULL);
+		if (!opRegion || opRegion == incomingRegion)
+			continue;
+
+		// multiple edges from the same block must carry the same value
+
+		llvm::Value* llvmLoad = NULL;
+		for (size_t j = 0; j < i; j++)
+			if (llvmPhi->getIncomingBlock(j) == llvmIncomingBlock) {
+				llvmLoad = llvmPhi->getIncomingValue(j);
+				break;
+			}
+
+		if (!llvmLoad)
+			llvmLoad = loadCrossRegionValue(llvmOpInst, llvmIncomingBlock->getTerminator());
+
+		llvmPhi->setIncomingValue(i, llvmLoad);
 	}
 }
 
@@ -134,47 +172,44 @@ AsyncRegionMgr::createRegion(
 	return region;
 }
 
-void
-AsyncRegionMgr::preserveCrossRegionValue(
+llvm::LoadInst*
+AsyncRegionMgr::loadCrossRegionValue(
 	llvm::Instruction* llvmOpInst,
-	llvm::Instruction* llvmTargetInst,
-	size_t opIdx
+	llvm::Instruction* llvmInsertBeforeInst
 ) {
 	LlvmIrBuilderImpl* llvmIrBuilder = m_module->m_llvmIrBuilder.getLlvmIrBuilder();
-	LlvmIrBuilderImpl* llvmAllocaIrBuilder = m_module->m_llvmIrBuilder.getLlvmAllocaIrBuilder();
-
-	llvm::AllocaInst* llvmAlloca;
 
 	sl::HashTableIterator<llvm::Instruction*, llvm::AllocaInst*> it = m_crossRegionValueMap.visit(llvmOpInst);
 	if (it->m_value) {
-		llvmAlloca = it->m_value;
-
 		JNC_TRACE_ASYNC_REGION_VALUE(
 			"Re-using preserved cross-async-region value: %s\n",
-			getLlvmValueString(llvmAlloca).sz()
+			getLlvmValueString(it->m_value).sz()
 		);
 	} else {
-		llvmAlloca = llvmAllocaIrBuilder->CreateAlloca(llvmOpInst->getType());
+		it->m_value = m_module->m_llvmIrBuilder.getLlvmAllocaIrBuilder()->CreateAlloca(llvmOpInst->getType());
 
 		JNC_TRACE_ASYNC_REGION_VALUE(
 			"Preseving cross-async-region value: %s\n  into: %s\n",
 			getLlvmValueString(llvmOpInst).sz(),
-			getLlvmValueString(llvmAlloca).sz()
+			getLlvmValueString(it->m_value).sz()
 		);
 
-		llvm::Instruction* llvmNextInst = llvmOpInst->getNextNode();
-		ASSERT(llvmNextInst); // each block must have a terminator, which is never an operand
-		llvmIrBuilder->SetInsertPoint(llvmNextInst);
-		llvmIrBuilder->CreateStore(llvmOpInst, llvmAlloca);
-		it->m_value = llvmAlloca;
+		// store right after the definition -- but phis must stay grouped at the top of the block
+
+		llvm::Instruction* llvmStoreBeforeInst = llvm::isa<llvm::PHINode>(llvmOpInst) ?
+			&*llvmOpInst->getParent()->getFirstInsertionPt() :
+			llvmOpInst->getNextNode();
+
+		ASSERT(llvmStoreBeforeInst); // each block must have a terminator, which is never an operand
+		llvmIrBuilder->SetInsertPoint(llvmStoreBeforeInst);
+		llvmIrBuilder->CreateStore(llvmOpInst, it->m_value);
 
 		// note, that there is no need to add extra GC roots: all
 		// necessary roots should already be there -- regardless of await-s
 	}
 
-	llvmIrBuilder->SetInsertPoint(llvmTargetInst);
-	llvm::LoadInst* llvmLoad = m_module->m_llvmIrBuilder.createLoadImpl(llvmAlloca->getAllocatedType(), llvmAlloca);
-	llvmTargetInst->setOperand(opIdx, llvmLoad);
+	llvmIrBuilder->SetInsertPoint(llvmInsertBeforeInst);
+	return m_module->m_llvmIrBuilder.createLoadImpl(it->m_value->getAllocatedType(), it->m_value);
 }
 
 //..............................................................................
