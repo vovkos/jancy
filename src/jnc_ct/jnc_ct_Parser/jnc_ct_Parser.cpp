@@ -2151,7 +2151,7 @@ Parser::declareData(
 
 			if (bitCount) {
 				Value bitOffsetValue;
-				Value shrValue((int64_t)8, m_module->m_typeMgr.getPrimitiveType(TypeKind_Int_u));
+				Value shrValue(8, m_module->m_typeMgr.getPrimitiveType(TypeKind_Int_u));
 
 				result =
 					m_module->m_operatorMgr.castOperator(offsetValue, TypeKind_Byte, &bitOffsetValue) &&

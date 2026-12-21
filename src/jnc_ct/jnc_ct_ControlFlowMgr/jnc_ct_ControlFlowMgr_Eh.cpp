@@ -288,7 +288,7 @@ ControlFlowMgr::checkErrorCode(
 			result = m_module->m_operatorMgr.binaryOperator(
 				BinOpKind_Ne,
 				returnValue,
-				Value((int64_t)-1, returnType),
+				Value(-1, returnType),
 				&indicatorValue
 			);
 			ASSERT(result);

@@ -398,7 +398,7 @@ ControlFlowMgr::regexSwitchStmt_Finalize(
 	Value cmpResultValue;
 	Value matchValue;
 	Value caseIdValue;
-	Value matchConstValue((int64_t)re2::ExecResult_Match, m_module->m_typeMgr.getPrimitiveType(TypeKind_Int));
+	Value matchConstValue(re2::ExecResult_Match, m_module->m_typeMgr.getPrimitiveType(TypeKind_Int));
 
 	BasicBlock* matchBlock = createBlock("regex_match");
 
@@ -650,7 +650,7 @@ ControlFlowMgr::onceStmt_PreBody(
 		BasicBlock* bodyBlock = createBlock("once_body");
 
 		result =
-			m_module->m_operatorMgr.binaryOperator(BinOpKind_Eq, stmt->m_flagVariable, Value((int64_t) 0, type), &value) &&
+			m_module->m_operatorMgr.binaryOperator(BinOpKind_Eq, stmt->m_flagVariable, Value((int64_t)0, type), &value) &&
 			conditionalJump(value, bodyBlock, stmt->m_followBlock);
 
 		if (!result)
@@ -690,7 +690,7 @@ ControlFlowMgr::onceStmt_PreBody(
 
 		m_module->m_llvmIrBuilder.createCmpXchg(
 			stmt->m_flagVariable,
-			Value((int64_t) 0, type),
+			Value((int64_t)0, type),
 			Value(1, type),
 #if (LLVM_VERSION < 0x030900)
 			llvm::Acquire,
@@ -703,7 +703,7 @@ ControlFlowMgr::onceStmt_PreBody(
 
 #if (LLVM_VERSION < 0x030500)
 		result =
-			m_module->m_operatorMgr.binaryOperator(BinOpKind_Eq, value, Value((int64_t) 0, type), &value) &&
+			m_module->m_operatorMgr.binaryOperator(BinOpKind_Eq, value, Value((int64_t)0, type), &value) &&
 			conditionalJump(value, bodyBlock, loopBlock);
 #else
 		m_module->m_llvmIrBuilder.createExtractValue(value, 1, m_module->m_typeMgr.getPrimitiveType(TypeKind_Bool1), &value);
@@ -730,7 +730,7 @@ ControlFlowMgr::onceStmt_PostBody(OnceStmt* stmt) {
 
 	if (storageKind == StorageKind_Tls) {
 		m_module->m_llvmIrBuilder.createStore(
-			Value((int64_t) 2, type),
+			Value(2, type),
 			stmt->m_flagVariable
 		);
 	} else {
@@ -738,7 +738,7 @@ ControlFlowMgr::onceStmt_PostBody(OnceStmt* stmt) {
 		m_module->m_llvmIrBuilder.createRmw(
 			llvm::AtomicRMWInst::Xchg,
 			stmt->m_flagVariable,
-			Value((int64_t) 2, type),
+			Value(2, type),
 #if (LLVM_VERSION < 0x030900)
 			llvm::Release,
 #else

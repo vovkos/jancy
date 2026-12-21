@@ -455,7 +455,7 @@ ControlFlowMgr::checkDynamicLayoutState(
 		Value promiseValue;
 
 		result =
-			operatorMgr->binaryOperator(BinOpKind_Ne, stateValue, Value(DynamicLayoutState_Normal, stateType), &condValue) &&
+			operatorMgr->binaryOperator(BinOpKind_Ne, stateValue, Value((int64_t)DynamicLayoutState_Normal, stateType), &condValue) &&
 			conditionalJump(condValue, slowBlock, followBlock) &&
 			operatorMgr->binaryOperator(BinOpKind_Eq, stateValue, stoppedValue, &isStoppedValue) &&
 			operatorMgr->binaryOperator(BinOpKind_Eq, stateValue, Value(DynamicLayoutState_AwaitSize, stateType), &condValue) &&
