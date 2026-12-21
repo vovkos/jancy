@@ -571,6 +571,46 @@ void testFieldSpill() {
 	layout.m_sizeLimit = -1;
 }
 
+// a nested dylayout block reads the outer dyfields from the outer layout
+
+uint8_t g_nestedA;
+uint8_t g_nestedB;
+uint8_t g_nestedC;
+uint8_t g_nestedX;
+
+void layoutNestedBlock(
+	jnc.DynamicLayout* outer,
+	jnc.DynamicLayout* inner
+) {
+	dylayout (outer) {
+		dyfield uint8_t a;
+		[ attr ]
+		dyfield uint8_t b; // field section
+		dyfield uint8_t c; // the second outer struct section
+		dylayout (inner) {
+			dyfield uint8_t x;
+			g_nestedA = a;
+			g_nestedB = b;
+			g_nestedC = c;
+			g_nestedX = x;
+		}
+	}
+}
+
+void testNestedBlock() {
+	static char const data[] = { 1, 2, 3, 4 };
+	static char const innerData[] = { 5 };
+
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Block, null, data, sizeof(data));
+	layoutNestedBlock(layout, layout);
+	assert(g_nestedA == 1 && g_nestedB == 2 && g_nestedC == 3 && g_nestedX == 4);
+
+	jnc.DynamicLayout innerLayout(jnc.DynamicLayoutMode.Block, null, innerData, sizeof(innerData));
+	layout.reset(jnc.DynamicLayoutMode.Block, null, data, sizeof(data));
+	layoutNestedBlock(layout, innerLayout);
+	assert(g_nestedA == 1 && g_nestedB == 2 && g_nestedC == 3 && g_nestedX == 5);
+}
+
 // a stop in a nested layout function propagates up: the outer layout escapes on
 // its next section, closing its own groups
 
@@ -803,6 +843,7 @@ int main() {
 	testBitFields();
 	testCallSpill();
 	testFieldSpill();
+	testNestedBlock();
 	testReturn();
 	testThrow(0, true);
 	testThrow(1, true);

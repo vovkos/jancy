@@ -2002,9 +2002,11 @@ Parser::declareData(
 		break;
 
 	case StorageKind_DynamicField: {
-		DynamicLayoutStmt* stmt = findDynamicLayoutStmt();
-		if (!stmt)
+		Scope* layoutScope = m_module->m_namespaceMgr.findDynamicLayoutScope();
+		if (!layoutScope)
 			return err::fail("dynamic fields are only allowed inside dynamic layouts");
+
+		DynamicLayoutStmt* stmt = layoutScope->m_dynamicLayoutStmt;
 
 		if (!constructor->isEmpty() || !initializer->isEmpty())
 			return err::fail("dynamic fields can't have initializers");
@@ -2063,6 +2065,7 @@ Parser::declareData(
 				);
 
 				assignDeclarationAttributes(field, field, declarator);
+				field->m_parentNamespace = layoutScope;
 
 				Value funcValue;
 				Value declValue((int64_t)(ModuleItemDecl*)field, m_module->m_typeMgr.getStdType(StdType_ByteThinPtr));
@@ -2093,7 +2096,7 @@ Parser::declareData(
 					return false;
 
 				field->m_offsetValue = offsetValue;
-				return m_module->m_controlFlowMgr.checkDynamicLayoutState(m_module->m_namespaceMgr.findDynamicLayoutScope(), isAsync);
+				return m_module->m_controlFlowMgr.checkDynamicLayoutState(layoutScope, isAsync);
 			}
 		}
 
@@ -2112,6 +2115,7 @@ Parser::declareData(
 			);
 
 			assignDeclarationAttributes(field, field, declarator);
+			field->m_parentNamespace = layoutScope;
 
 			Value funcValue;
 			Value declValue((int64_t)(ModuleItemDecl*)field, m_module->m_typeMgr.getStdType(StdType_ByteThinPtr));
@@ -2165,7 +2169,7 @@ Parser::declareData(
 
 			return
 				result &&
-				m_module->m_controlFlowMgr.checkDynamicLayoutState(m_module->m_namespaceMgr.findDynamicLayoutScope(), isAsync);
+				m_module->m_controlFlowMgr.checkDynamicLayoutState(layoutScope, isAsync);
 		}
 
 		if (stmt->m_structBlock != m_module->m_controlFlowMgr.getCurrentBlock()) {
@@ -2177,6 +2181,7 @@ Parser::declareData(
 		StructType* structType = m_module->m_dynamicLayoutMgr.m_currentStructSectionType;
 		if (!structType) {
 			structType = m_module->m_typeMgr.createInternalStructType("!DySection", 1);
+			structType->m_parentNamespace = layoutScope;
 
 			Value funcValue;
 			Value typeValue(&structType, m_module->m_typeMgr.getStdType(StdType_ByteThinPtr));
@@ -2193,7 +2198,7 @@ Parser::declareData(
 
 			result =
 				result &&
-				m_module->m_controlFlowMgr.checkDynamicLayoutState(m_module->m_namespaceMgr.findDynamicLayoutScope(), isAsync);
+				m_module->m_controlFlowMgr.checkDynamicLayoutState(layoutScope, isAsync);
 
 			if (!result)
 				return false;
@@ -3049,12 +3054,16 @@ Parser::lookupIdentifier(
 			break;
 		}
 
-		DynamicLayoutStmt* stmt = findDynamicLayoutStmt();
-		ASSERT(stmt && field->getParentNamespace()->getNamespaceKind() == NamespaceKind_Type);
-
+		ASSERT(field->getParentNamespace()->getNamespaceKind() == NamespaceKind_Type);
 		StructType* structType = static_cast<StructType*>(field->getParentNamespace());
 		ASSERT(structType->getTypeKind() == TypeKind_Struct);
 
+		ASSERT(structType->getParentNamespace()->getNamespaceKind() == NamespaceKind_Scope);
+		Scope* layoutScope = static_cast<Scope*>(structType->getParentNamespace()); // struct sections are rooted at the dylayout scope
+		if (layoutScope->getFunction() != m_module->m_functionMgr.getCurrentFunction())
+			return err::fail("dyfield '%s' cannot be accessed from a lambda", token.m_data.m_string.sz());
+
+		DynamicLayoutStmt* stmt = layoutScope->m_dynamicLayoutStmt;
 		result = structType->ensureLayoutTo(field);
 		if (!result)
 			return false;
@@ -3094,9 +3103,12 @@ Parser::lookupIdentifier(
 		}
 
 		DynamicLayoutDataSection* section = (DynamicLayoutDataSection*)item;
-		DynamicLayoutStmt* stmt = findDynamicLayoutStmt();
-		ASSERT(stmt);
+		ASSERT(section->getParentNamespace()->getNamespaceKind() == NamespaceKind_Scope);
+		Scope* layoutScope = static_cast<Scope*>(section->getParentNamespace()); // data sections are rooted at the dylayout scope
+		if (layoutScope->getFunction() != m_module->m_functionMgr.getCurrentFunction())
+			return err::fail("dyfield '%s' cannot be accessed from a lambda", token.m_data.m_string.sz());
 
+		DynamicLayoutStmt* stmt = layoutScope->m_dynamicLayoutStmt;
 		Type* ptrType = section->getType()->getDataPtrType(ConstKind_Const);
 		Value ptrValue;
 		size_t bitCount = section->getBitCount();
@@ -3740,9 +3752,11 @@ Parser::openDynamicGroup(
 	const sl::StringRef& name,
 	uint_t scopeFlags
 ) {
-	DynamicLayoutStmt* stmt = findDynamicLayoutStmt();
-	if (!stmt)
+	Scope* layoutScope = m_module->m_namespaceMgr.findDynamicLayoutScope();
+	if (!layoutScope)
 		return err::fail("dynamic groups are only allowed inside dynamic layouts");
+
+	DynamicLayoutStmt* stmt = layoutScope->m_dynamicLayoutStmt;
 
 	AttributeBlock* attributeBlock = popAttributeBlock();
 
@@ -3784,7 +3798,7 @@ Parser::openDynamicGroup(
 
 	return
 		result &&
-		m_module->m_controlFlowMgr.checkDynamicLayoutState(m_module->m_namespaceMgr.findDynamicLayoutScope(), false);
+		m_module->m_controlFlowMgr.checkDynamicLayoutState(layoutScope, false);
 }
 
 bool
@@ -3793,9 +3807,10 @@ Parser::closeDynamicGroup() {
 	if (!(scope->m_flags & ScopeFlag_DynamicGroup))
 		return err::fail("invalid scope structure due to previous errors");
 
-	DynamicLayoutStmt* stmt = findDynamicLayoutStmt();
-	ASSERT(stmt);
+	Scope* layoutScope = m_module->m_namespaceMgr.findDynamicLayoutScope();
+	ASSERT(layoutScope);
 
+	DynamicLayoutStmt* stmt = layoutScope->m_dynamicLayoutStmt;
 	size_t level = scope->m_dynamicGroupLevel;
 	stmt->m_groupLevel--;
 
@@ -3808,7 +3823,7 @@ Parser::closeDynamicGroup() {
 	return
 		result &&
 		m_module->m_operatorMgr.closeDynamicGroups(stmt, level, false) &&
-		m_module->m_controlFlowMgr.checkDynamicLayoutState(m_module->m_namespaceMgr.findDynamicLayoutScope(), false);
+		m_module->m_controlFlowMgr.checkDynamicLayoutState(layoutScope, false);
 }
 
 Token*

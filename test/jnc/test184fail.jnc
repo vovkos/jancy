@@ -1,0 +1,17 @@
+// a dyfield can't be accessed from a lambda (a different function)
+
+void layoutLambda(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield uint8_t a;
+		void function* f() = [=] void () {
+			uint8_t b = a;
+		};
+	}
+}
+
+int main() {
+	static char const data[] = { 1 };
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Block, null, data, sizeof(data));
+	layoutLambda(layout);
+	return 0;
+}

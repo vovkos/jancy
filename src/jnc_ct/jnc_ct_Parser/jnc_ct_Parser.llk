@@ -774,12 +774,6 @@ protected:
 	);
 
 	DynamicLayoutStmt*
-	findDynamicLayoutStmt() {
-		Scope* scope = m_module->m_namespaceMgr.findDynamicLayoutScope();
-		return scope ? scope->m_dynamicLayoutStmt : NULL;
-	}
-
-	DynamicLayoutStmt*
 	initializeDynamicLayoutStmt(
 		const Value& layoutValue,
 		const lex::LineCol& pos,
