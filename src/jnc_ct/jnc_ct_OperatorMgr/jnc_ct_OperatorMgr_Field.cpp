@@ -391,6 +391,12 @@ OperatorMgr::getClassField(
 	MemberCoord* coord,
 	Value* resultValue
 ) {
+	if (field->getFlags() & FieldFlag_SpillDynamicLayoutStructSection) { // spill on access to specific dylayout fields (jnc.DynamicLayout.m_size)
+		bool result = m_module->m_dynamicLayoutMgr.finalizeStructSection();
+		if (!result)
+			return false;
+	}
+
 	Value opValue;
 	bool result = prepareOperand(rawOpValue, &opValue);
 	if (!result)

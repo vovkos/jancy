@@ -46,11 +46,8 @@ DynamicLayoutDataSection::createItemString(size_t index) {
 DynamicLayoutMgr::DynamicLayoutMgr() {
 	m_module = Module::getCurrentConstructedModule();
 	ASSERT(m_module);
-}
 
-void
-DynamicLayoutMgr::clear() {
-	m_sectionList.clear();
+	m_currentStructSectionType = NULL;
 }
 
 DynamicLayoutDataSection*

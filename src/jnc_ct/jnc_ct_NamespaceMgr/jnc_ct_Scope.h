@@ -47,12 +47,8 @@ struct DynamicLayoutStmt: ScopeExtension {
 	Variable* m_groupDepthVariable; // group depth on entry (groups are closed by depth)
 	BasicBlock* m_stopBlock;        // escape target on a sink stop (follows the dylayout)
 	size_t m_groupLevel;            // the current group nesting (compile-time)
-	StructType* m_structType;
-	BasicBlock* m_structBlock;
-	sl::Array<Value> m_offsetValueArray;
-#if (_JNC_DYLAYOUT_FINALIZE_STRUCT_SECTIONS_ON_CALLS)
-	size_t m_callCount;
-#endif
+	BasicBlock* m_structBlock;      // where the last struct section was added
+	sl::Array<Value> m_offsetValueArray; // struct section offsets (by m_dynamicLayoutStructSectionId)
 };
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .

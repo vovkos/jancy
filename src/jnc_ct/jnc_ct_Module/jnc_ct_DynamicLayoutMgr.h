@@ -12,6 +12,7 @@
 #pragma once
 
 #include "jnc_DynamicLayoutSection.h"
+#include "jnc_ct_StructType.h"
 #include "jnc_ct_Value.h"
 
 namespace jnc {
@@ -103,10 +104,15 @@ DynamicLayoutDataSection::DynamicLayoutDataSection() {
 
 class DynamicLayoutMgr {
 	friend class Module;
+	friend class Parser;
 
 protected:
 	Module* m_module;
 	sl::List<DynamicLayoutSection> m_sectionList;
+
+	// pending struct section (batched plain dyfields); spilled on calls and
+	// on FieldFlag_SpillDynamicLayoutStructSection field access
+	StructType* m_currentStructSectionType;
 
 public:
 	DynamicLayoutMgr();
@@ -117,7 +123,10 @@ public:
 	}
 
 	void
-	clear();
+	clear() {
+		m_sectionList.clear();
+		m_currentStructSectionType = NULL;
+	}
 
 	DynamicLayoutDataSection*
 	createDataSection(
@@ -129,7 +138,23 @@ public:
 
 	DynamicLayoutSection*
 	createGroup(const sl::StringRef& name);
+
+	bool
+	finalizeStructSection();
 };
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+inline
+bool
+DynamicLayoutMgr::finalizeStructSection() {
+	if (!m_currentStructSectionType)
+		return true;
+
+	bool result = m_currentStructSectionType->ensureLayout();
+	m_currentStructSectionType = NULL;
+	return result;
+}
 
 //..............................................................................
 

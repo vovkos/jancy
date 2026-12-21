@@ -551,7 +551,10 @@ OperatorMgr::callImpl(
 	if ((flags & FunctionTypeFlag_Unsafe) && !isUnsafeRgn())
 		return err::fail("can only call unsafe functions from unsafe regions");
 
-	bool result = castArgValueList(functionType, pfnValue.getClosure(), argValueList);
+	bool result =
+		m_module->m_dynamicLayoutMgr.finalizeStructSection() && // we spill dylayout structs on every call (callees can potentially modify dylayout)
+		castArgValueList(functionType, pfnValue.getClosure(), argValueList);
+
 	if (!result)
 		return false;
 
@@ -575,10 +578,6 @@ OperatorMgr::callImpl(
 
 	if (functionType->getFlags() & FunctionTypeFlag_ErrorCode)
 		m_module->m_controlFlowMgr.checkErrorCode(*resultValue, functionType->getReturnType());
-
-#if (_JNC_DYLAYOUT_FINALIZE_STRUCT_SECTIONS_ON_CALLS)
-	m_callCount++;
-#endif
 
 	return true;
 }

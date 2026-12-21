@@ -707,13 +707,33 @@ Module::requireIntrospectionLib() {
 bool
 Module::requireDynamicLayout() {
 	ASSERT(!(m_compileFlags & AuxCompileFlag_DynamicLayout));
+
+	ClassType* layoutType = (ClassType*)m_typeMgr.getStdType(StdType_DynamicLayout);
 	bool result =
 		ensureIntrospectionLibRequired() &&
-		m_typeMgr.getStdType(StdType_DynamicLayout)->require() &&
+		layoutType->require() &&
 		m_typeMgr.getStdType(StdType_Promise)->require();
 
 	if (!result)
 		return false;
+
+	// batched dyfields change m_size (read) and are checked against m_sizeLimit (write)
+	// all at once -- accessing these must spill the pending struct section
+
+	static const char* spillFieldNameTable[] = {
+		"m_size",
+		"m_sizeLimit",
+	};
+
+	for (size_t i = 0; i < countof(spillFieldNameTable); i++) {
+		FindModuleItemResult findResult = layoutType->findDirectChildItem(spillFieldNameTable[i]);
+		if (!findResult.m_result)
+			return false;
+
+		ModuleItem* item = findResult.m_item;
+		ASSERT(item && item->getItemKind() == ModuleItemKind_Field);
+		item->m_flags |= FieldFlag_SpillDynamicLayoutStructSection;
+	}
 
 	m_compileFlags |= AuxCompileFlag_DynamicLayout;
 	return true;

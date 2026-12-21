@@ -787,9 +787,6 @@ protected:
 	);
 
 	bool
-	finalizeDynamicLayoutStructSection(DynamicLayoutStmt* stmt);
-
-	bool
 	finalizeDynamicLayoutStmt(DynamicLayoutStmt* stmt);
 
 	bool

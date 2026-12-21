@@ -2046,10 +2046,7 @@ Parser::declareData(
 					return false;
 			} else {
 				Type* elementType = arrayType->getElementType();
-				result =
-					finalizeDynamicLayoutStructSection(stmt) &&
-					elementType->ensureLayout();
-
+				result = elementType->ensureLayout();
 				if (!result)
 					return false;
 
@@ -2104,10 +2101,6 @@ Parser::declareData(
 			return err::fail("non-POD '%s' cannot be used in a dynamic layout", type->getTypeString().sz());
 
 		if (bitCount || !dynamicAttrArrayValue.isNull()) {
-			result = finalizeDynamicLayoutStructSection(stmt);
-			if (!result)
-				return false;
-
 			if (bitCount)
 				ptrTypeFlags |= PtrTypeFlag_BitField;
 
@@ -2175,23 +2168,15 @@ Parser::declareData(
 				m_module->m_controlFlowMgr.checkDynamicLayoutState(m_module->m_namespaceMgr.findDynamicLayoutScope(), isAsync);
 		}
 
-		if (stmt->m_structType &&
-#if (_JNC_DYLAYOUT_FINALIZE_STRUCT_SECTIONS_ON_CALLS)
-			(
-				stmt->m_structBlock != m_module->m_controlFlowMgr.getCurrentBlock() ||
-				stmt->m_callCount != m_module->m_operatorMgr.getCallCount()
-			)
-#else
-			stmt->m_structBlock != m_module->m_controlFlowMgr.getCurrentBlock()
-#endif
-		) {
-			result = finalizeDynamicLayoutStructSection(stmt);
+		if (stmt->m_structBlock != m_module->m_controlFlowMgr.getCurrentBlock()) {
+			result = m_module->m_dynamicLayoutMgr.finalizeStructSection(); // never continue a struct section from another block
 			if (!result)
 				return false;
 		}
 
-		if (!stmt->m_structType) {
-			StructType* structType = m_module->m_typeMgr.createInternalStructType("!DySection", 1);
+		StructType* structType = m_module->m_dynamicLayoutMgr.m_currentStructSectionType;
+		if (!structType) {
+			structType = m_module->m_typeMgr.createInternalStructType("!DySection", 1);
 
 			Value funcValue;
 			Value typeValue(&structType, m_module->m_typeMgr.getStdType(StdType_ByteThinPtr));
@@ -2215,21 +2200,19 @@ Parser::declareData(
 
 			structType->m_dynamicLayoutStructSectionId = stmt->m_offsetValueArray.getCount();
 			stmt->m_offsetValueArray.append(offsetValue);
-			stmt->m_structType = structType;
+			ASSERT(!m_module->m_dynamicLayoutMgr.m_currentStructSectionType);
+			m_module->m_dynamicLayoutMgr.m_currentStructSectionType = structType;
 			stmt->m_structBlock = m_module->m_controlFlowMgr.getCurrentBlock();
-#if (_JNC_DYLAYOUT_FINALIZE_STRUCT_SECTIONS_ON_CALLS)
-			stmt->m_callCount = m_module->m_operatorMgr.getCallCount();
-#endif
 		}
 
 		// bitfields are handled separately (so that we can pack them dynamically)
 
-		Field* field = stmt->m_structType->createField(name, type, 0, ptrTypeFlags);
+		Field* field = structType->createField(name, type, 0, ptrTypeFlags);
 		if (!field || !nspace->addItem(field))
 			return false;
 
 		assignDeclarationAttributes(field, field, declarator);
-		field->m_parentNamespace = stmt->m_structType; // don't reparent
+		field->m_parentNamespace = structType; // don't reparent
 		return true;
 		}
 
@@ -3689,6 +3672,7 @@ Parser::initializeDynamicLayoutStmt(
 	Value layoutValue;
 
 	bool result =
+		m_module->m_dynamicLayoutMgr.finalizeStructSection() && // a nested dylayout ends the outer struct section
 		m_module->ensureDynamicLayoutRequired() &&
 		m_module->m_operatorMgr.castOperator(
 			layoutValue0,
@@ -3704,11 +3688,7 @@ Parser::initializeDynamicLayoutStmt(
 	stmt->m_groupDepthVariable = NULL;
 	stmt->m_stopBlock = NULL;
 	stmt->m_groupLevel = 0;
-	stmt->m_structType = NULL;
 	stmt->m_structBlock = NULL;
-#if (_JNC_DYLAYOUT_FINALIZE_STRUCT_SECTIONS_ON_CALLS)
-	stmt->m_callCount = 0;
-#endif
 
 	if (m_module->hasCodeGen()) {
 		Value groupDepthValue;
@@ -3735,19 +3715,6 @@ Parser::initializeDynamicLayoutStmt(
 }
 
 bool
-Parser::finalizeDynamicLayoutStructSection(DynamicLayoutStmt* stmt) {
-	if (stmt->m_structType) {
-		bool result = stmt->m_structType->ensureLayout();
-		if (!result)
-			return false;
-	}
-
-	stmt->m_structType = NULL;
-	stmt->m_structBlock = NULL;
-	return true;
-}
-
-bool
 Parser::finalizeDynamicLayoutStmt(DynamicLayoutStmt* stmt) {
 	if (!m_module->hasCodeGen()) {
 		m_module->m_namespaceMgr.closeScope();
@@ -3758,7 +3725,7 @@ Parser::finalizeDynamicLayoutStmt(DynamicLayoutStmt* stmt) {
 	if (scope->m_dynamicLayoutStmt != stmt)
 		return err::fail("invalid scope structure due to previous errors");
 
-	bool result = finalizeDynamicLayoutStructSection(stmt); // finalize inside the scope
+	bool result = m_module->m_dynamicLayoutMgr.finalizeStructSection(); // finalize inside the scope
 	m_module->m_namespaceMgr.closeScope();
 
 	if (stmt->m_stopBlock) // a sink stop escapes here
@@ -3777,16 +3744,12 @@ Parser::openDynamicGroup(
 	if (!stmt)
 		return err::fail("dynamic groups are only allowed inside dynamic layouts");
 
-	bool result = finalizeDynamicLayoutStructSection(stmt);
-	if (!result)
-		return false;
-
 	AttributeBlock* attributeBlock = popAttributeBlock();
 
 	Value dynamicAttrArrayValue;
 	Value dynamicAttrCountValue;
 
-	result = prepareDynamicLayoutAttributes(
+	bool result = prepareDynamicLayoutAttributes(
 		attributeBlock,
 		&dynamicAttrArrayValue,
 		&dynamicAttrCountValue
@@ -3836,7 +3799,7 @@ Parser::closeDynamicGroup() {
 	size_t level = scope->m_dynamicGroupLevel;
 	stmt->m_groupLevel--;
 
-	bool result = finalizeDynamicLayoutStructSection(stmt); // finalize inside the scope
+	bool result = m_module->m_dynamicLayoutMgr.finalizeStructSection(); // finalize inside the scope
 	m_module->m_namespaceMgr.closeScope();
 
 	// close (and check) from the parent scope -- so a throw on a failed close

@@ -41,7 +41,8 @@
 //..............................................................................
 
 enum jnc_FieldFlag {
-	jnc_FieldFlag_LayoutReady = 0x0100,
+	jnc_FieldFlag_LayoutReady                     = 0x0100,
+	jnc_FieldFlag_SpillDynamicLayoutStructSection = 0x0200, // accessing it spills the pending dylayout struct section
 };
 
 typedef enum jnc_FieldFlag jnc_FieldFlag;
@@ -364,7 +365,8 @@ namespace jnc {
 typedef jnc_FieldFlag FieldFlag;
 
 const FieldFlag
-	FieldFlag_LayoutReady = jnc_FieldFlag_LayoutReady;
+	FieldFlag_LayoutReady                     = jnc_FieldFlag_LayoutReady,
+	FieldFlag_SpillDynamicLayoutStructSection = jnc_FieldFlag_SpillDynamicLayoutStructSection;
 
 //..............................................................................
 

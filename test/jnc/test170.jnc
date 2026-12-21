@@ -5,6 +5,7 @@
 // - section builder tree; dynamic attributes survive GC
 // - stream mode: pending notifications delivered from resume()
 // - bit field merging (and no merging across a regular field)
+// - a call, a read of m_size, or a write of m_sizeLimit spills the pending struct section
 // - groups inside async/errorcode functions (compile-time recursion regression)
 // - groups closed on return; on exceptions, closeAllGroups closes the rest
 // - buffer underflow in block mode throws, m_size still tells the needed size
@@ -488,6 +489,88 @@ void testStopStream() {
 	assert(sink.m_log == "struct@0;<grp@1;struct@1;data[2]=33@2;>grp:3;");
 }
 
+// a call spills the pending struct section: plain fields after the call are not
+// batched with the ones before it (the callee may add sections, e.g. a nested
+// layout function)
+
+void layoutSpillInner(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield uint8_t f;
+		dyfield uint8_t g;
+	}
+}
+
+uint8_t g_spillA;
+uint8_t g_spillB;
+uint8_t g_spillC;
+
+void layoutSpillOuter(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield uint8_t a;
+		layoutSpillInner(layout);
+		dyfield uint8_t b;
+		dyfield uint8_t c; // batched with b
+		g_spillA = a;
+		g_spillB = b;
+		g_spillC = c;
+	}
+}
+
+void testCallSpill() {
+	static char const data[] = { 1, 2, 3, 4, 5 };
+
+	RecordingSink sink;
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Block, sink, data, sizeof(data));
+
+	layoutSpillOuter(layout);
+	assert(layout.m_size == 5);
+	assert(sink.m_log == "struct@0;struct@1;struct@3;");
+	assert(g_spillA == 1 && g_spillB == 4 && g_spillC == 5);
+}
+
+// reading m_size or writing m_sizeLimit spills the pending struct section
+
+size_t g_sizeAfterA;
+
+void layoutSizeRead(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield uint8_t a;
+		g_sizeAfterA = layout.m_size;
+		dyfield uint8_t b;
+		dyfield uint8_t c; // batched with b
+	}
+}
+
+bool errorcode layoutSizeLimit(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield uint8_t a;
+		layout.m_sizeLimit = 1; // b must not fit
+		dyfield uint8_t b;
+	}
+
+	return true;
+}
+
+void testFieldSpill() {
+	static char const data[] = { 1, 2, 3, 4 };
+
+	RecordingSink sink;
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Block, sink, data, sizeof(data));
+
+	layoutSizeRead(layout);
+	assert(g_sizeAfterA == 1 && layout.m_size == 3);
+	assert(sink.m_log == "struct@0;struct@1;");
+
+	RecordingSink sink2;
+	layout.reset(jnc.DynamicLayoutMode.Block, sink2, data, sizeof(data));
+
+	bool result = try layoutSizeLimit(layout);
+	assert(!result);
+	assert(std.getLastError().m_description == "dynamic layout size overflow");
+	assert(layout.m_size == 1 && sink2.m_log == "struct@0;");
+	layout.m_sizeLimit = -1;
+}
+
 // a stop in a nested layout function propagates up: the outer layout escapes on
 // its next section, closing its own groups
 
@@ -506,8 +589,7 @@ void layoutNestedOuter(jnc.DynamicLayout* layout) {
 			dyfield uint8_t a;
 			layoutNestedInner(layout);
 			g_afterCount++; // the outer code still runs up to its next section
-			size_t n = 1;
-			dyfield uint8_t b[n]; // not batched with a (plain fields would be)
+			dyfield uint8_t b;
 		}
 		dyfield uint8_t z;
 	}
@@ -719,6 +801,8 @@ int main() {
 	testStream();
 	testBuilder();
 	testBitFields();
+	testCallSpill();
+	testFieldSpill();
 	testReturn();
 	testThrow(0, true);
 	testThrow(1, true);
