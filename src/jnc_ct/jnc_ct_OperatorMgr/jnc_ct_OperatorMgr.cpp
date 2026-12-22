@@ -503,6 +503,15 @@ OperatorMgr::castOperator(
 			return getPropertyThinPtr(opValue.getProperty(), opValue.getClosure(), (PropertyPtrType*)type, resultValue);
 		}
 
+		if (opValue.getValueKind() == ValueKind_Function && opValue.getFunction()->isVirtual()) {
+			ASSERT(type->getTypeKindFlags() & TypeKindFlag_FunctionPtr);
+			if (!getVirtualMethod(opValue.getFunction(), opValue.getClosure(), resultValue))
+				return false;
+
+			resultValue->overrideType(type);
+			return true;
+		}
+
 		// nope, need to go through full cast
 	}
 

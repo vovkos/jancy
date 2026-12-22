@@ -1,0 +1,43 @@
+//..............................................................................
+// scheduled pointer to a virtual method
+//
+// - a virtual method value has no llvm value; the identity cast to its own thin type
+//   must resolve it via the vtable (with the closure carried along), not fail
+
+//..............................................................................
+
+class Sched: jnc.Scheduler {
+	override schedule(function* f()) {
+		f();
+	}
+}
+
+class B {
+	int m_x = 1;
+	int m_result;
+
+	virtual void vm(int a) {
+		m_result = a + m_x;
+	}
+}
+
+class D: B {
+	override void vm(int a) {
+		m_result = a + m_x * 100;
+	}
+}
+
+//..............................................................................
+
+int main() {
+	Sched s;
+	D d;
+	B* b = d;
+
+	function* f(int) = b.vm @ s;
+	f(1);
+	assert(d.m_result == 101);
+	return 0;
+}
+
+//..............................................................................
