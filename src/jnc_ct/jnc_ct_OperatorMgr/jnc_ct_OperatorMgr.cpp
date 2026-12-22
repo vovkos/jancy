@@ -773,8 +773,8 @@ OperatorMgr::getArgCastKind(
 		if (!isFunctionPtrCast)
 			return CastKind_None;
 
-		if (CastKind_ImplicitLossyFuntionCall < worstCastKind)
-			worstCastKind = CastKind_ImplicitLossyFuntionCall;
+		if (CastKind_ImplicitArgReduction < worstCastKind)
+			worstCastKind = CastKind_ImplicitArgReduction;
 	}
 
 	return worstCastKind;
@@ -792,7 +792,7 @@ OperatorMgr::getArgCastKind(
 	size_t formalArgCount = formalArgArray.getCount();
 	if (actualArgCount > formalArgCount) {
 		if (!(functionType->getFlags() & FunctionTypeFlag_VarArg))
-			worstCastKind = isFunctionPtrCast ? CastKind_ImplicitLossyFuntionCall : CastKind_None;
+			worstCastKind = isFunctionPtrCast ? CastKind_ImplicitArgReduction : CastKind_None;
 	} else while (actualArgCount < formalArgCount) {
 		formalArgCount--;
 		if (!formalArgArray[formalArgCount]->hasInitializer())
@@ -830,7 +830,7 @@ OperatorMgr::getArgCastKind(
 	size_t formalArgCount = formalArgArray.getCount();
 	if (actualArgCount > formalArgCount) {
 		if (!(functionType->getFlags() & FunctionTypeFlag_VarArg))
-			worstCastKind = isFunctionPtrCast ? CastKind_ImplicitLossyFuntionCall : CastKind_None;
+			worstCastKind = isFunctionPtrCast ? CastKind_ImplicitArgReduction : CastKind_None;
 	} else while (actualArgCount < formalArgCount) {
 		formalArgCount--;
 		if (!formalArgArray[formalArgCount]->hasInitializer())

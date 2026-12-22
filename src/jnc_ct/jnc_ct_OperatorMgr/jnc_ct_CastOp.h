@@ -27,7 +27,7 @@ enum CastKind {
 	CastKind_None,
 	CastKind_Dynamic,
 	CastKind_Explicit,
-	CastKind_ImplicitLossyFuntionCall, // only for function pointers
+	CastKind_ImplicitArgReduction, // only for function pointers: extra args are ignored by the callee
 	CastKind_ImplicitCrossFamily,
 	CastKind_ImplicitCrossConst,
 	CastKind_Implicit,
