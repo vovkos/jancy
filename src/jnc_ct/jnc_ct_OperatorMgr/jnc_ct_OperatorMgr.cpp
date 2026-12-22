@@ -492,7 +492,11 @@ OperatorMgr::castOperator(
 		return false;
 
 	Type* opType = opValue.getType();
-	if (opType->isEqual(type)) { // identity, try to shortcut
+	if (opType->isEqual(type) && ( // identity, try to shortcut
+			!opValue.getClosure() ||
+			getPtrKindFromFlags(opType->getFlags()) == PtrKind_Thin // thin pointers can carry closure along
+		)
+	) {
 		if (opValue.hasLlvmValue()) {
 			*resultValue = opValue;
 			return true;
