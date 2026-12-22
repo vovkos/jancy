@@ -1,0 +1,81 @@
+//..............................................................................
+// fat function pointer casts with arg reduction (extra trailing args are ignored)
+//
+// - fat -> fat: a no-op reinterpretation (with and without a closure object)
+// - closure thunk to a target with fewer args (thin + bound args -> fat)
+// - variant holding a thin ptr -> fat (runtime cast)
+// - more-arg -> fewer-arg must still fail (runtime cast yields null)
+
+//..............................................................................
+
+typedef string_t F1(int a);
+typedef string_t F2(int a, int b);
+typedef string_t F3(int a, int b, int c);
+
+string_t f1(int a) {
+	return $"f1($a)";
+}
+
+string_t f2(
+	int a,
+	int b
+) {
+	return $"f2($a, $b)";
+}
+
+class C {
+	int m_x = 100;
+
+	string_t m1(int a) {
+		return $"C.m1($(a + m_x))";
+	}
+
+	string_t m2(
+		int a,
+		int b
+	) {
+		return $"C.m2($(a + m_x), $b)";
+	}
+}
+
+//..............................................................................
+
+int main() {
+	C c;
+
+	// fat -> fat
+
+	F1* fat1 = c.m1;
+	F2* fat2 = (F2*)fat1;
+	assert(fat2(1, 2) == "C.m1(101)");
+
+	F1* fat1b = f1;
+	F2* fat2b = (F2*)fat1b;
+	assert(fat2b(1, 2) == "f1(1)");
+
+	// closure thunk with fewer target args
+
+	F2* fatBound = f2 ~(7);
+	assert(fatBound(1, 2) == "f2(7, 1)");
+
+	F3* fatBound2 = c.m2 ~(, 8);
+	assert(fatBound2(1, 2, 3) == "C.m2(101, 8)");
+
+	// runtime (variant)
+
+	variant_t v = (F1 thin*)f1;
+	F2* fatv = v;
+	assert(fatv && fatv(1, 2) == "f1(1)");
+
+	v = fat1;
+	fatv = v;
+	assert(fatv && fatv(1, 2) == "C.m1(101)");
+
+	v = (F2 thin*)f2;
+	F1* fatv1 = v;
+	assert(!fatv1);
+
+	return 0;
+}
+
+//..............................................................................

@@ -21,6 +21,58 @@ namespace ct {
 
 //..............................................................................
 
+static
+inline
+bool
+areCompatibleArgTypes(
+	FunctionType* opType,
+	FunctionType* type
+) {
+	if (opType->getArgSignature() == type->getArgSignature())
+		return true;
+
+	if ((opType->getCallConv()->getFlags() & CallConvFlag_Stdcall) ||
+		opType->getArgArray().getCount() > type->getArgArray().getCount()
+	)
+		return false;
+
+	size_t count = opType->getArgArray().getCount();
+	for (size_t i = 0; i < count; i++)
+		if (!opType->getArgArray()[i]->getType()->isEqual(type->getArgArray()[i]->getType()))
+			return false;
+
+	return true;
+}
+
+static
+inline
+bool
+areCompatibleReturnTypes(
+	Type* opType,
+	Type* type
+) {
+	return
+		opType->isEqual(type) ||
+		!(opType->getFlags() & TypeFlag_StructRet) &&
+		type->getTypeKind() == TypeKind_Void;
+}
+
+static
+inline
+bool
+areCompatibleFunctionTypes(
+	FunctionType* opType,
+	FunctionType* type
+) {
+	return
+		opType->isEqual(type) ||
+		opType->getCallConv()->getCallConvKind() == type->getCallConv()->getCallConvKind() &&
+		areCompatibleArgTypes(opType, type) &&
+		areCompatibleReturnTypes(opType->getReturnType(), type->getReturnType());
+}
+
+//..............................................................................
+
 CastKind
 Cast_FunctionPtr_FromOverload::getCastKind(
 	const Value& opValue,
@@ -175,7 +227,19 @@ Cast_FunctionPtr_FromFat::llvmCast(
 	ASSERT(type->getTypeKind() == TypeKind_FunctionPtr);
 
 	FunctionPtrType* srcPtrType = (FunctionPtrType*)opValue.getType();
+	FunctionPtrType* dstPtrType = (FunctionPtrType*)type;
 	FunctionType* srcFunctionType = srcPtrType->getTargetType();
+
+	// no-op: all fat pointers share the llvm type, and extra args are ignored by the callee
+
+	Closure* closure = opValue.getClosure();
+	if (!closure &&
+		srcPtrType->getPtrKind() == dstPtrType->getPtrKind() &&
+		areCompatibleFunctionTypes(srcFunctionType, dstPtrType->getTargetType())
+	) {
+		resultValue->overrideType(opValue, type);
+		return true;
+	}
 
 	FunctionPtrType* thinPtrType = srcFunctionType->getStdObjectMemberMethodType()->getFunctionPtrType(FunctionPtrKind_Thin);
 
@@ -185,7 +249,6 @@ Cast_FunctionPtr_FromFat::llvmCast(
 	m_module->m_llvmIrBuilder.createBitCast(pfnValue, thinPtrType, &pfnValue);
 	m_module->m_llvmIrBuilder.createExtractValue(opValue, 1, m_module->m_typeMgr.getStdType(StdType_AbstractClassPtr), &closureValue);
 
-	Closure* closure = opValue.getClosure();
 	if (closure)
 		pfnValue.setClosure(closure);
 	else
@@ -459,55 +522,6 @@ Cast_FunctionPtr_Thin2Thin::llvmCast(
 
 //..............................................................................
 
-static
-inline
-bool
-areCompatibleArgTypes(
-	FunctionType* opType,
-	FunctionType* type
-) {
-	if (opType->getArgSignature() == type->getArgSignature())
-		return true;
-
-	if ((opType->getCallConv()->getFlags() & CallConvFlag_Stdcall) ||
-		opType->getArgArray().getCount() > type->getArgArray().getCount())
-		return false;
-
-	size_t count = opType->getArgArray().getCount();
-	for (size_t i = 0; i < count; i++)
-		if (!opType->getArgArray()[i]->getType()->isEqual(type->getArgArray()[i]->getType()))
-			return false;
-
-	return true;
-}
-
-static
-inline
-bool
-areCompatibleReturnTypes(
-	Type* opType,
-	Type* type
-) {
-	return
-		opType->isEqual(type) ||
-		!(opType->getFlags() & TypeFlag_StructRet) &&
-		type->getTypeKind() == TypeKind_Void;
-}
-
-static
-inline
-bool
-areCompatibleFunctionTypes(
-	FunctionType* opType,
-	FunctionType* type
-) {
-	return
-		opType->isEqual(type) ||
-		opType->getCallConv()->getCallConvKind() == type->getCallConv()->getCallConvKind() &&
-		areCompatibleArgTypes(opType, type) &&
-		areCompatibleReturnTypes(opType->getReturnType(), type->getReturnType());
-}
-
 Cast_FunctionPtr::Cast_FunctionPtr() {
 	memset(m_operatorTable, 0, sizeof(m_operatorTable));
 
@@ -585,7 +599,7 @@ Cast_FunctionPtr::constCastThin2Fat(
 	FunctionType* functionType = type->getTargetType();
 	FunctionClosureClassType* closureType = functionType->getThin2FatClosureType(); // prepared at compile-time
 	if (!closureType ||
-		!srcType->getTargetType()->isEqual(functionType) ||
+		!areCompatibleFunctionTypes(srcType->getTargetType(), functionType) ||
 		(type->getFlags() & PtrTypeFlag_Safe) && !(srcType->getFlags() & PtrTypeFlag_Safe)
 	)
 		return false;

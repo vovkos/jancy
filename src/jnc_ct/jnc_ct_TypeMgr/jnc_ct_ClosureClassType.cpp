@@ -112,6 +112,15 @@ FunctionClosureClassType::compileThunkFunction(Function* function) {
 	Value pfnValue;
 	m_module->m_operatorMgr.getClassField(thisValue, this, m_fieldArray[0], NULL, &pfnValue);
 
+	// trim unused arguments (bound args come from fields; +1 for the thunk 'this')
+
+	FunctionType* targetType = ((FunctionPtrType*)m_fieldArray[0]->getType())->getTargetType();
+	if (!(targetType->getFlags() & FunctionTypeFlag_VarArg)) {
+		size_t maxArgCount = targetType->getArgArray().getCount() - (m_fieldArray.getCount() - 1) + 1;
+		if (argCount > maxArgCount)
+			argCount = maxArgCount;
+	}
+
 	sl::BoxList<Value> argValueList;
 	buildArgValueList(thisValue, argValueArray, argCount, &argValueList);
 
