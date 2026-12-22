@@ -269,9 +269,11 @@ Pcap::read(
 	} else {
 		sl::SmallArray<char> params;
 		result = bufferedRead(dataPtr, size, &params);
-
-		ASSERT(params.getCount() == sizeof(uint64_t));
-		*(uint64_t*)timestampPtr.m_p = *(uint64_t*)params.p();
+		if (!params.isEmpty()) {
+			ASSERT(params.getCount() == sizeof(uint64_t));
+			*(uint64_t*)timestampPtr.m_p = *(uint64_t*)params.p();
+		} else
+			*(uint64_t*)timestampPtr.m_p = 0;
 	}
 
 	return result;

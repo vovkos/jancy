@@ -228,9 +228,11 @@ Socket::readDatagram(
 	} else {
 		sl::SmallArray<char> params;
 		result = bufferedRead(dataPtr, dataSize, &params);
-
-		ASSERT(params.getCount() == sizeof(axl::io::SockAddr));
-		((SocketAddress*)addressPtr.m_p)->setSockAddr(*(axl::io::SockAddr*)params.p());
+		if (!params.isEmpty()) {
+			ASSERT(params.getCount() == sizeof(axl::io::SockAddr));
+			((SocketAddress*)addressPtr.m_p)->setSockAddr(*(axl::io::SockAddr*)params.p());
+		} else
+			memset(addressPtr.m_p, 0, sizeof(SocketAddress));
 	}
 
 	return result;
