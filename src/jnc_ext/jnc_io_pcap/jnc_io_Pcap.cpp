@@ -332,8 +332,8 @@ Pcap::ioThreadFunc() {
 		uint64_t timestamp;
 
 		size_t readResult = m_pcap.read(p, snapshotSize, &timestamp);
-		if ((intptr_t)readResult < 0) {
-			readResult == PCAP_ERROR_BREAK ?
+		if ((intptr_t)readResult < 0 && readResult != axl::io::PcapReadResult_Timeout) {
+			readResult == axl::io::PcapReadResult_Eof ?
 				setEvents(PcapEvent_Eof) :
 				setIoErrorEvent(m_pcap.getLastErrorDescription());
 
@@ -346,10 +346,12 @@ Pcap::ioThreadFunc() {
 			break;
 		}
 
-		if (readResult == 0) { // timeout
+		if (readResult == axl::io::PcapReadResult_Timeout) {
 			m_lock.unlock();
 			continue;
 		}
+
+		// zero-length packets are valid and must be queued, too
 
 		while (m_readBuffer.isFull()) {
 			m_lock.unlock();
