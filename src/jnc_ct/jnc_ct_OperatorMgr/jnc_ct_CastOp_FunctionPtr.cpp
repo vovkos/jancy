@@ -563,6 +563,37 @@ Cast_FunctionPtr::constCast(
 	Type* type,
 	void* dst
 ) {
+	typedef
+	bool
+	ConstCastFunc(
+		const void* src,
+		FunctionPtrType* type,
+		void* dst
+	);
+
+	static ConstCastFunc* const funcTable[FunctionPtrKind__Count][FunctionPtrKind__Count] = {
+		// FunctionPtrKind_Normal
+		{
+			constCastFat2Fat, // FunctionPtrKind_Normal
+			constCastFat2Fat, // FunctionPtrKind_Weak
+			NULL,             // FunctionPtrKind_Thin
+		},
+
+		// FunctionPtrKind_Weak
+		{
+			constCastWeak2Normal, // FunctionPtrKind_Normal
+			constCastFat2Fat,     // FunctionPtrKind_Weak
+			NULL,                 // FunctionPtrKind_Thin
+		},
+
+		// FunctionPtrKind_Thin
+		{
+			constCastThin2Fat,  // FunctionPtrKind_Normal
+			constCastThin2Fat,  // FunctionPtrKind_Weak
+			constCastThin2Thin, // FunctionPtrKind_Thin
+		},
+	};
+
 	ASSERT(type->getTypeKind() == TypeKind_FunctionPtr);
 
 	TypeKind typeKind = opValue.getType()->getTypeKind();
@@ -573,39 +604,46 @@ Cast_FunctionPtr::constCast(
 	FunctionPtrType* dstType = (FunctionPtrType*)type;
 	FunctionPtrType* srcType = (FunctionPtrType*)opValue.getType();
 
-	if (srcType->getPtrKind() == FunctionPtrKind_Thin &&
-		dstType->getPtrKind() == FunctionPtrKind_Normal &&
-		m_module->getCompileState() >= ModuleCompileState_Compiled // e.g. from variants
+	if (!areCompatibleFunctionTypes(srcType->getTargetType(), dstType->getTargetType()) ||
+		(dstType->getFlags() & PtrTypeFlag_Safe) && !(srcType->getFlags() & PtrTypeFlag_Safe)
 	)
-		return constCastThin2Fat(opValue, dstType, dst);
-
-	if (dstType->getPtrKind() != srcType->getPtrKind() ||
-		!areCompatibleFunctionTypes(srcType->getTargetType(), dstType->getTargetType()) ||
-		(dstType->getFlags() & PtrTypeFlag_Safe) && !(srcType->getFlags() & PtrTypeFlag_Safe))
 		return false;
 
-	ASSERT(dstType->getSize() == srcType->getSize());
-	memcpy(dst, opValue.getConstData(), dstType->getSize());
+	size_t i = srcType->getPtrKind() >> PtrTypeFlag__PtrKindBit;
+	size_t j = dstType->getPtrKind() >> PtrTypeFlag__PtrKindBit;
+	ASSERT(i < FunctionPtrKind__Count && j < FunctionPtrKind__Count);
+
+	ConstCastFunc* func = funcTable[i][j];
+	return func && func(opValue.getConstData(), dstType, dst);
+}
+
+bool
+Cast_FunctionPtr::constCastWeak2Normal(
+	const void* src,
+	FunctionPtrType* type,
+	void* dst
+) {
+	FunctionPtr* ptr = (FunctionPtr*)src;
+	bool isAlive = !ptr->m_closure || strengthenClassPtr(ptr->m_closure);
+	*(FunctionPtr*)dst = isAlive ? *ptr : g_nullFunctionPtr;
 	return true;
 }
 
 bool
 Cast_FunctionPtr::constCastThin2Fat(
-	const Value& opValue,
+	const void* src,
 	FunctionPtrType* type,
 	void* dst
 ) {
-	FunctionPtrType* srcType = (FunctionPtrType*)opValue.getType();
-	FunctionType* functionType = type->getTargetType();
-	FunctionClosureClassType* closureType = functionType->getThin2FatClosureType(); // prepared at compile-time
-	if (!closureType ||
-		!areCompatibleFunctionTypes(srcType->getTargetType(), functionType) ||
-		(type->getFlags() & PtrTypeFlag_Safe) && !(srcType->getFlags() & PtrTypeFlag_Safe)
-	)
+	if (type->getModule()->getCompileState() < ModuleCompileState_Compiled) // only at runtime (e.g. from variants)
+		return false;
+
+	FunctionClosureClassType* closureType = type->getTargetType()->getThin2FatClosureType(); // prepared at compile-time
+	if (!closureType)
 		return false;
 
 	FunctionPtr* ptr = (FunctionPtr*)dst;
-	void* pfn = *(void**)opValue.getConstData();
+	void* pfn = *(void**)src;
 	if (!pfn) {
 		*ptr = g_nullFunctionPtr;
 		return true;

@@ -215,9 +215,40 @@ public:
 	);
 
 protected:
+	static
+	bool
+	constCastThin2Thin(
+		const void* src,
+		FunctionPtrType* type,
+		void* dst
+	) {
+		*(void**)dst = *(void**)src;
+		return true;
+	}
+
+	static
+	bool
+	constCastFat2Fat(
+		const void* src,
+		FunctionPtrType* type,
+		void* dst
+	) {
+		*(FunctionPtr*)dst = *(FunctionPtr*)src;
+		return true;
+	}
+
+	static
+	bool
+	constCastWeak2Normal(
+		const void* src,
+		FunctionPtrType* type,
+		void* dst
+	);
+
+	static
 	bool
 	constCastThin2Fat(
-		const Value& opValue,
+		const void* src,
 		FunctionPtrType* type,
 		void* dst
 	);
