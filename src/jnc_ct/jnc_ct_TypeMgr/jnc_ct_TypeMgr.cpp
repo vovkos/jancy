@@ -1078,7 +1078,7 @@ TypeMgr::getFunctionClosureClassType(
 	type->m_signature = signature;
 	type->m_flags |= TypeFlag_SignatureFinal;
 	type->m_closureMap.copy(closureMap, argCount);
-	type->m_thisArgFieldIdx = thisArgIdx + 1;
+	type->m_thisArgFieldIdx = thisArgIdx != -1 ? thisArgIdx + 1 : -1; // m_target goes first
 	type->createField("m_target", targetType->getFunctionPtrType(FunctionPtrKind_Thin));
 
 	sl::String argFieldName;
@@ -1127,7 +1127,7 @@ TypeMgr::getPropertyClosureClassType(
 	type->m_signature = signature;
 	type->m_flags |= TypeFlag_SignatureFinal;
 	type->m_closureMap.copy(closureMap, argCount);
-	type->m_thisArgFieldIdx = thisArgIdx + 1;
+	type->m_thisArgFieldIdx = thisArgIdx != -1 ? thisArgIdx + 1 : -1; // m_target goes first
 	type->createField("m_target", targetType->getPropertyPtrType(PropertyPtrKind_Thin));
 
 	sl::String argFieldName;
