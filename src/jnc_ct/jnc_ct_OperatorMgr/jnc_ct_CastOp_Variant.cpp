@@ -138,13 +138,11 @@ Cast_FromVariant::constCast(
 	if (variant->m_type->getSize() > Variant::DataSize)
 		return err::fail("invalid variant type '%s'", variant->m_type->getTypeString().sz());
 
-	// special case: jnc.Function -> FunctionPtrType (thin)
+	// special case: jnc.Function -> FunctionPtrType
 
-	FunctionType* functionType;
 	if ((variant->m_type->getTypeKindFlags() & TypeKindFlag_ClassPtr) &&
 		(type->getTypeKindFlags() & TypeKindFlag_FunctionPtr) &&
-		(((ClassPtrType*)variant->m_type)->getTargetType()->getStdType() == StdType_Function) &&
-		((FunctionPtrType*)type)->getPtrKind() == FunctionPtrKind_Thin
+		(((ClassPtrType*)variant->m_type)->getTargetType()->getStdType() == StdType_Function)
 	) {
 		struct RtlFunction: jnc::IfaceHdr {
 			Function* m_function;
@@ -158,7 +156,19 @@ Cast_FromVariant::constCast(
 			return false;
 		}
 
-		*(void**)dst = function->m_function->getMachineCode();
+		void* pfn = function->m_function->getMachineCode();
+		if (((FunctionPtrType*)type)->getPtrKind() == FunctionPtrKind_Thin) {
+			*(void**)dst = pfn;
+			return true;
+		}
+
+		Value thinPtrValue(&pfn, functionType2->getFunctionPtrType(FunctionPtrKind_Thin));
+		Value fatPtrValue;
+		if (!m_module->m_operatorMgr.castOperator(thinPtrValue, type, &fatPtrValue))
+			return false;
+
+		ASSERT(fatPtrValue.getValueKind() == ValueKind_Const);
+		memcpy(dst, fatPtrValue.getConstData(), type->getSize());
 		return true;
 	}
 
@@ -183,7 +193,7 @@ Cast_FromVariant::llvmCast(
 	ASSERT(opValue.getType()->getTypeKind() == TypeKind_Variant);
 
 	if (type->getTypeKind() == TypeKind_FunctionPtr &&
-		((FunctionPtrType*)type)->getPtrKind() == FunctionPtrKind_Normal
+		((FunctionPtrType*)type)->getPtrKind() != FunctionPtrKind_Thin
 	) {
 		bool result = ((FunctionPtrType*)type)->getTargetType()->ensureThin2FatClosureType(); // prepare for thin->fat at runtime
 		if (!result)

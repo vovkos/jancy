@@ -1,0 +1,115 @@
+//..............................................................................
+//
+//  This file is part of the Jancy toolkit.
+//
+//  Jancy is distributed under the MIT license.
+//  For details see accompanying license.txt file,
+//  the public copy of which is also available at:
+//  http://tibbo.com/downloads/archive/jancy/license.txt
+//
+//..............................................................................
+
+// casting functions in variants (e.g., attribute values) to thin, fat and weak pointers
+
+typedef int Func(int a);
+typedef int WrongFunc(string_t a, int b);
+
+int foo(int a) {
+	return a * 2;
+}
+
+class C {
+	int m_k;
+
+	construct(int k) {
+		m_k = k;
+	}
+
+	int foo(int a) {
+		return a * m_k;
+	}
+}
+
+variant_t createDeadWeakFunc() {
+	C* c = new C(5);
+	Func weak* weakFunc = c.foo;
+	return weakFunc;
+}
+
+int bar(
+	int a,
+	int b
+) {
+	return a * b;
+}
+
+[
+	func = foo,
+	funcDecl = declof(foo)
+]
+int g_x;
+
+int main() {
+	variant_t func = declof(g_x).findAttributeValue("func");
+	variant_t funcDecl = declof(g_x).findAttributeValue("funcDecl");
+	int k = 3;
+	variant_t closure = bar~(, k);
+
+	Func thin* thinPtr = func;
+	assert(thinPtr(10) == 20);
+
+	thinPtr = funcDecl;
+	assert(thinPtr(10) == 20);
+
+	Func* fatPtr = func;
+	assert(fatPtr(10) == 20);
+
+	fatPtr = funcDecl;
+	assert(fatPtr && fatPtr(10) == 20);
+
+	fatPtr = closure;
+	assert(fatPtr(10) == 30);
+
+	Func weak* weakFunc = func;
+	Func weak* weakFuncDecl = funcDecl;
+	Func weak* weakClosure = closure;
+
+	C* c = new C(4);
+	Func weak* weakMethod = c.foo;
+	variant_t weakAlive = weakMethod;
+	variant_t weakPlain = weakFunc;
+	variant_t weakDead = createDeadWeakFunc();
+
+	jnc.collectGarbage(); // closures survive, only their weak fields can die
+
+	fatPtr = weakFunc;
+	assert(fatPtr && fatPtr(10) == 20);
+
+	fatPtr = weakFuncDecl;
+	assert(fatPtr && fatPtr(10) == 20);
+
+	fatPtr = weakClosure;
+	assert(fatPtr && fatPtr(10) == 30);
+
+	fatPtr = weakAlive;
+	assert(fatPtr && fatPtr(10) == 40);
+
+	fatPtr = weakPlain;
+	assert(fatPtr && fatPtr(10) == 20);
+
+	fatPtr = weakDead;
+	assert(!fatPtr);
+
+	variant_t empty;
+	fatPtr = empty;
+	assert(!fatPtr);
+
+	WrongFunc* wrongPtr = funcDecl;
+	assert(!wrongPtr);
+
+	WrongFunc thin* wrongThinPtr = funcDecl;
+	assert(!wrongThinPtr);
+
+	printf("done\n");
+	return 0;
+}
