@@ -42,6 +42,7 @@ set(
 	-X ${XML_DIR}
 
 	${_EXT_DIR}/jnc_rtl_core/jnc/jnc_DataPtr.jnc
+	${_EXT_DIR}/jnc_rtl_core/jnc/jnc_PtrTraits.jnc
 	${_EXT_DIR}/jnc_rtl_core/jnc/jnc_DynamicLib.jnc
 	${_EXT_DIR}/jnc_rtl_core/jnc/jnc_DynamicLayout.jnc
 	${_EXT_DIR}/jnc_rtl_core/jnc/jnc_gc.jnc

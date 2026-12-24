@@ -1,0 +1,55 @@
+//..............................................................................
+//
+//  This file is part of the Jancy toolkit.
+//
+//  Jancy is distributed under the MIT license.
+//  For details see accompanying license.txt file,
+//  the public copy of which is also available at:
+//  http://tibbo.com/downloads/archive/jancy/license.txt
+//
+//..............................................................................
+
+namespace jnc {
+
+//! \addtogroup rtl-core
+//! @{
+
+//..............................................................................
+
+struct PtrTraits<T> {
+	enum {
+		Flags       = sizeof(getClassifier((T)null).classify((T)null)) - 1,
+		IsThin      = Flags & 1,
+		IsConst     = (Flags >> 1) & 1,
+		IsVolatile  = (Flags >> 2) & 1,
+		IsBigEndian = (Flags >> 3) & 1,
+	}
+
+protected:
+	struct Classifier<U> {
+		static char classify(U*)[1];
+		static char classify(U thin*)[2];
+		static char classify(U const*)[3];
+		static char classify(U const thin*)[4];
+		static char classify(U volatile*)[5];
+		static char classify(U volatile thin*)[6];
+		static char classify(U volatile const*)[7];
+		static char classify(U volatile const thin*)[8];
+		static char classify(U bigendian*)[9];
+		static char classify(U bigendian thin*)[10];
+		static char classify(U bigendian const*)[11];
+		static char classify(U bigendian const thin*)[12];
+		static char classify(U bigendian volatile*)[13];
+		static char classify(U bigendian volatile thin*)[14];
+		static char classify(U bigendian volatile const*)[15];
+		static char classify(U bigendian volatile const thin*)[16];
+	}
+
+	static Classifier<U> getClassifier<U>(U const thin*);
+}
+
+//..............................................................................
+
+//! @}
+
+} // namespace jnc

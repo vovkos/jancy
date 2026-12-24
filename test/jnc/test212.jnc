@@ -1,0 +1,57 @@
+//..............................................................................
+//
+// jnc.PtrTraits<T>
+//
+
+//..............................................................................
+
+struct S {
+	int m_a;
+}
+
+void check<T>(
+	bool isConst,
+	bool isVolatile,
+	bool isBigEndian,
+	bool isThin
+) {
+	assert(jnc.PtrTraits<T>.IsConst == isConst);
+	assert(jnc.PtrTraits<T>.IsVolatile == isVolatile);
+	assert(jnc.PtrTraits<T>.IsBigEndian == isBigEndian);
+	assert(jnc.PtrTraits<T>.IsThin == isThin);
+}
+
+size_t getOffset<T>(
+	T p,
+	size_t i
+) {
+	return jnc.PtrTraits<T>.IsBigEndian ? 7 - i : i;
+}
+
+int main() {
+	check<int*>(false, false, false, false);
+	check<int const*>(true, false, false, false);
+	check<int volatile*>(false, true, false, false);
+	check<int const volatile*>(true, true, false, false);
+	check<int bigendian*>(false, false, true, false);
+	check<int const bigendian*>(true, false, true, false);
+	check<int volatile bigendian*>(false, true, true, false);
+	check<int const volatile bigendian*>(true, true, true, false);
+
+	check<int thin*>(false, false, false, true);
+	check<int const thin*>(true, false, false, true);
+	check<int volatile thin*>(false, true, false, true);
+	check<int const volatile bigendian thin*>(true, true, true, true);
+
+	check<uint8_t bigendian*>(false, false, true, false);
+	check<uint64_t const*>(true, false, false, false);
+	check<S const*>(true, false, false, false);
+	check<int const**>(false, false, false, false);
+
+	uint16_t a[2];
+	assert(getOffset<uint16_t*>(a, 2) == 2);
+	assert(getOffset<uint16_t bigendian*>((uint16_t bigendian*)a, 2) == 5);
+	return 0;
+}
+
+//..............................................................................
