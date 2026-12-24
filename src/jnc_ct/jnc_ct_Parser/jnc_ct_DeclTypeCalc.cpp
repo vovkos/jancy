@@ -552,16 +552,24 @@ DeclTypeCalc::getPropertyType(Type* returnType) {
 	if (!m_suffix || m_suffix->getSuffixKind() != DeclSuffixKind_Function)
 		return err::fail<PropertyType*>(NULL, "missing indexed property suffix");
 
-	if (!m_templateArgArray.isEmpty())
-		return err::fail<PropertyType*>(NULL, "property cannot be templated");
-
 	DeclFunctionSuffix* suffix = (DeclFunctionSuffix*)*m_suffix--;
-	return m_module->m_typeMgr.createIndexedPropertyType(
-		callConv,
-		returnType,
-		suffix->getArgArray(),
-		typeFlags
-	);
+	if (m_templateArgArray.isEmpty())
+		return m_module->m_typeMgr.createIndexedPropertyType(
+			callConv,
+			returnType,
+			suffix->getArgArray(),
+			typeFlags
+		);
+
+	sl::SmallArray<FunctionArg*> argArray;
+	return instantiateFunctionArgArray(&argArray, suffix->getArgArray()) ?
+		m_module->m_typeMgr.createIndexedPropertyType(
+			callConv,
+			returnType,
+			argArray,
+			typeFlags
+		) :
+		NULL;
 }
 
 PropertyType*

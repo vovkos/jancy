@@ -345,11 +345,16 @@ EditPrivate::getItemIconIdx(ModuleItem* item) {
 	ModuleItemKind itemKind = item->getItemKind();
 	if (itemKind == ModuleItemKind_Template) {
 		Template* templ = (Template*)item;
-		return
-			templ->getDerivableTypeKind() != TypeKind_Void ||
-			templ->getDecl()->getStorageKind() == StorageKind_Typedef ?
-				Edit::TypeIcon :
-				Edit::FunctionIcon;
+		switch (templ->getTypeKind()) {
+		case TypeKind_Function:
+			return Edit::FunctionIcon;
+
+		case TypeKind_Property:
+			return Edit::PropertyIcon;
+
+		default:
+			return Edit::TypeIcon;
+		}
 	}
 
 	static const size_t iconTable[ModuleItemKind__Count] = {

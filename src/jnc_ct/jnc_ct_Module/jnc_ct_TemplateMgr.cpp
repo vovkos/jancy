@@ -25,13 +25,17 @@ TemplateMgr::TemplateMgr() {
 
 Template*
 TemplateMgr::createTemplate(
+	TypeKind typeKind,
 	const sl::StringRef& name,
-	TemplateDeclType* declType
+	TemplateDeclType* declType,
+	uint_t propertyTypeModifiers
 ) {
 	Template* templ = new Template;
 	templ->m_module = m_module;
 	templ->m_name = name;
+	templ->m_typeKind = typeKind;
 	templ->m_declType = declType;
+	templ->m_propertyTypeModifiers = propertyTypeModifiers;
 	templ->m_argArray = declType->getDeclarator()->getTemplateArgArray();
 	m_templateList.insertTail(templ);
 	return templ;
@@ -47,7 +51,7 @@ TemplateMgr::createTemplate(
 	Template* templ = new Template;
 	templ->m_module = m_module;
 	templ->m_name = name;
-	templ->m_derivableTypeKind = typeKind;
+	templ->m_typeKind = typeKind;
 	templ->m_argArray = sl::moveToRcArray(std::move(argArray));
 	templ->m_baseTypeArray = std::move(baseTypeArray);
 	m_templateList.insertTail(templ);

@@ -36,8 +36,8 @@ jnc_TemplateArgType_getDefaultType(jnc_TemplateArgType* type) {
 JNC_EXTERN_C
 JNC_EXPORT_O
 jnc_TypeKind
-jnc_Template_getDerivableTypeKind(jnc_Template* templ) {
-	return templ->getDerivableTypeKind();
+jnc_Template_getTypeKind(jnc_Template* templ) {
+	return templ->getTypeKind();
 }
 
 JNC_EXTERN_C

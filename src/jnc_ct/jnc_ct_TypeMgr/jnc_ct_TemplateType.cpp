@@ -232,6 +232,7 @@ TemplateDeclType::instantiate(
 
 		ASSERT(
 			nspace->getNamespaceKind() == NamespaceKind_TemplateInstantiation ||
+			nspace->getNamespaceKind() == NamespaceKind_Property || // property accessor orphan
 			nspace->getNamespaceKind() == NamespaceKind_Type &&
 			static_cast<NamedType*>(nspace)->getTemplateInstance()
 		);

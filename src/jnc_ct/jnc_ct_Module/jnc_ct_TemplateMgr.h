@@ -38,8 +38,10 @@ public:
 
 	Template*
 	createTemplate(
+		TypeKind typeKind,
 		const sl::StringRef& name,
-		TemplateDeclType* declType
+		TemplateDeclType* declType,
+		uint_t propertyTypeModifiers = 0
 	);
 
 	Template*

@@ -186,6 +186,16 @@ protected:
 	checkAntiTypeModifiers(int modifierMask);
 };
 
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+inline
+int
+TypeModifiers::clearTypeModifiers(int modifierMask) {
+	uint_t typeModifiers = m_typeModifiers & modifierMask;
+	m_typeModifiers &= ~modifierMask;
+	return typeModifiers;
+}
+
 //..............................................................................
 
 class TypeSpecifier: public TypeModifiers {
@@ -205,6 +215,22 @@ public:
 	bool
 	setType(Type* type);
 };
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+inline
+bool
+TypeSpecifier::setType(Type* type) {
+	if (m_type)
+		return err::fail(
+			"more than one type specifiers ('%s' and '%s')",
+			m_type->getTypeString().sz(),
+			type->getTypeString().sz()
+		);
+
+	m_type = type;
+	return true;
+}
 
 //..............................................................................
 
@@ -318,6 +344,16 @@ DeclFunctionSuffix::getArgArray() {
 		m_finalArgArray.move(std::move(m_argArray));
 
 	return m_finalArgArray;
+}
+
+inline
+bool
+DeclFunctionSuffix::addFunctionTypeFlag(FunctionTypeFlag flag) {
+	if (m_functionTypeFlags & flag)
+		return err::fail("function modifier '%s' used more than once", getFunctionTypeFlagString(flag));
+
+	m_functionTypeFlags |= flag;
+	return true;
 }
 
 //..............................................................................
@@ -444,6 +480,11 @@ public:
 		return m_suffixList;
 	}
 
+	bool
+	isVoid() const { // for properties, means the full syntax: 'property foo { ... }'
+		return m_baseType->getTypeKind() == TypeKind_Void && m_pointerPrefixList.isEmpty();
+	}
+
 	DeclFunctionSuffix*
 	getFunctionSuffix() {
 		sl::Iterator<DeclSuffix> suffix = m_suffixList.getHead();
@@ -526,6 +567,64 @@ Declarator::Declarator() {
 	m_baseType = NULL;
 	m_attributeBlock = NULL;
 	m_doxyBlock = NULL;
+}
+
+inline
+void
+Declarator::addPointerPrefix(uint_t modifiers) {
+	DeclPointerPrefix* prefix = new DeclPointerPrefix;
+	prefix->m_typeModifiers = m_typeModifiers | modifiers;
+	m_typeModifiers = 0;
+	m_pointerPrefixList.insertTail(prefix);
+}
+
+inline
+DeclArraySuffix*
+Declarator::addArraySuffix(sl::List<Token>* elementCountInitializer) {
+	DeclArraySuffix* suffix = new DeclArraySuffix;
+	suffix->m_declarator = this;
+	sl::takeOver(&suffix->m_elementCountInitializer, elementCountInitializer);
+	m_suffixList.insertTail(suffix);
+	return suffix;
+}
+
+inline
+DeclArraySuffix*
+Declarator::addArraySuffix(size_t elementCount) {
+	DeclArraySuffix* suffix = new DeclArraySuffix;
+	suffix->m_declarator = this;
+	suffix->m_elementCount = elementCount;
+	m_suffixList.insertTail(suffix);
+	return suffix;
+}
+
+inline
+DeclFunctionSuffix*
+Declarator::addFunctionSuffix() {
+	DeclFunctionSuffix* suffix = new DeclFunctionSuffix;
+	suffix->m_declarator = this;
+	m_suffixList.insertTail(suffix);
+	return suffix;
+}
+
+inline
+DeclFunctionSuffix*
+Declarator::addGetterSuffix() {
+	DeclFunctionSuffix* suffix = new DeclFunctionSuffix;
+	suffix->m_suffixKind = DeclSuffixKind_Getter;
+	suffix->m_declarator = this;
+	m_suffixList.insertHead(suffix);
+	return suffix;
+}
+
+inline
+bool
+Declarator::addBitFieldSuffix(size_t bitCount) {
+	if (m_bitCount || !m_suffixList.isEmpty() || !m_pointerPrefixList.isEmpty())
+		return err::fail("bit field can only be applied to integer type");
+
+	m_bitCount = bitCount;
+	return true;
 }
 
 inline

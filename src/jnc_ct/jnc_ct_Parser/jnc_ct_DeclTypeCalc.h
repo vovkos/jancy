@@ -152,5 +152,17 @@ DeclTypeCalc::checkUnusedModifiers() {
 
 //..............................................................................
 
+inline
+Type*
+Declarator::calcTypeImpl(
+	Value* elementCountValue,
+	uint_t* flags
+) const {
+	DeclTypeCalc typeCalc;
+	return typeCalc.calcType(*this, elementCountValue, flags);
+}
+
+//..............................................................................
+
 } // namespace ct
 } // namespace jnc

@@ -1,0 +1,75 @@
+//..............................................................................
+//
+// calling convention and thin-this of property accessors
+//
+
+//..............................................................................
+
+int g_value;
+
+int stdcall property g_prop;
+
+int stdcall g_prop.get() {
+	return g_value;
+}
+
+void stdcall g_prop.set(int value) {
+	g_value = value;
+}
+
+property g_fullProp {
+	int stdcall get() {
+		return g_value;
+	}
+
+	void stdcall set(int value) {
+		g_value = value;
+	}
+}
+
+T stdcall property g_templateProp<T>;
+
+T stdcall g_templateProp<T>.get() {
+	return (T)g_value;
+}
+
+void stdcall g_templateProp<T>.set(T value) {
+	g_value = (int)value;
+}
+
+struct S {
+	int m_value;
+	int thin property m_prop;
+	T thin const property m_templateProp<T>;
+}
+
+int S.m_prop.get() thin const {
+	return m_value;
+}
+
+void S.m_prop.set(int value) thin {
+	m_value = value;
+}
+
+T S.m_templateProp<T>.get() thin const {
+	return (T)m_value;
+}
+
+void check(int stdcall property thin* p) {
+	*p = 5;
+	assert(*p == 5 && g_value == 5);
+	g_value = 0;
+}
+
+int main() {
+	check(&g_prop);
+	check(&g_fullProp);
+	check(&g_templateProp<int>);
+
+	S s;
+	s.m_prop = 6;
+	assert(s.m_prop == 6 && s.m_templateProp<char> == 6);
+	return 0;
+}
+
+//..............................................................................

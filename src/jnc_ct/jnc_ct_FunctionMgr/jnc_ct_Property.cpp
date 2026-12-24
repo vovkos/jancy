@@ -223,6 +223,9 @@ Property::createFieldImpl(
 ) {
 	ASSERT(m_parentType);
 
+	if (isTemplateMember())
+		return err::fail<Field*>(NULL, "non-static template property cannot have field members");
+
 	if (!(m_parentType->getTypeKindFlags() & TypeKindFlag_Derivable))
 		return err::fail<Field*>(NULL, "'%s' cannot have field members", m_parentType->getTypeString().sz());
 
@@ -332,6 +335,14 @@ Property::addMethod(Function* function) {
 
 	Function** targetFunction = NULL;
 	OverloadableFunction* targetOverloadableFunction = NULL;
+
+	switch (functionKind) {
+	case FunctionKind_Constructor:
+	case FunctionKind_StaticConstructor:
+	case FunctionKind_Destructor:
+		if (isTemplateMember()) // the layout of the parent type is already final
+			return err::fail("non-static template property cannot have constructors or destructors");
+	}
 
 	switch (functionKind) {
 	case FunctionKind_Constructor:
@@ -495,6 +506,13 @@ Property::finalize() {
 		} else if (!field->m_initializer.isEmpty())
 			m_fieldInitializeArray.append(field);
 	}
+
+	if (isTemplateMember() && (
+		!m_staticVariablePrimeArray.isEmpty() ||
+		!m_staticVariableInitializeArray.isEmpty() ||
+		!m_propertyStaticConstructArray.isEmpty()
+	))
+		return err::fail("non-static template property cannot have static variables that need construction");
 
 	// create default constructors/destructors
 
@@ -836,8 +854,41 @@ Property::compileBinder(Function* function) {
 	return true;
 }
 
+bool
+Property::isTemplateMember() {
+	if (!m_parentType)
+		return false;
+
+	Property* prop = this;
+	while (!prop->m_templateInstance) { // could be nested in a template property
+		Namespace* nspace = prop->m_parentNamespace;
+		if (nspace->getNamespaceKind() != NamespaceKind_Property)
+			return false;
+
+		prop = static_cast<Property*>(nspace);
+	}
+
+	return true;
+}
+
+sl::StringRef
+Property::createLinkId() {
+	if (!m_templateInstance)
+		return createLinkIdImpl(m_module);
+
+	sl::String linkId = createLinkIdImpl(m_module);
+	m_templateInstance->appendArgLinkId(&linkId);
+	return linkId;
+}
+
 sl::StringRef
 Property::createItemString(size_t index) {
+	if (index == ModuleItemStringKind_QualifiedName && m_templateInstance) {
+		sl::String string = createQualifiedNameImpl();
+		m_templateInstance->appendArgString(&string);
+		return string;
+	}
+
 	if (index != ModuleItemStringKind_Synopsis || !isMember())
 		return createItemStringImpl(index, this, m_type, 0);
 

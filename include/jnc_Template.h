@@ -41,7 +41,13 @@ struct jnc_TemplateArgType: jnc_Type {
 
 JNC_EXTERN_C
 jnc_TypeKind
-jnc_Template_getDerivableTypeKind(jnc_Template* templ);
+jnc_Template_getTypeKind(jnc_Template* templ);
+
+JNC_INLINE
+uint_t
+jnc_Template_getTypeKindFlags(jnc_Template* templ) {
+	return jnc_getTypeKindFlags(jnc_Template_getTypeKind(templ));
+}
 
 JNC_EXTERN_C
 jnc_Type*
@@ -64,8 +70,13 @@ jnc_Template_getArg(
 
 struct jnc_Template: jnc_ModuleItem {
 	jnc_TypeKind
-	getDerivableTypeKind() {
-		return jnc_Template_getDerivableTypeKind(this);
+	getTypeKind() {
+		return jnc_Template_getTypeKind(this);
+	}
+
+	uint_t
+	getTypeKindFlags() {
+		return jnc_Template_getTypeKindFlags(this);
 	}
 
 	jnc_Type*

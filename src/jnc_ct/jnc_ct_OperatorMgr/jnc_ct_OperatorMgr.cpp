@@ -904,6 +904,9 @@ OperatorMgr::getPropertyPtrCastKind(
 	CastKind worstCastKind = castKind;
 
 	size_t count = dstSetterType->getOverloadCount();
+	if (count && srcSetterType->isEmpty()) // const property
+		return CastKind_None;
+
 	for (size_t i = 0; i < count; i++) {
 		FunctionType* dstOverload = dstSetterType->getOverload(i);
 
@@ -1136,7 +1139,7 @@ OperatorMgr::templateInstantiateOperator(
 	Template* templ = opValue.getTemplate();
 
 	AXL_TODO("avoid creating Closure in OperatorMgr::templateInstantiateOperator when possible")
-	Closure* closure = opValue.getClosure();
+	rc::Ptr<Closure> closure = opValue.getClosure(); // keep alive after resetting resultValue
 	if (closure)
 		resultValue->setClosure(closure);
 	else
@@ -1151,10 +1154,22 @@ OperatorMgr::templateInstantiateOperator(
 	if (!item)
 		return false;
 
+	ModuleItemDecl* decl;
 	ModuleItemKind itemKind = item->getItemKind();
 	switch (itemKind) {
 	case ModuleItemKind_Function:
-		return resultValue->trySetFunction((Function*)item);
+		if (!resultValue->trySetFunction((Function*)item))
+			return false;
+
+		decl = (Function*)item;
+		break;
+
+	case ModuleItemKind_Property:
+		if (!resultValue->trySetProperty((Property*)item))
+			return false;
+
+		decl = (Property*)item;
+		break;
 
 	case ModuleItemKind_Typedef:
 		item = ((Typedef*)item)->getType();
@@ -1164,13 +1179,23 @@ OperatorMgr::templateInstantiateOperator(
 	case ModuleItemKind_Type:
 		if ((((Type*)item)->getTypeKindFlags() & TypeKindFlag_Named)) {
 			resultValue->setNamespace((NamedType*)item);
-			break;
+			return true;
 		}
 
 		// else fall through
 
 	default:
 		return err::fail("'%s' cannot be used as expression", ((Type*)item)->getTypeString().sz());
+	}
+
+	if (closure->isMemberClosure()) {
+		resultValue->setClosure(closure);
+		finalizeDualType(
+			closure->getThisArgValue(),
+			decl,
+			m_module->m_namespaceMgr.getCurrentNamespace(),
+			resultValue
+		);
 	}
 
 	return true;

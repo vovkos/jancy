@@ -350,9 +350,8 @@ void ModulePane::addTemplate(QTreeWidgetItem* parent, jnc::Template* templ) {
 			"class",
 		};
 
-		jnc::TypeKind typeKind = templ->getDerivableTypeKind();
-		if (typeKind) {
-			size_t i = typeKind - jnc::TypeKind_Struct;
+		if (templ->getTypeKindFlags() & jnc::TypeKindFlag_Derivable) {
+			size_t i = templ->getTypeKind() - jnc::TypeKind_Struct;
 			ASSERT(i < countof(stringTable));
 			name = stringTable[i];
 			name += ' ';

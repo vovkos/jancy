@@ -1,0 +1,194 @@
+//..............................................................................
+//
+// template properties (global)
+//
+
+//..............................................................................
+
+enum E: uint8_t {
+	A,
+	B,
+}
+
+// indexed read-write
+
+property g_element<T> {
+	T get(
+		void* p,
+		size_t i
+	) {
+		return ((T*)p)[i];
+	}
+
+	void set(
+		void* p,
+		size_t i,
+		T value
+	) {
+		((T*)p)[i] = value;
+	}
+}
+
+// const with a getter for the body
+
+T const property g_constElement<T>(
+	T const* p,
+	size_t i
+) {
+	return p[i];
+}
+
+T const property g_size<T> {
+	return sizeof(T);
+}
+
+// accessors defined elsewhere
+
+int g_store[4];
+
+T indexed property g_stored<T>(size_t i);
+
+T g_stored<T>.get(size_t i) {
+	return (T)g_store[i];
+}
+
+void g_stored<T>.set(
+	size_t i,
+	T value
+) {
+	g_store[i] = value;
+}
+
+// data
+
+T autoget property g_autoGet<T>;
+
+void g_autoGet<T>.set(T value) {
+	m_value = value + 1;
+}
+
+T bindable autoget property g_bindable<T>;
+
+void g_bindable<T>.set(T value) {
+	if (value == m_value)
+		return;
+
+	m_value = value;
+	m_onChanged();
+}
+
+int g_changeCount;
+
+void onChanged() {
+	g_changeCount++;
+}
+
+property g_counter<T> {
+	static T m_value = 5;
+	static T m_step;
+
+	static construct() {
+		m_step = 10;
+	}
+
+	T get() {
+		return m_value += m_step;
+	}
+}
+
+property g_convert<K, V> {
+	V get(K key) {
+		return (V)key;
+	}
+}
+
+// namespaces and nested templates
+
+namespace ns {
+
+int foo() {
+	return 7;
+}
+
+property g_foo<T> {
+	T const property m_foo<U> {
+		return (T)foo() + sizeof(U);
+	}
+
+	T get() {
+		return m_foo<char>;
+	}
+}
+
+} // namespace ns
+
+using namespace ns;
+
+T const property g_usingFoo<T> {
+	return (T)foo();
+}
+
+T usingFoo<T>(T a) {
+	return a + foo();
+}
+
+alias g_shortElement = g_element<short>;
+typedef T indexed property ElementProp<T>(size_t i);
+
+T sum<T>(
+	T indexed property* p(size_t),
+	size_t count
+) {
+	T result = 0;
+	for (size_t i = 0; i < count; i++)
+		result += (*p)[i];
+
+	return result;
+}
+
+int main() {
+	short a[] = { 5, 6, 7 };
+	g_element<short>[a][1] = 60;
+	g_element<short>[a][2] += 3;
+	assert(a[0] == 5 && a[1] == 60 && a[2] == 10);
+	assert(g_element<short>[a][1] == 60 && g_constElement<short>[a][1] == 60);
+	assert(g_shortElement[a][2] == 10);
+
+	E e[] = { E.A, E.B };
+	assert(g_element<E>[e][1] == E.B);
+	assert(typeof(g_element<E>[e][1]) == typeof(E));
+	assert(typeof(g_element<short>[a][1]) == typeof(short));
+
+	short indexed property* p(size_t) = &g_element<short>[a];
+	(*p)[0] = 1;
+	assert(a[0] == 1);
+
+	ElementProp<short>* p2 = p;
+	assert((*p2)[1] == 60 && sum<short>(p, countof(a)) == 71);
+
+	assert(g_size<char> == 1 && g_size<int64_t> == 8);
+
+	g_stored<char>[2] = 9;
+	assert(g_stored<int>[2] == 9 && g_store[2] == 9);
+
+	g_autoGet<int> = 5;
+	g_autoGet<char> = 7;
+	assert(g_autoGet<int> == 6 && g_autoGet<char> == 8);
+
+	bindingof(g_bindable<int>) += onChanged;
+	g_bindable<int> = 3;
+	g_bindable<int> = 3;
+	g_bindable<char> = 3;
+	assert(g_changeCount == 1);
+
+	assert(g_counter<int> == 15 && g_counter<int> == 25);
+	assert(g_counter<char> == 15);
+
+	assert(g_convert<int, double>[3] == 3.0);
+
+	assert(ns.g_foo<int> == 8);
+	assert(g_usingFoo<int> == 7 && usingFoo(1) == 8);
+	return 0;
+}
+
+//..............................................................................

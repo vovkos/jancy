@@ -121,6 +121,7 @@ protected:
 	sl::Array<Type*> m_lastTypeArray;
 	FunctionType* m_lastPropertyGetterType;
 	uint_t m_lastPropertyTypeModifiers;
+	uint_t m_lastPropertyThisArgTypeFlags;
 	PropertyTypeCalc* m_propertyTypeCalc;
 	ValueKind m_lastPostfixValueKind;
 
@@ -204,6 +205,14 @@ public:
 	parseTokenList(
 		SymbolKind symbol,
 		sl::List<Token>* tokenList
+	);
+
+	bool
+	parseTemplateProperty(
+		Template* templ,
+		Property* prop,
+		FunctionType* getterType,
+		uint_t thisArgTypeFlags
 	);
 
 protected:
@@ -599,7 +608,10 @@ protected:
 	);
 
 	FunctionType*
-	calcPropertyGetterType(Declarator* declarator);
+	calcPropertyGetterType(
+		Declarator* declarator,
+		uint_t* thisArgTypeFlags
+	);
 
 	Property*
 	createProperty(Declarator* decl);
@@ -627,6 +639,15 @@ protected:
 
 	bool
 	parseLastPropertyBody(sl::List<Token>* body);
+
+	bool
+	checkTemplateProperty(Declarator* declarator);
+
+	bool
+	checkTemplatePropertyBody(
+		Template* templ,
+		bool hasBody
+	);
 
 	bool
 	callBaseTypeMemberConstructor(

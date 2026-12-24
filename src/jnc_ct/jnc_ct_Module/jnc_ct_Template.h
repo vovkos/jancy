@@ -49,8 +49,9 @@ class Template:
 	friend class TemplateMgr;
 
 protected:
-	TypeKind m_derivableTypeKind;
-	TemplateDeclType* m_declType;
+	TypeKind m_typeKind; // void for typedefs and dual-const templates
+	TemplateDeclType* m_declType; // for properties, the decltype of the getter
+	uint_t m_propertyTypeModifiers;
 	sl::RcArray<TemplateArgType*> m_argArray;
 	sl::Array<TemplateDeclType*> m_baseTypeArray;
 	sl::StringHashTable<TemplateInstance> m_instanceMap;
@@ -59,13 +60,23 @@ public:
 	Template();
 
 	TypeKind
-	getDerivableTypeKind() const {
-		return m_derivableTypeKind;
+	getTypeKind() const {
+		return m_typeKind;
+	}
+
+	uint_t
+	getTypeKindFlags() const {
+		return jnc::getTypeKindFlags(m_typeKind);
 	}
 
 	TemplateDeclType*
 	getDeclType() const {
 		return m_declType;
+	}
+
+	uint_t
+	getPropertyTypeModifiers() const {
+		return m_propertyTypeModifiers;
 	}
 
 	const sl::RcArray<TemplateArgType*>&
@@ -121,6 +132,21 @@ protected:
 
 	ModuleItem*
 	instantiateImpl(const sl::ArrayRef<Type*>& argArray);
+
+	Property*
+	instantiateProperty(TemplateInstance* instance);
+
+	void
+	addArgTypedefs(
+		Namespace* nspace,
+		const sl::ArrayRef<Type*>& argArray
+	);
+
+	bool
+	cloneOrphans(
+		Namespace* nspace,
+		const sl::ArrayRef<Type*>& argArray
+	);
 };
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -128,8 +154,9 @@ protected:
 inline
 Template::Template() {
 	m_itemKind = ModuleItemKind_Template;
-	m_derivableTypeKind = TypeKind_Void;
+	m_typeKind = TypeKind_Void;
 	m_declType = NULL;
+	m_propertyTypeModifiers = 0;
 }
 
 inline
@@ -138,9 +165,9 @@ Template::copyDecl(
 	ModuleItemBodyDecl* dstDecl,
 	const ModuleItemBodyDecl* srcDecl
 ) {
-	ASSERT(srcDecl->hasBody());
 	dstDecl->copyDecl(srcDecl);
-	dstDecl->copyBody(srcDecl);
+	if (srcDecl->hasBody())
+		dstDecl->copyBody(srcDecl);
 }
 
 //..............................................................................

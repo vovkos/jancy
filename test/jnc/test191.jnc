@@ -1,0 +1,123 @@
+//..............................................................................
+//
+// template properties and template methods as members
+//
+
+//..............................................................................
+
+struct Point {
+	int m_x;
+	int m_y;
+
+	property m_coord<T> {
+		T get(size_t i) const {
+			return ((T const*)this)[i];
+		}
+
+		void set(
+			size_t i,
+			T value
+		) {
+			((T*)this)[i] = value;
+		}
+	}
+
+	T const property m_sum<T> {
+		return (T)(m_x + m_y);
+	}
+
+	static T const property m_size<T> {
+		return sizeof(T);
+	}
+
+	int foo() {
+		return m_sum<int> + m_coord<int>[0];
+	}
+}
+
+class Base {
+	int m_x = 5;
+
+	property m_prop<T> {
+		T get() {
+			return (T)m_x;
+		}
+
+		void set(T value) {
+			m_x = (int)value;
+		}
+	}
+
+	T add<T>(T a) {
+		return a + m_x;
+	}
+
+	int foo() {
+		return add<int>(1) + add(2);
+	}
+}
+
+class Derived: Base {
+	int bar() {
+		return m_prop<int> + Base.m_prop<int>;
+	}
+}
+
+struct Box<T> {
+	T m_value;
+
+	property m_prop {
+		T get();
+		void set(T value);
+	}
+
+	property m_propAs<U> {
+		U get();
+		void set(U value);
+	}
+}
+
+T Box<T>.m_prop.get() {
+	return m_value;
+}
+
+void Box<T>.m_prop.set(T value) {
+	m_value = value;
+}
+
+U Box<T>.m_propAs<U>.get() {
+	return (U)m_value;
+}
+
+void Box<T>.m_propAs<U>.set(U value) {
+	m_value = (T)value;
+}
+
+int main() {
+	Point point;
+	point.m_x = 1;
+	point.m_y = 2;
+	point.m_coord<int>[1] = 20;
+	assert(point.m_y == 20);
+	assert(point.m_sum<double> == 21.0 && point.foo() == 22);
+	assert(Point.m_size<short> == 2 && point.m_size<char> == 1);
+
+	Point const* p = &point;
+	assert(p.m_coord<int>[0] == 1);
+
+	Derived derived;
+	assert(derived.add(1) == 6 && derived.add<int>(1) == 6 && derived.foo() == 13);
+
+	derived.m_prop<int> = 8;
+	assert(derived.m_prop<double> == 8.0 && derived.bar() == 16);
+
+	Box<int> box;
+	box.m_prop = 3;
+	assert(box.m_prop == 3);
+
+	box.m_propAs<double> = 4.0;
+	assert(box.m_propAs<char> == 4);
+	return 0;
+}
+
+//..............................................................................

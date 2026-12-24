@@ -31,6 +31,7 @@ class Property:
 	friend class ExtensionNamespace;
 	friend class FunctionMgr;
 	friend class Parser;
+	friend class Template;
 
 protected:
 	class DefaultStaticConstructor: public CompilableFunction {
@@ -113,10 +114,9 @@ protected:
 	};
 
 protected:
+	TemplateInstance* m_templateInstance;
 	PropertyKind m_propertyKind;
-
 	PropertyType* m_type;
-
 	Function* m_getter;
 	OverloadableFunction m_setter;
 	Function* m_binder;
@@ -206,6 +206,11 @@ public:
 		return m_parentType;
 	}
 
+	TemplateInstance*
+	getTemplateInstance() {
+		return m_templateInstance;
+	}
+
 	bool
 	isMember() {
 		return m_parentType != NULL;
@@ -272,7 +277,14 @@ public:
 protected:
 	virtual
 	sl::StringRef
+	createLinkId();
+
+	virtual
+	sl::StringRef
 	createItemString(size_t index);
+
+	bool
+	isTemplateMember(); // non-static, so can't affect the parent type layout
 
 	StorageKind
 	getAccessorStorageKind() {
@@ -354,6 +366,7 @@ Property::Property():
 	m_parentClassVtableIndex = -1;
 
 	m_extensionNamespace = NULL;
+	m_templateInstance = NULL;
 	m_vtableVariable = NULL;
 	m_declVariable = NULL;
 }

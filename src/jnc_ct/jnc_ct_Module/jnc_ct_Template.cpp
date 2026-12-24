@@ -146,6 +146,9 @@ Template::instantiateImpl(const sl::ArrayRef<Type*>& argArray) {
 	if (instance->m_error)
 		return err::fail<ModuleItem*>(NULL, instance->m_error);
 
+	if (instance->m_template)
+		return err::fail<ModuleItem*>(NULL, "recursive instantiation of template '%s'", getItemName().sz());
+
 	instance->m_template = this;
 	instance->m_argArray = argArray;
 
@@ -157,6 +160,12 @@ Template::instantiateImpl(const sl::ArrayRef<Type*>& argArray) {
 			return instance->failInstantiation();
 
 		instance->m_item = item;
+	} else if (m_typeKind == TypeKind_Property) {
+		Property* prop = instantiateProperty(instance);
+		if (!prop)
+			return instance->failInstantiation();
+
+		instance->m_item = prop;
 	} else if (m_declType) {
 		uint_t thisArgTypeFlags;
 		DerivableType* parentType = m_declType->getParentType();
@@ -178,6 +187,7 @@ Template::instantiateImpl(const sl::ArrayRef<Type*>& argArray) {
 			Function* function = m_module->m_functionMgr.createFunction((FunctionType*)type);
 			function->m_templateInstance = instance;
 			copyDecl(function);
+			function->addUsingSet(m_usingSet);
 			instance->m_item = function;
 
 			if (parentType) {
@@ -187,7 +197,7 @@ Template::instantiateImpl(const sl::ArrayRef<Type*>& argArray) {
 		}
 	} else {
 		DerivableType* type;
-		switch (m_derivableTypeKind) {
+		switch (m_typeKind) {
 		case TypeKind_Struct:
 			type = m_module->m_typeMgr.createStructType(m_name, m_pragmaConfig->m_fieldAlignment);
 			break;
@@ -210,16 +220,12 @@ Template::instantiateImpl(const sl::ArrayRef<Type*>& argArray) {
 
 		// prepare decl info, link, and make it findable right away
 		copyDecl(type);
+		type->addUsingSet(m_usingSet);
 		instance->m_item = type;
 		type->m_templateInstance = instance;
 		nspace->m_instanceType = type;
 
-		for (size_t i = 0; i < argCount; i++) {
-			const sl::StringRef& name = m_argArray[i]->getName();
-			Typedef* tdef = m_module->m_typeMgr.createTypedef(name, argArray[i]);
-			bool result = type->addItem(tdef);
-			ASSERT(result); // should have been checked in parser
-		}
+		addArgTypedefs(type, argArray);
 
 		size_t baseCount = m_baseTypeArray.getCount();
 		for (size_t i = 0; i < baseCount; i++) {
@@ -229,26 +235,86 @@ Template::instantiateImpl(const sl::ArrayRef<Type*>& argArray) {
 				return instance->failInstantiation();
 		}
 
-		size_t orphanCount = m_orphanArray.getCount();
-		for (size_t i = 0; i < orphanCount; i++) {
-			Orphan* orphan = m_module->m_namespaceMgr.cloneOrphan(m_orphanArray[i]);
-			if (orphan->getOrphanKind() != OrphanKind_Template) {
-				err::setError(
-					"incompatible orphan '%s' in '%s'",
-					orphan->getItemName().sz(),
-					getItemName().sz()
-				);
-
-				orphan->pushSrcPosError();
-				return instance->failInstantiation();
-			}
-
-			orphan->addTemplateInstantiation(argArray);
-			type->addOrphan(orphan);
-		}
+		if (!cloneOrphans(type, argArray))
+			return instance->failInstantiation();
 	}
 
 	return instance->m_item;
+}
+
+Property*
+Template::instantiateProperty(TemplateInstance* instance) {
+	FunctionType* getterType = NULL;
+	uint_t thisArgTypeFlags = 0;
+	if (!m_declType->getDeclarator()->isVoid()) {
+		getterType = (FunctionType*)m_declType->instantiate(instance->m_argArray, &thisArgTypeFlags);
+		if (!getterType)
+			return NULL;
+
+		ASSERT(getterType->getTypeKind() == TypeKind_Function);
+	}
+
+	sl::ConstIterator<Variable> lastVariableIt = m_module->m_variableMgr.getVariableList().getTail();
+	sl::ConstIterator<Property> lastPropertyIt = m_module->m_functionMgr.getPropertyList().getTail();
+
+	Property* prop = m_module->m_functionMgr.createProperty(m_name);
+	prop->copyDecl(this);
+	prop->addUsingSet(m_usingSet);
+	prop->m_flags |= m_flags & ModuleItemFlag_User;
+	prop->m_parentType = m_declType->getParentType();
+	prop->m_templateInstance = instance;
+	addArgTypedefs(prop, instance->m_argArray);
+
+	ParseContext parseContext(ParseContextKind_Body, m_module, m_parentUnit, m_parentNamespace);
+	Parser parser(m_module, m_pragmaConfig, Parser::Mode_Parse);
+
+	bool result =
+		cloneOrphans(prop, instance->m_argArray) &&
+		parser.parseTemplateProperty(this, prop, getterType, thisArgTypeFlags) &&
+		prop->resolveOrphans() &&
+		m_module->m_variableMgr.allocateNamespaceVariables(lastVariableIt) &&
+		m_module->m_functionMgr.finalizeNamespaceProperties(lastPropertyIt);
+
+	return result ? prop : NULL;
+}
+
+void
+Template::addArgTypedefs(
+	Namespace* nspace,
+	const sl::ArrayRef<Type*>& argArray
+) {
+	size_t count = argArray.getCount();
+	for (size_t i = 0; i < count; i++) {
+		Typedef* tdef = m_module->m_typeMgr.createTypedef(m_argArray[i]->getName(), argArray[i]);
+		bool result = nspace->addItem(tdef);
+		ASSERT(result); // should have been checked in parser
+	}
+}
+
+bool
+Template::cloneOrphans(
+	Namespace* nspace,
+	const sl::ArrayRef<Type*>& argArray
+) {
+	size_t count = m_orphanArray.getCount();
+	for (size_t i = 0; i < count; i++) {
+		Orphan* orphan = m_module->m_namespaceMgr.cloneOrphan(m_orphanArray[i]);
+		if (orphan->getOrphanKind() != OrphanKind_Template) {
+			err::setError(
+				"incompatible orphan '%s' in '%s'",
+				orphan->getItemName().sz(),
+				getItemName().sz()
+			);
+
+			orphan->pushSrcPosError();
+			return false;
+		}
+
+		orphan->addTemplateInstantiation(argArray);
+		nspace->addOrphan(orphan);
+	}
+
+	return true;
 }
 
 bool
@@ -257,7 +323,8 @@ Template::deduceArgs(
 	const sl::ArrayRef<Type*>& argTypeArray,
 	const sl::ConstBoxList<Value>& argValueList
 ) {
-	ASSERT(m_declType);
+	if (m_typeKind != TypeKind_Function)
+		return err::fail("cannot deduce arguments of template '%s' (not a function)", getItemName().sz());
 
 	FunctionType* deductionType = (FunctionType*)m_declType->ensureDeductionType();
 	if (!deductionType)
@@ -316,7 +383,7 @@ Template::deduceArgs(
 
 sl::StringRef
 Template::createItemString(size_t index) {
-	static const sl::StringRef derivableTypeKindPrefixTable[] = {
+	static const sl::StringRef typeKindPrefixTable[] = {
 		"struct ",          // TypeKind_Struct,
 		"union ",           // TypeKind_Union,
 		"class ",           // TypeKind_Class,
@@ -331,13 +398,19 @@ Template::createItemString(size_t index) {
 		if (m_flags & PtrTypeFlag_ConstKindMask)
 			return getItemName();
 
-		if (m_derivableTypeKind != TypeKind_Void) {
-			string = derivableTypeKindPrefixTable[m_derivableTypeKind - TypeKind_Struct];
+		if (getTypeKindFlags() & TypeKindFlag_Derivable) {
+			string = typeKindPrefixTable[m_typeKind - TypeKind_Struct];
 			string += getItemName();
 			return string;
 		}
 
 		ASSERT(m_declType);
+		if (m_typeKind == TypeKind_Property && m_declType->getDeclarator()->isVoid()) {
+			string = "property ";
+			string += getItemName();
+			return string;
+		}
+
 		Type* deductionType = m_declType->ensureDeductionType();
 		if (!deductionType) {
 			string = m_storageKind == StorageKind_Typedef ? "typedef " : "template ";
@@ -349,7 +422,7 @@ Template::createItemString(size_t index) {
 			string = "typedef ";
 
 		string += deductionType->getTypeStringPrefix();
-		string.appendCu(' ');
+		string += m_typeKind == TypeKind_Property ? " property " : " ";
 		string += getItemName();
 		string += deductionType->getTypeStringSuffix();
 		return string;

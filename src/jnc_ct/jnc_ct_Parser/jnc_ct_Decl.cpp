@@ -145,13 +145,6 @@ TypeModifiers::addTypeModifier(TypeModifier modifier) {
 	return true;
 }
 
-int
-TypeModifiers::clearTypeModifiers(int modifierMask) {
-	uint_t typeModifiers = m_typeModifiers & modifierMask;
-	m_typeModifiers &= ~modifierMask;
-	return typeModifiers;
-}
-
 bool
 TypeModifiers::checkAntiTypeModifiers(int modifierMask) {
 	uint_t modifiers = m_typeModifiers;
@@ -173,32 +166,6 @@ TypeModifiers::checkAntiTypeModifiers(int modifierMask) {
 		getTypeModifierString(firstModifier),
 		getTypeModifierString(secondModifier)
 	);
-}
-
-//..............................................................................
-
-bool
-TypeSpecifier::setType(Type* type) {
-	if (m_type)
-		return err::fail(
-			"more than one type specifiers ('%s' and '%s')",
-			m_type->getTypeString().sz(),
-			type->getTypeString().sz()
-		);
-
-	m_type = type;
-	return true;
-}
-
-//..............................................................................
-
-bool
-DeclFunctionSuffix::addFunctionTypeFlag(FunctionTypeFlag flag) {
-	if (m_functionTypeFlags & flag)
-		return err::fail("function modifier '%s' used more than once", getFunctionTypeFlagString(flag));
-
-	m_functionTypeFlags |= flag;
-	return true;
 }
 
 //..............................................................................
@@ -273,67 +240,6 @@ Declarator::addUnaryBinaryOperator(
 	m_unOpKind = unOpKind;
 	m_binOpKind = binOpKind;
 	return true;
-}
-
-void
-Declarator::addPointerPrefix(uint_t modifiers) {
-	DeclPointerPrefix* prefix = new DeclPointerPrefix;
-	prefix->m_typeModifiers = m_typeModifiers | modifiers;
-	m_typeModifiers = 0;
-	m_pointerPrefixList.insertTail(prefix);
-}
-
-DeclArraySuffix*
-Declarator::addArraySuffix(sl::List<Token>* elementCountInitializer) {
-	DeclArraySuffix* suffix = new DeclArraySuffix;
-	suffix->m_declarator = this;
-	sl::takeOver(&suffix->m_elementCountInitializer, elementCountInitializer);
-	m_suffixList.insertTail(suffix);
-	return suffix;
-}
-
-DeclArraySuffix*
-Declarator::addArraySuffix(size_t elementCount) {
-	DeclArraySuffix* suffix = new DeclArraySuffix;
-	suffix->m_declarator = this;
-	suffix->m_elementCount = elementCount;
-	m_suffixList.insertTail(suffix);
-	return suffix;
-}
-
-DeclFunctionSuffix*
-Declarator::addFunctionSuffix() {
-	DeclFunctionSuffix* suffix = new DeclFunctionSuffix;
-	suffix->m_declarator = this;
-	m_suffixList.insertTail(suffix);
-	return suffix;
-}
-
-DeclFunctionSuffix*
-Declarator::addGetterSuffix() {
-	DeclFunctionSuffix* suffix = new DeclFunctionSuffix;
-	suffix->m_suffixKind = DeclSuffixKind_Getter;
-	suffix->m_declarator = this;
-	m_suffixList.insertHead(suffix);
-	return suffix;
-}
-
-bool
-Declarator::addBitFieldSuffix(size_t bitCount) {
-	if (m_bitCount || !m_suffixList.isEmpty() || !m_pointerPrefixList.isEmpty())
-		return err::fail("bit field can only be applied to integer type");
-
-	m_bitCount = bitCount;
-	return true;
-}
-
-Type*
-Declarator::calcTypeImpl(
-	Value* elementCountValue,
-	uint_t* flags
-) const {
-	DeclTypeCalc typeCalc;
-	return typeCalc.calcType(*this, elementCountValue, flags);
 }
 
 //..............................................................................

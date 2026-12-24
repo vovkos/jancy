@@ -78,6 +78,7 @@ Parser::Parser(
 	m_lastDeclaredItem = NULL;
 	m_lastPropertyGetterType = NULL;
 	m_lastPropertyTypeModifiers = 0;
+	m_lastPropertyThisArgTypeFlags = 0;
 	m_propertyTypeCalc = NULL;
 	m_lastPostfixValueKind = ValueKind_Void;
 	m_topDeclarator = NULL;
@@ -385,7 +386,7 @@ isIndendedTypeName(ModuleItem* item) {
 	return
 		item->getItemKind() == ModuleItemKind_Type ||
 		item->getItemKind() == ModuleItemKind_Template &&
-		((Template*)item)->getDerivableTypeKind() != TypeKind_Void;
+		(((Template*)item)->getTypeKindFlags() & TypeKindFlag_Derivable);
 }
 
 bool
@@ -462,7 +463,7 @@ Parser::isQualifiedTypeName(const QualifiedName& name) {
 		return true;
 
 	case ModuleItemKind_Template:
-		return ((Template*)item)->getDerivableTypeKind() != TypeKind_Void;
+		return (((Template*)item)->getTypeKindFlags() & TypeKindFlag_Derivable) != 0;
 
 	default:
 		return false;
@@ -650,6 +651,9 @@ Parser::bodylessDeclaration() {
 	case ModuleItemKind_Property:
 		return finalizeLastProperty(false);
 
+	case ModuleItemKind_Template:
+		return checkTemplatePropertyBody((Template*)m_lastDeclaredItem, false);
+
 	case ModuleItemKind_Orphan:
 		return err::fail(
 			"orphan '%s' without a body",
@@ -679,7 +683,9 @@ Parser::setDeclarationBody(const Token& bodyToken) {
 		return parseLastPropertyBody(bodyToken);
 
 	case ModuleItemKind_Template:
-		return setBody((Template*)m_lastDeclaredItem, bodyToken);
+		return
+			checkTemplatePropertyBody((Template*)m_lastDeclaredItem, true) &&
+			setBody((Template*)m_lastDeclaredItem, bodyToken);
 
 	case ModuleItemKind_Typedef:
 		type = ((Typedef*)m_lastDeclaredItem)->getType();
@@ -1222,14 +1228,41 @@ Parser::declareTemplate(Declarator* declarator) {
 			break;
 		}
 
+	TypeKind typeKind;
+	uint_t propertyTypeModifiers = 0;
+	if (m_storageKind == StorageKind_Typedef)
+		typeKind = TypeKind_Void;
+	else if (!(declarator->getTypeModifiers() & TypeModifier_Property))
+		typeKind = TypeKind_Function;
+	else {
+		if (!checkTemplateProperty(declarator))
+			return false;
+
+		typeKind = TypeKind_Property;
+
+		// keep callconv for accessors
+		propertyTypeModifiers = declarator->clearTypeModifiers(TypeModifierMaskKind_Property & ~TypeModifierMaskKind_CallConv);
+
+		if (!declarator->isVoid())
+			declarator->addGetterSuffix();
+	}
+
 	TemplateDeclType* type = m_module->m_typeMgr.createTemplateDeclType(templateDeclNamespace, declarator, parentType);
 	declarator = type->getDeclarator(); // adjust declarator (original was just moved)
 	const sl::StringRef& name = declarator->getName().getFirstAtom().m_name;
 	if (!checkTemplateName(declarator->getPos(), name, templateDeclNamespace))
 		return false;
 
-	Template* templ = m_module->m_templateMgr.createTemplate(name, type);
+	Template* templ = m_module->m_templateMgr.createTemplate(typeKind, name, type, propertyTypeModifiers);
 	assignDeclarationAttributes(templ, templ, declarator);
+
+	if (!templ->m_storageKind) {
+		if (parentType)
+			templ->m_storageKind = StorageKind_Member;
+		else if (typeKind == TypeKind_Property)
+			templ->m_storageKind = StorageKind_Static;
+	}
+
 	return nspace->addItem(name, templ);
 }
 
@@ -1480,22 +1513,14 @@ Parser::declareFunction(
 }
 
 FunctionType*
-Parser::calcPropertyGetterType(Declarator* declarator) {
+Parser::calcPropertyGetterType(
+	Declarator* declarator,
+	uint_t* thisArgTypeFlags
+) {
 	uint_t typeModifiers = declarator->getTypeModifiers();
 	ASSERT(typeModifiers & TypeModifier_Property);
 
-	typeModifiers &= ~(
-		TypeModifier_Property |
-		TypeModifier_ErrorCode |
-		TypeModifier_Const |
-		TypeModifier_ReadOnly |
-		TypeModifier_AutoGet |
-		TypeModifier_Bindable |
-		TypeModifier_Indexed |
-		TypeModifier_BigEndian |
-		TypeModifier_Volatile |
-		TypeModifier_Thin
-	);
+	typeModifiers &= ~(TypeModifierMaskKind_Property & ~TypeModifierMaskKind_CallConv); // keep callconv for getter
 
 	declarator->addGetterSuffix();
 
@@ -1507,7 +1532,7 @@ Parser::calcPropertyGetterType(Declarator* declarator) {
 		declarator->getPointerPrefixList(),
 		declarator->getSuffixList(),
 		NULL,
-		NULL
+		thisArgTypeFlags
 	);
 
 	if (!type)
@@ -1525,6 +1550,9 @@ Parser::declareProperty(
 ) {
 	if (!declarator->isSimple())
 		return err::fail("invalid property declarator");
+
+	if (!type && declarator->isVoid() && !declarator->getSuffixList().isEmpty())
+		return err::fail("property '%s' has no type", declarator->getName().getFullName().sz());
 
 	Property* prop = createProperty(declarator);
 	if (!prop)
@@ -1558,15 +1586,17 @@ Parser::declareProperty(
 	if (m_lastPropertyTypeModifiers & TypeModifier_Const)
 		prop->m_flags |= PropertyFlag_Const;
 
-	if (declarator->getBaseType()->getTypeKind() != TypeKind_Void ||
-		!declarator->getPointerPrefixList().isEmpty() ||
-		!declarator->getSuffixList().isEmpty()
-	) {
-		m_lastPropertyGetterType = calcPropertyGetterType(declarator);
+	m_lastPropertyThisArgTypeFlags = 0;
+
+	if (declarator->isVoid()) {
+		if (m_lastPropertyTypeModifiers & TypeModifier_Thin) // accessors have their own
+			return err::fail("unused modifier 'thin'");
+
+		m_lastPropertyGetterType = NULL;
+	} else {
+		m_lastPropertyGetterType = calcPropertyGetterType(declarator, &m_lastPropertyThisArgTypeFlags);
 		if (!m_lastPropertyGetterType)
 			return false;
-	} else {
-		m_lastPropertyGetterType = NULL;
 	}
 
 	return true;
@@ -1728,9 +1758,6 @@ Parser::createProperty(Declarator* declarator) {
 
 bool
 Parser::parseLastPropertyBody(const Token& bodyToken) {
-	size_t length = bodyToken.m_data.m_string.getLength();
-	sl::List<Token> tokenList;
-
 	if (m_lastPropertyGetterType) { // simple property declaration syntax
 		Property* prop = ((Property*)m_lastDeclaredItem);
 		if (m_lastPropertyTypeModifiers & TypeModifier_Const) // const property with a body -- the body is the getter
@@ -1740,6 +1767,9 @@ Parser::parseLastPropertyBody(const Token& bodyToken) {
 
 		return err::fail("simple read-write property '%s' can't have a body", prop->getItemName().sz());
 	}
+
+	sl::List<Token> tokenList;
+	size_t length = bodyToken.m_data.m_string.getLength();
 
 	return
 		tokenizeBody(
@@ -1778,15 +1808,11 @@ Parser::finalizeLastProperty(bool hasBody) {
 	if (prop->getType())
 		return true;
 
-	uint_t thisArgTypeFlags;
-	if (!(m_lastPropertyTypeModifiers & TypeModifier_Thin))
-		thisArgTypeFlags = 0;
-	else {
-		if (!prop->m_parentType)
-			return err::fail("unused modifier 'thin'");
-
-		thisArgTypeFlags = PtrTypeFlag_ThinThis;
-	}
+	if (m_lastPropertyThisArgTypeFlags && (
+		!prop->m_parentType ||
+		m_lastPropertyThisArgTypeFlags != PtrTypeFlag_ThinThis
+	))
+		return err::fail("unused modifier(s) '%s'", getPtrTypeFlagString(m_lastPropertyThisArgTypeFlags).sz());
 
 	// finalize getter
 
@@ -1809,7 +1835,7 @@ Parser::finalizeLastProperty(bool hasBody) {
 		}
 
 		if (prop->m_parentType)
-			getter->m_thisArgTypeFlags = thisArgTypeFlags | ConstKind_Const;
+			getter->m_thisArgTypeFlags = m_lastPropertyThisArgTypeFlags | ConstKind_Const;
 
 		setItemPos(getter, prop->getPos());
 		result = prop->addMethod(getter);
@@ -1838,13 +1864,19 @@ Parser::finalizeLastProperty(bool hasBody) {
 			typeFlags = 0;
 		}
 
-		FunctionType* setterType = m_module->m_typeMgr.getFunctionType(returnType, argArray, typeFlags);
+		FunctionType* setterType = m_module->m_typeMgr.getFunctionType(
+			getterType->getCallConv(),
+			returnType,
+			argArray,
+			typeFlags
+		);
+
 		Function* setter = m_module->m_functionMgr.createFunction(setterType);
 		setter->m_functionKind = FunctionKind_Setter;
 		setter->m_flags |= ModuleItemFlag_User;
 
 		if (prop->m_parentType)
-			setter->m_thisArgTypeFlags = thisArgTypeFlags;
+			setter->m_thisArgTypeFlags = m_lastPropertyThisArgTypeFlags;
 
 		setItemPos(setter, prop->getPos());
 		result = prop->addMethod(setter);
@@ -1876,6 +1908,79 @@ Parser::finalizeLastProperty(bool hasBody) {
 	}
 
 	return !prop->m_getter || prop->createType();
+}
+
+bool
+Parser::checkTemplateProperty(Declarator* declarator) {
+	if (declarator->getDeclaratorKind() != DeclaratorKind_Name)
+		return err::fail("invalid property declarator");
+
+	if (declarator->isVoid() && !declarator->getSuffixList().isEmpty())
+		return err::fail("property '%s' has no type", declarator->getName().getFullName().sz());
+
+	if (declarator->isVoid() && (declarator->getTypeModifiers() & TypeModifier_Thin)) // accessors have their own
+		return err::fail("unused modifier 'thin'");
+
+	if (m_storageKind && m_storageKind != StorageKind_Static)
+		return err::fail("invalid storage specifier '%s' for template property", getStorageKindString(m_storageKind));
+
+	Namespace* nspace = m_module->m_namespaceMgr.getCurrentNamespace();
+	NamespaceKind namespaceKind = nspace->getNamespaceKind();
+	switch (namespaceKind) {
+	case NamespaceKind_Global:
+	case NamespaceKind_Property:
+		return true;
+
+	case NamespaceKind_Type:
+		if (static_cast<NamedType*>(nspace)->getTypeKindFlags() & TypeKindFlag_Derivable)
+			return true;
+
+		break;
+	}
+
+	return err::fail("template properties are not allowed in '%s'", getNamespaceKindString(namespaceKind));
+}
+
+bool
+Parser::checkTemplatePropertyBody(
+	Template* templ,
+	bool hasBody
+) {
+	if (templ->getTypeKind() != TypeKind_Property)
+		return true;
+
+	bool isVoid = templ->getDeclType()->getDeclarator()->isVoid();
+	if (!hasBody)
+		return !isVoid || err::fail("incomplete property: no 'get' method or 'autoget' field");
+
+	return
+		isVoid ||
+		(templ->getPropertyTypeModifiers() & TypeModifier_Const) ||
+		err::fail("simple read-write property '%s' can't have a body", templ->getItemName().sz());
+}
+
+bool
+Parser::parseTemplateProperty(
+	Template* templ,
+	Property* prop,
+	FunctionType* getterType,
+	uint_t thisArgTypeFlags
+) {
+	m_lastDeclaredItem = prop;
+	m_lastPropertyGetterType = getterType;
+	m_lastPropertyThisArgTypeFlags = thisArgTypeFlags;
+	m_lastPropertyTypeModifiers = templ->getPropertyTypeModifiers();
+	if (m_lastPropertyTypeModifiers & TypeModifier_Const)
+		prop->m_flags |= PropertyFlag_Const;
+
+	if (!templ->hasBody())
+		return finalizeLastProperty(false);
+
+	Token bodyToken;
+	bodyToken.m_token = TokenKind_Body;
+	static_cast<lex::LineColOffset&>(bodyToken.m_pos) = templ->getBodyPos();
+	bodyToken.m_data.m_string = templ->getBody();
+	return parseLastPropertyBody(bodyToken);
 }
 
 bool
@@ -2962,6 +3067,12 @@ Parser::lookupIdentifier(
 
 	case ModuleItemKind_Template:
 		value->setTemplate((Template*)item);
+		if (((Template*)item)->getStorageKind() == StorageKind_Member) {
+			result = m_module->m_operatorMgr.createMemberClosure(value);
+			if (!result)
+				return false;
+		}
+
 		break;
 
 	case ModuleItemKind_Typedef:
