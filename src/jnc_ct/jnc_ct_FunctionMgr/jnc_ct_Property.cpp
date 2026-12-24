@@ -394,10 +394,21 @@ Property::addProperty(Property* prop) {
 
 	prop->m_parentNamespace = this;
 
-	if (!m_parentType)
-		return true;
-
 	StorageKind storageKind = prop->getStorageKind();
+	if (!m_parentType) {
+		switch (storageKind) {
+		case StorageKind_Undefined:
+			prop->m_storageKind = StorageKind_Static;
+			// and fall through
+
+		case StorageKind_Static:
+			return true;
+
+		default:
+			return err::fail("invalid storage specifier '%s' for member of global property", getStorageKindString(storageKind));
+		}
+	}
+
 	switch (storageKind) {
 	case StorageKind_Static:
 		break;

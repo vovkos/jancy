@@ -1,0 +1,99 @@
+//..............................................................................
+//
+// properties nested in global and static properties
+//
+
+//..............................................................................
+
+int g_changeCount;
+
+void onChanged() {
+	g_changeCount++;
+}
+
+property g_prop {
+	int m_value = 5;
+
+	property m_simple {
+		int get() {
+			return m_value;
+		}
+
+		void set(int value) {
+			m_value = value;
+		}
+	}
+
+	int const property m_const {
+		return m_value + 1;
+	}
+
+	property m_data {
+		int m_a = 10;
+		int m_b;
+
+		construct() {
+			m_b = 20;
+		}
+
+		int get() {
+			return m_a + m_b;
+		}
+	}
+
+	int autoget bindable property m_autoGet;
+
+	property m_outer {
+		property m_inner {
+			int get() {
+				return m_value + 100;
+			}
+		}
+
+		int get() {
+			return m_inner;
+		}
+	}
+
+	int get() {
+		assert(m_simple == m_value && m_const == m_value + 1);
+		assert(m_data == 30 && m_outer == m_value + 100);
+		return m_autoGet;
+	}
+
+	void set(int value) {
+		bindingof(m_autoGet) += onChanged;
+		m_simple = value;
+		m_autoGet = value + 1;
+	}
+}
+
+void g_prop.m_autoGet.set(int value) {
+	m_value = value;
+	m_onChanged();
+}
+
+class C {
+	static property m_prop {
+		property m_nested {
+			int get() {
+				return 7;
+			}
+		}
+
+		int get() {
+			return m_nested;
+		}
+	}
+}
+
+int main() {
+	assert(g_prop == 0);
+
+	g_prop = 6;
+	assert(g_prop == 7 && g_changeCount == 1);
+	assert(C.m_prop == 7);
+	return 0;
+}
+
+//..............................................................................
