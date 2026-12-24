@@ -25,6 +25,19 @@ namespace rtl {
 
 //..............................................................................
 
+JNC_DEFINE_CLASS_TYPE(
+	DynamicLayoutSink,
+	"jnc.DynamicLayoutSink",
+	sl::g_nullGuid,
+	-1
+)
+
+JNC_BEGIN_TYPE_FUNCTION_MAP(DynamicLayoutSink)
+	JNC_MAP_CONSTRUCTOR(&jnc::construct<DynamicLayoutSink>)
+JNC_END_TYPE_FUNCTION_MAP()
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
 JNC_DEFINE_OPAQUE_CLASS_TYPE(
 	DynamicLayout,
 	"jnc.DynamicLayout",

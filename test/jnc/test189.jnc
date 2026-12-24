@@ -1,0 +1,128 @@
+//..............................................................................
+// jnc.DynamicLayoutSink.m_detailLevel: layouts skip details which nobody needs
+//
+
+enum {
+	ItemCount = 13,
+	Size      = 1 + (ItemCount + 7) / 8 + 1,
+}
+
+bitflag enum Detail: uint64_t {
+	Bits,
+	Tail = 0x8000000000000000,
+}
+
+void layoutPacket(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield uint8_t count;
+
+		dyfield values {
+			if (layout.m_detailLevel & Detail.Bits)
+				for (size_t i = 0; i < count; i++)
+					dyfield uint8_t value : 1;
+			else
+				dyfield uint8_t bytes[(count + 7) / 8];
+		}
+
+		dyfield uint8_t tail;
+	}
+}
+
+//..............................................................................
+
+class CountSink: jnc.DynamicLayoutSink {
+	size_t m_bitCount;
+	size_t m_arrayCount;
+	size_t m_groupSize;
+
+	override jnc.DynamicLayoutSinkResult errorcode onBitField(
+		jnc.ModuleItemDecl* decl,
+		jnc.Type* type,
+		uint_t bitOffset,
+		uint_t bitCount,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	) {
+		m_bitCount++;
+		return jnc.DynamicLayoutSinkResult.Continue;
+	}
+
+	override jnc.DynamicLayoutSinkResult errorcode onArray(
+		jnc.ModuleItemDecl* decl,
+		jnc.Type* type,
+		size_t elementCount,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	) {
+		m_arrayCount++;
+		return jnc.DynamicLayoutSinkResult.Continue;
+	}
+
+	override jnc.DynamicLayoutSinkResult errorcode onGroupClosed(
+		jnc.ModuleItemDecl* decl,
+		size_t offset,
+		void const* p,
+		size_t size
+	) {
+		m_groupSize = size;
+		return jnc.DynamicLayoutSinkResult.Continue;
+	}
+}
+
+class ShallowSink: CountSink { // a constructor of its own
+	construct() {
+		m_detailLevel = 0;
+	}
+}
+
+//..............................................................................
+
+void check(
+	CountSink* sink,
+	size_t bitCount,
+	size_t arrayCount
+) {
+	static char const packet[Size] = { ItemCount, 0x55, 0x15, 0xff };
+	jnc.DynamicLayout layout(sink, packet, sizeof(packet));
+	assert(layout.m_detailLevel == sink.m_detailLevel);
+
+	layoutPacket(layout);
+	assert(layout.m_size == Size);
+	assert(sink.m_groupSize == Size - 2);
+	assert(sink.m_bitCount == bitCount);
+	assert(sink.m_arrayCount == arrayCount);
+}
+
+int main() {
+	CountSink full;
+	assert(full.m_detailLevel == -1);
+	check(full, ItemCount, 0);
+
+	ShallowSink shallow;
+	check(shallow, 0, 1);
+
+	CountSink partial; // another detail only
+	partial.m_detailLevel = Detail.Tail;
+	assert(partial.m_detailLevel == Detail.Tail); // not truncated
+	check(partial, 0, 1);
+
+	// the native section builder needs everything
+
+	char const packet[Size] = { ItemCount };
+	jnc.DynamicLayoutSectionBuilder builder;
+	jnc.DynamicLayout layout(builder, packet, sizeof(packet));
+	assert(builder.m_detailLevel == -1);
+	layoutPacket(layout);
+	assert(builder.m_sectionGroup.m_sectionCount == 3);
+	assert(builder.m_sectionGroup.m_sectionArray[1].m_sectionCount == ItemCount);
+
+	// no sink -- no details
+
+	jnc.DynamicLayout layout2(null, packet, sizeof(packet));
+	assert(layout2.m_detailLevel == 0);
+	layoutPacket(layout2);
+	assert(layout2.m_size == Size);
+	return 0;
+}

@@ -23,6 +23,7 @@ class ModuleItemDecl;
 class Type;
 class DynamicLayoutSink;
 
+JNC_DECLARE_CLASS_TYPE(DynamicLayoutSink)
 JNC_DECLARE_OPAQUE_CLASS_TYPE(DynamicLayout)
 
 //..............................................................................
@@ -105,6 +106,16 @@ struct DynamicLayoutSinkVtable {
 
 class DynamicLayoutSink: public IfaceHdr {
 public:
+	JNC_DECLARE_CLASS_TYPE_STATIC_METHODS(DynamicLayoutSink)
+
+public:
+	uint64_t m_detailLevel;
+
+public:
+	DynamicLayoutSink() {
+		m_detailLevel = -1;
+	}
+
 	DynamicLayoutSinkResult
 	onStruct(
 		Type* type,

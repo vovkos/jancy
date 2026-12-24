@@ -42,6 +42,10 @@ enum DynamicLayoutSinkResult {
 //   which case close errors are ignored (the last error set wins)
 
 class DynamicLayoutSink {
+	uint64_t m_detailLevel; // allows skipping unnecessary portions; defaults to -1
+
+	construct();
+
 	virtual DynamicLayoutSinkResult errorcode onStruct(
 		StructType* structType,
 		size_t offset,
@@ -140,6 +144,10 @@ public:
 	DynamicLayoutState readonly m_state;
 	char readonly m_awaitChar;    // only for DynamicLayoutState.AwaitChar
 	size_t readonly m_groupDepth; // the number of open groups
+
+	uint64_t const property m_detailLevel {
+		return m_sink ? m_sink.m_detailLevel : 0; // nobody needs details without a sink
+	}
 
 	bool const property m_isIncomplete {
 		return m_size > m_bufferSize;
