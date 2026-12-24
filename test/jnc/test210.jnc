@@ -1,0 +1,55 @@
+//..............................................................................
+//
+// bitfields in unions
+//
+
+//..............................................................................
+
+union U {
+	uint8_t m_value;
+	uint8_t m_low : 3;
+	uint8_t m_bit : 1;
+	int8_t m_signed : 4;
+}
+
+union BeU {
+	uint8_t m_bytes[2];
+	bigendian uint16_t m_high : 4;
+	bigendian uint16_t m_bit : 1;
+}
+
+struct S {
+	uint8_t m_a;
+
+	union {
+		uint8_t m_b;
+		uint8_t m_c : 2;
+	}
+}
+
+int main() {
+	U u;
+	u.m_value = 0xfd;
+	assert(sizeof(U) == 1);
+	assert(u.m_low == 5 && u.m_bit == 1 && u.m_signed == -3);
+
+	u.m_low = 2;
+	assert(u.m_value == 0xfa && u.m_bit == 0);
+
+	BeU be;
+	be.m_bytes[0] = 0xa5;
+	be.m_bytes[1] = 0x3c;
+	assert(sizeof(BeU) == 2);
+	assert(be.m_high == 0xa && be.m_bit == 1);
+
+	be.m_high = 0x7;
+	assert(be.m_bytes[0] == 0x75 && be.m_bytes[1] == 0x3c && be.m_bit == 0);
+
+	S s;
+	s.m_a = 0xff;
+	s.m_c = 3;
+	assert(s.m_b == 3 && s.m_a == 0xff);
+	return 0;
+}
+
+//..............................................................................

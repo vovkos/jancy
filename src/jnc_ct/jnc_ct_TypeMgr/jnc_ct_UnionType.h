@@ -79,6 +79,9 @@ protected:
 	virtual
 	bool
 	calcLayout();
+
+	bool
+	layoutBitField(Field* field);
 };
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .

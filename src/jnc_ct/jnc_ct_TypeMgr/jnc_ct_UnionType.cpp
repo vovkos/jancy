@@ -85,6 +85,11 @@ UnionType::calcLayout() {
 		if (largestAlignment < field->m_type->getAlignment())
 			largestAlignment = field->m_type->getAlignment();
 
+		if (field->m_bitCount && !layoutBitField(field)) {
+			field->pushSrcPosError();
+			return false;
+		}
+
 		field->m_llvmIndex = i; // llvmIndex is used in unions!
 
 		if (field->m_parentNamespace == this) // skip property fields
@@ -124,6 +129,19 @@ UnionType::calcLayout() {
 	if (m_size > TypeSizeLimit_StackAllocSize)
 		m_flags |= TypeFlag_NoStack;
 
+	return true;
+}
+
+bool
+UnionType::layoutBitField(Field* field) {
+	size_t baseBitCount = field->m_type->getSize() * 8;
+	if (field->m_bitCount > baseBitCount)
+		return err::fail("type of bit field too small for number of bits");
+
+	// bit fields in unions are never merged
+
+	field->m_bitOffset = (field->m_ptrTypeFlags & PtrTypeFlag_BigEndian) ? baseBitCount - field->m_bitCount : 0;
+	field->m_ptrTypeFlags |= PtrTypeFlag_BitField;
 	return true;
 }
 
