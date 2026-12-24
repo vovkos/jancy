@@ -357,7 +357,7 @@ TypeMgr::createEnumType(
 
 	type->m_module = m_module;
 	type->m_baseType = baseType;
-	type->m_flags |= flags;
+	type->m_flags |= flags | (baseType->getFlags() & TypeFlag_Import);
 
 	if (baseType->getTypeKindFlags() & TypeKindFlag_Import)
 		((ImportType*)baseType)->addFixup(&type->m_baseType);

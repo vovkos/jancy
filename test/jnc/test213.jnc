@@ -1,0 +1,44 @@
+//..............................................................................
+//
+// thin pointers to enums with a typedef as the base type
+//
+
+//..............................................................................
+
+enum E: uint8_t {
+	A,
+	B,
+}
+
+bitflag enum F: uint16_t {
+	X,
+	Y,
+}
+
+struct S {
+	E thin* m_p;
+}
+
+E foo(E thin* p) {
+	return *p;
+}
+
+int main() {
+	E e = E.B;
+	E thin* p = &e;
+	assert(*p == E.B);
+	assert(foo(&e) == E.B);
+
+	S s;
+	s.m_p = p;
+	assert(*s.m_p == E.B);
+
+	F f = F.Y;
+	F const thin* q = &f;
+	assert(*q == F.Y);
+	assert(sizeof(*p) == 1 && sizeof(*q) == 2);
+
+	return 0;
+}
+
+//..............................................................................
