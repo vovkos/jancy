@@ -34,7 +34,7 @@ calcFieldPtrFlags(
 			ConstKind_ReadOnlyX,   // ConstKind_ReadOnlyX
 		},
 		{	// CastKind_Const
-			ConstKind_None,        // ConstKind_None
+			ConstKind_Const,       // ConstKind_None
 			ConstKind_Const,       // ConstKind_Const
 			ConstKind_Const,       // ConstKind_MaybeConst
 			ConstKind_Const,       // ConstKind_AutoConstX
