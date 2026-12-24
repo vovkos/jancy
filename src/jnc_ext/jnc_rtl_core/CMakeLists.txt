@@ -54,6 +54,7 @@ set(
 	jnc/jnc_gc.jnc
 	jnc/jnc_DataPtr.jnc
 	jnc/jnc_PtrTraits.jnc
+	jnc/jnc_BitArray.jnc
 	jnc/jnc_DynamicLayout.jnc
 	jnc/jnc_DynamicLayoutSection.jnc
 	jnc/jnc_DynamicLib.jnc

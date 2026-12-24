@@ -354,60 +354,83 @@ StructType::layoutFieldImpl(
 	}
 
 	m_fieldSize = offset + type->getSize();
-	m_lastBitField = NULL;
+	m_lastBitFieldType = NULL;
 	return true;
 }
 
 bool
 StructType::layoutBitField(Field* field) {
-	size_t baseBitCount = field->m_type->getSize() * 8;
-	if (field->m_bitCount > baseBitCount)
-		return err::fail("type of bit field too small for number of bits");
+	bool result = field->prepareBitField();
+	if (!result) {
+		field->pushSrcPosError();
+		return false;
+	}
 
-	bool isMerged = m_lastBitField && m_lastBitField->getType()->isEqual(field->m_type);
+	size_t baseBitCount = field->m_type->getSize() * 8;
+	bool isMerged = m_lastBitFieldType && m_lastBitFieldType->isEqual(field->m_type);
 
 	size_t bitOffset;
 	if (field->m_ptrTypeFlags & PtrTypeFlag_BigEndian) {
 		if (!isMerged) {
 			bitOffset = baseBitCount - field->m_bitCount;
 		} else {
-			size_t lastBitOffset = m_lastBitField->getBitOffset();
-			isMerged = lastBitOffset >= field->m_bitCount;
-			bitOffset = isMerged ? lastBitOffset - field->m_bitCount : baseBitCount - field->m_bitCount;
+			isMerged = m_lastBitOffset >= field->m_bitCount;
+			bitOffset = isMerged ? m_lastBitOffset - field->m_bitCount : baseBitCount - field->m_bitCount;
 		}
 	} else {
 		if (!isMerged) {
 			bitOffset = 0;
 		} else {
-			size_t lastBitOffset = m_lastBitField->getBitOffset() + m_lastBitField->getBitCount();
+			size_t lastBitOffset = m_lastBitOffset + m_lastBitCount;
 			isMerged = lastBitOffset + field->m_bitCount <= baseBitCount;
 			bitOffset = isMerged ? lastBitOffset : 0;
 		}
 	}
 
 	field->m_bitOffset = bitOffset;
-	field->m_ptrTypeFlags |= PtrTypeFlag_BitField;
 
-	if (isMerged) {
-		field->m_offset = m_lastBitField->m_offset;
-		field->m_llvmIndex = m_lastBitField->m_llvmIndex;
-		m_lastBitField = field;
-		return true;
+	size_t size = field->m_type->getSize();
+	size_t newUnitCount = isMerged ? 0 : 1;
+	if (field->isBitArray()) {
+		field->layoutBitArray();
+		newUnitCount += field->m_bitArrayUnitCount - 1;
 	}
 
-	size_t offset = getFieldOffset(field->m_type);
-	field->m_offset = offset;
+	if (isMerged) { // the last unit is always at the end
+		field->m_offset = m_fieldSize - size;
+		field->m_llvmIndex = (uint_t)m_llvmFieldTypeArray.getCount() - 1;
+	} else {
+		field->m_offset = getFieldOffset(field->m_type);
+		if (m_module->hasCodeGen()) {
+			if (field->m_offset > m_fieldSize)
+				addLlvmPadding(field->m_offset - m_fieldSize);
 
-	if (m_module->hasCodeGen()) {
-		if (offset > m_fieldSize)
-			addLlvmPadding(offset - m_fieldSize);
+			field->m_llvmIndex = (uint_t)m_llvmFieldTypeArray.getCount();
+		}
 
-		field->m_llvmIndex = (uint_t) m_llvmFieldTypeArray.getCount();
-		m_llvmFieldTypeArray.append(field->m_type->getLlvmType());
+		m_fieldSize = field->m_offset;
 	}
 
-	m_fieldSize = offset + field->m_type->getSize();
-	m_lastBitField = field;
+	if (newUnitCount) {
+		if (m_module->hasCodeGen()) { // keep the last unit separate -- the next bit field may be merged into it
+			llvm::Type* llvmType = field->m_type->getLlvmType();
+
+			if (!isMerged && newUnitCount > 1) { // so is the first one -- it's what m_llvmIndex refers to
+				m_llvmFieldTypeArray.append(llvmType);
+				if (newUnitCount > 2)
+					m_llvmFieldTypeArray.append(llvm::ArrayType::get(llvmType, newUnitCount - 2));
+			} else if (newUnitCount > 1)
+				m_llvmFieldTypeArray.append(llvm::ArrayType::get(llvmType, newUnitCount - 1));
+
+			m_llvmFieldTypeArray.append(llvmType);
+		}
+
+		m_fieldSize += size * newUnitCount;
+	}
+
+	m_lastBitFieldType = field->m_type;
+	m_lastBitOffset = field->getLastBitOffset();
+	m_lastBitCount = field->m_bitCount;
 	return true;
 }
 

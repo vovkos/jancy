@@ -55,6 +55,12 @@ public:
 		return m_item->getBitCount();
 	}
 
+	size_t
+	JNC_CDECL
+	getBitArrayElementCount() {
+		return m_item->getBitArrayElementCount();
+	}
+
 	uint_t
 	JNC_CDECL
 	getPtrTypeFlags() {

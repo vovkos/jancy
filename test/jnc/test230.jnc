@@ -1,0 +1,75 @@
+import "stdt_HashTable.jnc"
+
+//..............................................................................
+//
+// members and base types of autoconst structs
+//
+
+//..............................................................................
+
+struct HashInt {
+	size_t operator () (int x) thin const {
+		return x;
+	}
+}
+
+typedef stdt.HashTable<int, int, HashInt> Map;
+
+struct Base1 {
+	int m_a;
+	int m_b;
+}
+
+struct Base2 {
+	int m_c;
+	int m_d;
+}
+
+struct Ptr<P>: Base1, Base2 {
+	P m_p;
+}
+
+typedef jnc.AutoConst<Ptr<int*>, Ptr<int const*> > AutoConstPtr;
+
+class C {
+	int m_value;
+
+	AutoConstPtr getPtr(Ptr<int*> ptr) const? {
+		return ptr;
+	}
+}
+
+void testMap() {
+	Map map;
+	map.visit(1);
+	map.find(1).m_p.m_value = 10;
+	map.find(1)->m_value++;
+
+	Map const* p = map;
+	assert(p.find(1).m_p.m_value == 11 && p.find(1)->m_value == 11);
+}
+
+void testPtr() {
+	C c;
+	Ptr<int*> ptr;
+	ptr.m_a = 1;
+	ptr.m_b = 2;
+	ptr.m_c = 3;
+	ptr.m_d = 4;
+	ptr.m_p = &c.m_value;
+
+	Base1 base1 = c.getPtr(ptr);
+	Base2 base2 = c.getPtr(ptr);
+	assert(base1.m_a == 1 && base1.m_b == 2 && base2.m_c == 3 && base2.m_d == 4);
+
+	*c.getPtr(ptr).m_p = 5;
+	assert(c.m_value == 5 && c.getPtr(ptr).m_d == 4);
+}
+
+int main() {
+	testMap();
+	testPtr();
+	return 0;
+}
+
+//..............................................................................

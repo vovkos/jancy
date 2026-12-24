@@ -24,6 +24,7 @@ opaque class Field:
 	size_t const property m_offset;
 	uint_t const property m_bitOffset;
 	uint_t const property m_bitCount;
+	size_t const property m_bitArrayElementCount; // 0 if not a bit field array
 	PtrTypeFlags const property m_ptrTypeFlags;
 
 	construct(intptr p);
@@ -33,12 +34,40 @@ opaque class Field:
 		string_t formatSpec = null
 	) const {
 		return
+			m_bitArrayElementCount ?
+				getBitArrayValueString(p, formatSpec) :
 			(m_ptrTypeFlags & PtrTypeFlags.BitField) ?
 				m_type.getDataPtrType(m_bitOffset, m_bitCount,,, m_ptrTypeFlags).getTargetValueString(p, formatSpec) :
 			(m_ptrTypeFlags & PtrTypeFlags.BigEndian) ?
 				m_type.getDataPtrType(,, m_ptrTypeFlags).getTargetValueString(p, formatSpec) :
 			m_type.getValueString(p, formatSpec);
 	}
+
+protected:
+	string_t getBitArrayValueString(
+		void const* p,
+		string_t formatSpec
+	) const;
+}
+
+string_t Field.getBitArrayValueString(
+	void const* p,
+	string_t formatSpec
+) const {
+	size_t size = m_type.m_size;
+	bool isBigEndian = (m_ptrTypeFlags & PtrTypeFlags.BigEndian) != 0;
+	string_t string = "{ ";
+
+	for (size_t i = 0; i < m_bitArrayElementCount; i++) {
+		BitArrayPos pos = getBitArrayPos(size * 8, m_bitOffset, m_bitCount, i, isBigEndian);
+		DataPtrType* ptrType = m_type.getDataPtrType(pos.m_bitOffset, m_bitCount,,, m_ptrTypeFlags | PtrTypeFlags.BitField);
+		if (i)
+			string += ", ";
+
+		string += ptrType.getTargetValueString((byte_t const*)p + pos.m_unitIdx * size, formatSpec);
+	}
+
+	return string + " }";
 }
 
 //..............................................................................

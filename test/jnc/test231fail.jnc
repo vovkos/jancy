@@ -1,0 +1,25 @@
+import "stdt_HashTable.jnc"
+
+//..............................................................................
+//
+// iterators of const maps cannot be used for writing
+//
+
+//..............................................................................
+
+struct HashInt {
+	size_t operator () (int x) thin const {
+		return x;
+	}
+}
+
+typedef stdt.HashTable<int, int, HashInt> Map;
+
+int main() {
+	Map map;
+	Map const* p = map;
+	p.find(1).m_p.m_value = 10;
+	return 0;
+}
+
+//..............................................................................

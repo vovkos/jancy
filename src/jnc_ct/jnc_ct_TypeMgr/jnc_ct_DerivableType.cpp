@@ -617,14 +617,16 @@ DerivableType::findBaseTypeTraverseImpl(
 		return true;
 	}
 
+	size_t nextLevel = isAdapter() ? level : level + 1;
+
 	sl::Iterator<BaseTypeSlot> slotIt = m_baseTypeList.getHead();
 	for (; slotIt; slotIt++) {
 		BaseTypeSlot* slot = *slotIt;
 		ASSERT(slot->m_type->getLayoutState() == LayoutState_Ready);
 
-		bool result = slot->m_type->findBaseTypeTraverseImpl(type, coord, level + 1);
+		bool result = slot->m_type->findBaseTypeTraverseImpl(type, coord, nextLevel);
 		if (result) {
-			if (coord) {
+			if (coord && level != nextLevel) {
 				coord->m_offset += slot->m_offset;
 				coord->m_vtableIndex += slot->m_vtableIndex;
 				coord->m_llvmIndexArray[level] = slot->m_llvmIndex;

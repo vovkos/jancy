@@ -76,6 +76,9 @@ public:
 		return isMemberClosure() && m_argValueList.getCount() == 1;
 	}
 
+	void
+	copy(Closure* closure);
+
 	size_t
 	append(const Value& argValue);
 

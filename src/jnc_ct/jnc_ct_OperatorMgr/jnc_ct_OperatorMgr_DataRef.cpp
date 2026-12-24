@@ -246,6 +246,23 @@ OperatorMgr::storeDataRef(
 	return true;
 }
 
+// for bit fields, a unit is a sequence of bits -- casts to bool or enum must not be applied to the whole of it
+
+Type*
+OperatorMgr::getBitFieldUnitType(Type* baseType) {
+	switch (baseType->getSize()) {
+	case 1:
+		return m_module->m_typeMgr.getPrimitiveType(TypeKind_Int8_u);
+	case 2:
+		return m_module->m_typeMgr.getPrimitiveType(TypeKind_Int16_u);
+	case 4:
+		return m_module->m_typeMgr.getPrimitiveType(TypeKind_Int32_u);
+	default:
+		ASSERT(baseType->getSize() == 8);
+		return m_module->m_typeMgr.getPrimitiveType(TypeKind_Int64_u);
+	}
+}
+
 bool
 OperatorMgr::extractBitField(
 	const Value& rawValue,
@@ -278,9 +295,9 @@ OperatorMgr::extractBitField(
 
 	TypeKind typeKind = baseType->getSize() <= 4 ? TypeKind_Int32_u : TypeKind_Int64_u;
 	Type* type = m_module->m_typeMgr.getPrimitiveType(typeKind);
-	int64_t mask = ((int64_t) 1 << bitCount) - 1;
+	int64_t mask = (uint64_t)-1 >> (64 - bitCount);
 
-	Value value(rawValue, baseType);
+	Value value(rawValue, getBitFieldUnitType(baseType));
 	Value maskValue(mask, type);
 
 	result =
@@ -323,10 +340,11 @@ OperatorMgr::mergeBitField(
 
 	TypeKind typeKind = baseType->getSize() <= 4 ? TypeKind_Int32_u : TypeKind_Int64_u;
 	Type* type = m_module->m_typeMgr.getPrimitiveType(typeKind);
-	int64_t mask = (((int64_t) 1 << bitCount) - 1) << bitOffset;
+	int64_t mask = (uint64_t)-1 >> (64 - bitCount) << bitOffset;
 
-	Value value(rawValue, baseType);
-	Value shadowValue(rawShadowValue, baseType);
+	Type* unitType = getBitFieldUnitType(baseType);
+	Value value(rawValue, unitType);
+	Value shadowValue(rawShadowValue, unitType);
 	Value maskValue(mask, type);
 	Value offsetValue(bitOffset, type);
 
@@ -337,13 +355,19 @@ OperatorMgr::mergeBitField(
 	if (!result)
 		return false;
 
-	mask = ~((((uint64_t) 1 << bitCount) - 1) << bitOffset);
+	mask = ~mask;
 	maskValue.setConstInt64(mask, type);
 
-	return
+	result =
 		binaryOperator(BinOpKind_BwAnd, &shadowValue, maskValue) &&
 		binaryOperator(BinOpKind_BwOr, &value, shadowValue) &&
-		castOperator(value, baseType, resultValue);
+		castOperator(value, unitType, resultValue);
+
+	if (!result)
+		return false;
+
+	resultValue->overrideType(baseType);
+	return true;
 }
 
 void

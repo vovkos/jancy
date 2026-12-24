@@ -553,6 +553,9 @@ Cast_DataPtr_Base::getOffsetUnsafePtrValue(
 		coord.m_llvmIndexArray.insert(0, 0);
 
 		Type* targetType = srcType->getTargetType();
+		if (((StructType*)targetType)->isAdapter()) // LLVM type of an adapter may be nested differently
+			targetType = ((StructType*)targetType)->getBaseTypeArray()[0]->getType();
+
 		srcType = targetType->getDataPtrType(DataPtrKind_Thin);
 
 		Value typedPtrValue;

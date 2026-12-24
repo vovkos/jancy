@@ -1308,6 +1308,9 @@ public:
 
 	// bit fields
 
+	Type*
+	getBitFieldUnitType(Type* baseType);
+
 	bool
 	extractBitField(
 		const Value& value,
@@ -1415,6 +1418,13 @@ public:
 		DerivableType* containerType,
 		Field* field,
 		MemberCoord* coord,
+		Value* resultValue
+	);
+
+	bool
+	getBitArrayProperty(
+		const Value& opValue,
+		Field* field,
 		Value* resultValue
 	);
 

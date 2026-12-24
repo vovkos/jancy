@@ -957,6 +957,11 @@ OperatorMgr::sizeofOperator(
 	const Value& opValue,
 	Value* resultValue
 ) {
+	if (dynamism != OperatorDynamism_Dynamic && opValue.getValueKind() == ValueKind_Field && opValue.getField()->isBitArray()) {
+		resultValue->setConstSizeT(opValue.getField()->getStorageSize(), m_module);
+		return true;
+	}
+
 	Value typeValue;
 	bool result = prepareOperandType(opValue, &typeValue, OpFlag_LoadArrayRef);
 	if (!result)
@@ -981,6 +986,11 @@ OperatorMgr::countofOperator(
 	const Value& opValue,
 	Value* resultValue
 ) {
+	if (dynamism != OperatorDynamism_Dynamic && opValue.getValueKind() == ValueKind_Field && opValue.getField()->isBitArray()) {
+		resultValue->setConstSizeT(opValue.getField()->getBitArrayElementCount(), m_module);
+		return true;
+	}
+
 	Value typeValue;
 	bool result = prepareOperandType(opValue, &typeValue, OpFlag_LoadArrayRef);
 	if (!result)

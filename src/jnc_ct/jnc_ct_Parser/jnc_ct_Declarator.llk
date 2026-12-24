@@ -469,11 +469,11 @@ template_arg
 array_suffix<Declarator* $declarator>
 	:	'[' ']'
 			{
-				$declarator->addArraySuffix(-1);
+				return $declarator->addAutoSizeArraySuffix();
 			}
 	|	'[' expression_pass1 ']'
 			{
-				$declarator->addArraySuffix(&$2.m_tokenList);
+				return $declarator->addArraySuffix(&$2.m_tokenList);
 			}
 	;
 

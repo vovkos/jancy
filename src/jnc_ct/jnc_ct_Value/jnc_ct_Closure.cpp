@@ -51,6 +51,18 @@ Closure::insertThisArgValue(const Value& value) {
 	m_thisArgValue = it.p();
 }
 
+void
+Closure::copy(Closure* closure) {
+	m_templateArgArray = closure->m_templateArgArray;
+	m_thisArgValue = NULL;
+	m_thisArgIdx = closure->m_thisArgIdx;
+
+	m_argValueList.clear();
+	sl::BoxIterator<Value> it = closure->m_argValueList.getHead();
+	for (; it; it++)
+		m_argValueList.insertTail(*it);
+}
+
 size_t
 Closure::append(const Value& argValue) {
 	sl::BoxIterator<Value> internalArg = m_argValueList.getHead();

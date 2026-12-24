@@ -55,6 +55,12 @@ jnc_Field_getBitCount(jnc_Field* field) {
 }
 
 JNC_EXTERN_C
+size_t
+jnc_Field_getBitArrayElementCount(jnc_Field* field) {
+	return jnc_g_dynamicExtensionLibHost->m_fieldFuncTable->m_getBitArrayElementCountFunc(field);
+}
+
+JNC_EXTERN_C
 uint_t
 jnc_Field_getPtrTypeFlags(jnc_Field* field) {
 	return jnc_g_dynamicExtensionLibHost->m_fieldFuncTable->m_getPtrTypeFlagsFunc(field);
@@ -156,6 +162,12 @@ JNC_EXPORT_O
 uint_t
 jnc_Field_getBitCount(jnc_Field* field) {
 	return field->getBitCount();
+}
+
+JNC_EXTERN_C
+size_t
+jnc_Field_getBitArrayElementCount(jnc_Field* field) {
+	return field->getBitArrayElementCount();
 }
 
 JNC_EXTERN_C

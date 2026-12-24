@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include "jnc_DerivableType.h"
 #include "jnc_ct_Type.h"
 
 namespace jnc {
@@ -36,10 +37,13 @@ protected:
 	size_t m_offset;
 	uint_t m_bitOffset;
 	uint_t m_bitCount;
+	size_t m_bitArrayElementCount;
+	size_t m_bitArrayUnitCount; // a unit is m_type
 	uint_t m_ptrTypeFlags;
 	uint_t m_llvmIndex;
 
 	sl::List<Token> m_constructor;
+	sl::List<Token> m_bitArrayElementCountInitializer;
 
 public:
 	Field();
@@ -65,6 +69,21 @@ public:
 	uint_t
 	getBitCount() {
 		return m_bitCount;
+	}
+
+	bool
+	isBitArray() {
+		return (m_flags & FieldFlag_BitArray) != 0;
+	}
+
+	size_t
+	getBitArrayElementCount() {
+		return m_bitArrayElementCount;
+	}
+
+	size_t
+	getStorageSize() {
+		return isBitArray() ? m_type->getSize() * m_bitArrayUnitCount : m_type->getSize();
 	}
 
 	uint_t
@@ -111,6 +130,21 @@ protected:
 	virtual
 	sl::StringRef
 	createItemString(size_t index);
+
+	void
+	setBitArray(sl::List<Token>* elementCountInitializer) {
+		sl::takeOver(&m_bitArrayElementCountInitializer, elementCountInitializer);
+		m_flags |= FieldFlag_BitArray;
+	}
+
+	bool
+	prepareBitField();
+
+	void
+	layoutBitArray(); // call after calculating m_bitOffset of the first element
+
+	uint_t
+	getLastBitOffset();
 };
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -122,6 +156,8 @@ Field::Field() {
 	m_offset = 0;
 	m_bitOffset = 0;
 	m_bitCount = 0;
+	m_bitArrayElementCount = 0;
+	m_bitArrayUnitCount = 0;
 	m_ptrTypeFlags = 0;
 	m_llvmIndex = -1;
 }

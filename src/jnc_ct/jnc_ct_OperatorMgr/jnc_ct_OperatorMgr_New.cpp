@@ -283,6 +283,7 @@ OperatorMgr::initialize(
 	else if (rawValue.getType()->getTypeKind() == TypeKind_ClassRef)
 		value.overrideType(((ClassPtrType*)rawValue.getType())->getNonConstPtrType());
 
+	bool isProperty = rawValue.getType()->getTypeKind() == TypeKind_PropertyRef; // bit field array: nothing to construct
 	bool hasConstructor = !constructorTokenList->isEmpty();
 	bool hasInitializer = !initializerTokenList->isEmpty();
 
@@ -308,13 +309,13 @@ OperatorMgr::initialize(
 	case TokenKind_Body:
 		parser.m_curlyInitializerTargetValue = value;
 		return
-			(hasConstructor || construct(value)) &&
+			(hasConstructor || isProperty || construct(value)) &&
 			parser.parseBody(SymbolKind_curly_initializer, token->m_pos, token->m_data.m_string);
 
 	case '{':
 		parser.m_curlyInitializerTargetValue = value;
 		return
-			(hasConstructor || construct(value)) &&
+			(hasConstructor || isProperty || construct(value)) &&
 			parser.parseTokenList(SymbolKind_curly_initializer, initializerTokenList);
 
 	default:

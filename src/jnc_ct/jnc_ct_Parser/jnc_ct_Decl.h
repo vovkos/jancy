@@ -381,6 +381,7 @@ protected:
 	QualifiedName m_name;
 	lex::LineCol m_pos;
 	size_t m_bitCount;
+	sl::List<Token> m_bitArrayElementCountInitializer;
 	Type* m_baseType;
 	AttributeBlock* m_attributeBlock;
 	dox::Block* m_doxyBlock;
@@ -524,11 +525,11 @@ public:
 	void
 	addPointerPrefix(uint_t modifiers = 0);
 
-	DeclArraySuffix*
+	bool
 	addArraySuffix(sl::List<Token>* elementCountInitializer);
 
-	DeclArraySuffix*
-	addArraySuffix(size_t elementCount);
+	bool
+	addAutoSizeArraySuffix();
 
 	DeclFunctionSuffix*
 	addFunctionSuffix();
@@ -579,23 +580,34 @@ Declarator::addPointerPrefix(uint_t modifiers) {
 }
 
 inline
-DeclArraySuffix*
+bool
 Declarator::addArraySuffix(sl::List<Token>* elementCountInitializer) {
+	if (m_bitCount) {
+		if (!m_bitArrayElementCountInitializer.isEmpty())
+			return err::fail("bit field arrays cannot be multi-dimensional");
+
+		sl::takeOver(&m_bitArrayElementCountInitializer, elementCountInitializer);
+		return true;
+	}
+
 	DeclArraySuffix* suffix = new DeclArraySuffix;
 	suffix->m_declarator = this;
 	sl::takeOver(&suffix->m_elementCountInitializer, elementCountInitializer);
 	m_suffixList.insertTail(suffix);
-	return suffix;
+	return true;
 }
 
 inline
-DeclArraySuffix*
-Declarator::addArraySuffix(size_t elementCount) {
+bool
+Declarator::addAutoSizeArraySuffix() {
+	if (m_bitCount)
+		return err::fail("bit field arrays cannot be auto-size");
+
 	DeclArraySuffix* suffix = new DeclArraySuffix;
 	suffix->m_declarator = this;
-	suffix->m_elementCount = elementCount;
+	suffix->m_elementCount = -1;
 	m_suffixList.insertTail(suffix);
-	return suffix;
+	return true;
 }
 
 inline

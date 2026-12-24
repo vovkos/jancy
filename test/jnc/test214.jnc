@@ -1,0 +1,261 @@
+//..............................................................................
+//
+// bit field arrays: same layout as separate bit fields in a row
+//
+
+//..............................................................................
+
+struct Array0 {
+	uint8_t m_x : 3;
+	uint8_t m_a : 1 [14];
+	uint8_t m_z : 1;
+}
+
+struct Fields0 {
+	uint8_t m_x : 3;
+	uint8_t m_a0 : 1;
+	uint8_t m_a1 : 1;
+	uint8_t m_a2 : 1;
+	uint8_t m_a3 : 1;
+	uint8_t m_a4 : 1;
+	uint8_t m_a5 : 1;
+	uint8_t m_a6 : 1;
+	uint8_t m_a7 : 1;
+	uint8_t m_a8 : 1;
+	uint8_t m_a9 : 1;
+	uint8_t m_a10 : 1;
+	uint8_t m_a11 : 1;
+	uint8_t m_a12 : 1;
+	uint8_t m_a13 : 1;
+	uint8_t m_z : 1;
+}
+
+void test0() {
+	Array0 a;
+	Fields0 b;
+	assert(sizeof(a) == sizeof(b));
+
+	a.m_a[0] = b.m_a0 = (uint8_t)1;
+	a.m_a[1] = b.m_a1 = (uint8_t)0;
+	a.m_a[2] = b.m_a2 = (uint8_t)1;
+	a.m_a[3] = b.m_a3 = (uint8_t)0;
+	a.m_a[4] = b.m_a4 = (uint8_t)1;
+	a.m_a[5] = b.m_a5 = (uint8_t)0;
+	a.m_a[6] = b.m_a6 = (uint8_t)1;
+	a.m_a[7] = b.m_a7 = (uint8_t)0;
+	a.m_a[8] = b.m_a8 = (uint8_t)1;
+	a.m_a[9] = b.m_a9 = (uint8_t)0;
+	a.m_a[10] = b.m_a10 = (uint8_t)1;
+	a.m_a[11] = b.m_a11 = (uint8_t)0;
+	a.m_a[12] = b.m_a12 = (uint8_t)1;
+	a.m_a[13] = b.m_a13 = (uint8_t)0;
+	a.m_z = b.m_z = 1;
+
+	assert(memcmp(&a, &b, sizeof(a)) == 0);
+	assert(a.m_a[0] == b.m_a0);
+	assert(a.m_a[1] == b.m_a1);
+	assert(a.m_a[2] == b.m_a2);
+	assert(a.m_a[3] == b.m_a3);
+	assert(a.m_a[4] == b.m_a4);
+	assert(a.m_a[5] == b.m_a5);
+	assert(a.m_a[6] == b.m_a6);
+	assert(a.m_a[7] == b.m_a7);
+	assert(a.m_a[8] == b.m_a8);
+	assert(a.m_a[9] == b.m_a9);
+	assert(a.m_a[10] == b.m_a10);
+	assert(a.m_a[11] == b.m_a11);
+	assert(a.m_a[12] == b.m_a12);
+	assert(a.m_a[13] == b.m_a13);
+}
+
+struct Array1 {
+	uint8_t m_x : 3;
+	uint8_t m_a : 3 [5];
+	uint8_t m_z : 2;
+	uint8_t m_w;
+}
+
+struct Fields1 {
+	uint8_t m_x : 3;
+	uint8_t m_a0 : 3;
+	uint8_t m_a1 : 3;
+	uint8_t m_a2 : 3;
+	uint8_t m_a3 : 3;
+	uint8_t m_a4 : 3;
+	uint8_t m_z : 2;
+	uint8_t m_w;
+}
+
+void test1() {
+	Array1 a;
+	Fields1 b;
+	assert(sizeof(a) == sizeof(b));
+
+	a.m_a[0] = b.m_a0 = (uint8_t)3;
+	a.m_a[1] = b.m_a1 = (uint8_t)0;
+	a.m_a[2] = b.m_a2 = (uint8_t)5;
+	a.m_a[3] = b.m_a3 = (uint8_t)2;
+	a.m_a[4] = b.m_a4 = (uint8_t)7;
+	a.m_z = b.m_z = 1;
+
+	assert(memcmp(&a, &b, sizeof(a)) == 0);
+	assert(a.m_a[0] == b.m_a0);
+	assert(a.m_a[1] == b.m_a1);
+	assert(a.m_a[2] == b.m_a2);
+	assert(a.m_a[3] == b.m_a3);
+	assert(a.m_a[4] == b.m_a4);
+}
+
+struct Array2 {
+	uint16_t bigendian m_x : 5;
+	uint16_t bigendian m_a : 3 [9];
+	uint16_t bigendian m_z : 4;
+}
+
+struct Fields2 {
+	uint16_t bigendian m_x : 5;
+	uint16_t bigendian m_a0 : 3;
+	uint16_t bigendian m_a1 : 3;
+	uint16_t bigendian m_a2 : 3;
+	uint16_t bigendian m_a3 : 3;
+	uint16_t bigendian m_a4 : 3;
+	uint16_t bigendian m_a5 : 3;
+	uint16_t bigendian m_a6 : 3;
+	uint16_t bigendian m_a7 : 3;
+	uint16_t bigendian m_a8 : 3;
+	uint16_t bigendian m_z : 4;
+}
+
+void test2() {
+	Array2 a;
+	Fields2 b;
+	assert(sizeof(a) == sizeof(b));
+
+	a.m_a[0] = b.m_a0 = (uint16_t)3;
+	a.m_a[1] = b.m_a1 = (uint16_t)0;
+	a.m_a[2] = b.m_a2 = (uint16_t)5;
+	a.m_a[3] = b.m_a3 = (uint16_t)2;
+	a.m_a[4] = b.m_a4 = (uint16_t)7;
+	a.m_a[5] = b.m_a5 = (uint16_t)4;
+	a.m_a[6] = b.m_a6 = (uint16_t)1;
+	a.m_a[7] = b.m_a7 = (uint16_t)6;
+	a.m_a[8] = b.m_a8 = (uint16_t)3;
+	a.m_z = b.m_z = 1;
+
+	assert(memcmp(&a, &b, sizeof(a)) == 0);
+	assert(a.m_a[0] == b.m_a0);
+	assert(a.m_a[1] == b.m_a1);
+	assert(a.m_a[2] == b.m_a2);
+	assert(a.m_a[3] == b.m_a3);
+	assert(a.m_a[4] == b.m_a4);
+	assert(a.m_a[5] == b.m_a5);
+	assert(a.m_a[6] == b.m_a6);
+	assert(a.m_a[7] == b.m_a7);
+	assert(a.m_a[8] == b.m_a8);
+}
+
+struct Array3 {
+	uint8_t m_x;
+	int bigendian m_a : 7 [6];
+	int bigendian m_z : 2;
+}
+
+struct Fields3 {
+	uint8_t m_x;
+	int bigendian m_a0 : 7;
+	int bigendian m_a1 : 7;
+	int bigendian m_a2 : 7;
+	int bigendian m_a3 : 7;
+	int bigendian m_a4 : 7;
+	int bigendian m_a5 : 7;
+	int bigendian m_z : 2;
+}
+
+void test3() {
+	Array3 a;
+	Fields3 b;
+	assert(sizeof(a) == sizeof(b));
+
+	a.m_a[0] = b.m_a0 = (int)3;
+	a.m_a[1] = b.m_a1 = (int)8;
+	a.m_a[2] = b.m_a2 = (int)13;
+	a.m_a[3] = b.m_a3 = (int)18;
+	a.m_a[4] = b.m_a4 = (int)23;
+	a.m_a[5] = b.m_a5 = (int)28;
+	a.m_z = b.m_z = 1;
+
+	assert(memcmp(&a, &b, sizeof(a)) == 0);
+	assert(a.m_a[0] == b.m_a0);
+	assert(a.m_a[1] == b.m_a1);
+	assert(a.m_a[2] == b.m_a2);
+	assert(a.m_a[3] == b.m_a3);
+	assert(a.m_a[4] == b.m_a4);
+	assert(a.m_a[5] == b.m_a5);
+}
+
+struct Array4 {
+	int8_t m_a : 4 [3];
+	int8_t m_z : 4;
+}
+
+struct Fields4 {
+	int8_t m_a0 : 4;
+	int8_t m_a1 : 4;
+	int8_t m_a2 : 4;
+	int8_t m_z : 4;
+}
+
+void test4() {
+	Array4 a;
+	Fields4 b;
+	assert(sizeof(a) == sizeof(b));
+
+	a.m_a[0] = b.m_a0 = (int8_t)3;
+	a.m_a[1] = b.m_a1 = (int8_t)8;
+	a.m_a[2] = b.m_a2 = (int8_t)13;
+	a.m_z = b.m_z = 1;
+
+	assert(memcmp(&a, &b, sizeof(a)) == 0);
+	assert(a.m_a[0] == b.m_a0);
+	assert(a.m_a[1] == b.m_a1);
+	assert(a.m_a[2] == b.m_a2);
+}
+
+struct Array5 {
+	uint64_t m_x : 60;
+	uint64_t m_a : 64 [2];
+	uint64_t m_z : 1;
+}
+
+struct Fields5 {
+	uint64_t m_x : 60;
+	uint64_t m_a0 : 64;
+	uint64_t m_a1 : 64;
+	uint64_t m_z : 1;
+}
+
+void test5() {
+	Array5 a;
+	Fields5 b;
+	assert(sizeof(a) == sizeof(b));
+
+	a.m_a[0] = b.m_a0 = (uint64_t)3;
+	a.m_a[1] = b.m_a1 = (uint64_t)8;
+	a.m_z = b.m_z = 1;
+
+	assert(memcmp(&a, &b, sizeof(a)) == 0);
+	assert(a.m_a[0] == b.m_a0);
+	assert(a.m_a[1] == b.m_a1);
+}
+
+int main() {
+	test0();
+	test1();
+	test2();
+	test3();
+	test4();
+	test5();
+	return 0;
+}
+
+//..............................................................................

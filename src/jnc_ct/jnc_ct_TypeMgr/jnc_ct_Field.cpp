@@ -12,6 +12,7 @@
 #include "pch.h"
 #include "jnc_ct_Field.h"
 #include "jnc_ct_Module.h"
+#include "jnc_ct_ParseContext.h"
 
 namespace jnc {
 namespace ct {
@@ -23,9 +24,10 @@ Field::getDataPtrType(
 	TypeKind typeKind,
 	uint_t flags
 ) {
-	ASSERT(!m_bitCount == !(flags & PtrTypeFlag_BitField));
+	bool isBitField = m_bitCount && !isBitArray(); // bit arrays are accessed via pointers to the first unit
+	ASSERT(isBitField == ((flags & PtrTypeFlag_BitField) != 0));
 
-	return m_bitCount ?
+	return isBitField ?
 		m_module->m_typeMgr.getDataPtrType(
 			m_type,
 			m_bitOffset,
@@ -38,6 +40,67 @@ Field::getDataPtrType(
 			typeKind,
 			flags
 		);
+}
+
+bool
+Field::prepareBitField() {
+	if (!(m_type->getTypeKindFlags() & TypeKindFlag_Integer))
+		return err::fail("bit field can only be applied to integer type");
+
+	if (m_bitCount > m_type->getSize() * 8)
+		return err::fail("type of bit field too small for number of bits");
+
+	if (!isBitArray()) {
+		m_ptrTypeFlags |= PtrTypeFlag_BitField;
+		return true;
+	}
+
+	ParseContext parseContext(ParseContextKind_Expression, m_module, m_parentUnit, m_parentNamespace);
+	int64_t value = 0;
+
+	Value prevThisValue = m_module->m_functionMgr.overrideThisValue(Value());
+	bool result = m_module->m_operatorMgr.parseConstIntegerExpression(&m_bitArrayElementCountInitializer, &value);
+	m_module->m_functionMgr.overrideThisValue(prevThisValue);
+
+	if (!result)
+		return false;
+
+	if (value <= 0 || (uint64_t)value > (size_t)-1 / 64)
+		return err::fail("invalid bit field array size '%lld'", value);
+
+	m_bitArrayElementCount = (size_t)value;
+	return true;
+}
+
+void
+Field::layoutBitArray() {
+	ASSERT(isBitArray() && m_bitArrayElementCount);
+
+	size_t baseBitCount = m_type->getSize() * 8;
+	size_t bitOffset = (m_ptrTypeFlags & PtrTypeFlag_BigEndian) ? baseBitCount - m_bitOffset - m_bitCount : m_bitOffset;
+	size_t firstUnitElementCount = (baseBitCount - bitOffset) / m_bitCount;
+	size_t unitElementCount = baseBitCount / m_bitCount;
+
+	m_bitArrayUnitCount = m_bitArrayElementCount <= firstUnitElementCount ? 1 :
+		1 + (m_bitArrayElementCount - firstUnitElementCount + unitElementCount - 1) / unitElementCount;
+}
+
+uint_t
+Field::getLastBitOffset() {
+	if (!isBitArray())
+		return m_bitOffset;
+
+	size_t baseBitCount = m_type->getSize() * 8;
+	bool isBigEndian = (m_ptrTypeFlags & PtrTypeFlag_BigEndian) != 0;
+	size_t bitOffset = isBigEndian ? baseBitCount - m_bitOffset - m_bitCount : m_bitOffset;
+	size_t firstUnitElementCount = (baseBitCount - bitOffset) / m_bitCount;
+
+	if (m_bitArrayElementCount <= firstUnitElementCount)
+		bitOffset += (m_bitArrayElementCount - 1) * m_bitCount;
+	else
+		bitOffset = (m_bitArrayElementCount - firstUnitElementCount - 1) % (baseBitCount / m_bitCount) * m_bitCount;
+
+	return isBigEndian ? baseBitCount - bitOffset - m_bitCount : bitOffset;
 }
 
 sl::StringRef

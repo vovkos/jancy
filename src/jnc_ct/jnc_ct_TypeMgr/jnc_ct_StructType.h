@@ -48,7 +48,9 @@ protected:
 	size_t m_laidOutFieldCount;
 
 	sl::Array<llvm::Type*> m_llvmFieldTypeArray;
-	Field* m_lastBitField;
+	Type* m_lastBitFieldType;
+	uint_t m_lastBitOffset;
+	uint_t m_lastBitCount;
 	DerivableType* m_adapterOriginType;
 	size_t m_dynamicLayoutStructSectionId;
 
@@ -155,7 +157,9 @@ StructType::StructType() {
 	m_fieldAlignment = PragmaDefault_Alignment;
 	m_fieldSize = 0;
 	m_laidOutFieldCount = 0;
-	m_lastBitField = NULL;
+	m_lastBitFieldType = NULL;
+	m_lastBitOffset = 0;
+	m_lastBitCount = 0;
 	m_adapterOriginType = NULL;
 	m_dynamicLayoutStructSectionId = -1;
 }

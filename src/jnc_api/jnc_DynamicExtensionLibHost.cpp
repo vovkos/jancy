@@ -164,6 +164,7 @@ static jnc_FieldFuncTable g_fieldFuncTable = {
 	jnc_Field_getBitCount,
 	jnc_Field_getPtrTypeFlags,
 	jnc_Field_getOffset,
+	jnc_Field_getBitArrayElementCount,
 };
 
 static jnc_DerivableTypeFuncTable g_derivableTypeFuncTable = {

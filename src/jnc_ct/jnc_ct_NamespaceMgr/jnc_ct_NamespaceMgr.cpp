@@ -25,6 +25,8 @@
 #include "jnc_DataPtr.jnc.cpp"
 ;static char g_jnc_ptrTraitsSrc[] =
 #include "jnc_PtrTraits.jnc.cpp"
+;static char g_jnc_bitArraySrc[] =
+#include "jnc_BitArray.jnc.cpp"
 ;static char g_jnc_dynamicLayoutSrc[] =
 #include "jnc_DynamicLayout.jnc.cpp"
 ;static char g_jnc_dynamicLayoutSectionSrc[] =
@@ -116,6 +118,7 @@ NamespaceMgr::addStdItems() {
 	LazyImport* gcImport = m_module->m_importMgr.createLazyImport(coreLib, "jnc_gc.jnc", g_jnc_gcSrc);
 	LazyImport* dataPtrImport = m_module->m_importMgr.createLazyImport(coreLib, "jnc_DataPtr.jnc", g_jnc_dataPtrSrc);
 	LazyImport* ptrTraitsImport = m_module->m_importMgr.createLazyImport(coreLib, "jnc_PtrTraits.jnc", g_jnc_ptrTraitsSrc);
+	LazyImport* bitArrayImport = m_module->m_importMgr.createLazyImport(coreLib, "jnc_BitArray.jnc", g_jnc_bitArraySrc);
 	LazyImport* dynamicLayoutImport = m_module->m_importMgr.createLazyImport(coreLib, "jnc_DynamicLayout.jnc", g_jnc_dynamicLayoutSrc);
 	LazyImport* dynamicLayoutSectionImport = m_module->m_importMgr.createLazyImport(coreLib, "jnc_DynamicLayoutSection.jnc", g_jnc_dynamicLayoutSectionSrc);
 	LazyImport* dynamicLibImport = m_module->m_importMgr.createLazyImport(coreLib, "jnc_DynamicLib.jnc", g_jnc_dynamicLibSrc);
@@ -162,6 +165,10 @@ NamespaceMgr::addStdItems() {
 		jncNspace->addItem("getDataPtrLeftRadius", dataPtrImport) &&
 		jncNspace->addItem("getDataPtrRightRadius", dataPtrImport) &&
 		jncNspace->addItem("PtrTraits", ptrTraitsImport) &&
+		jncNspace->addItem("BitArrayPos", bitArrayImport) &&
+		jncNspace->addItem("getBitArrayPos", bitArrayImport) &&
+		jncNspace->addItem("g_constBitArray", bitArrayImport) &&
+		jncNspace->addItem("g_bitArray", bitArrayImport) &&
 		jncNspace->addItem("Scheduler", schedulerImport) &&
 		jncNspace->addItem("RegexExecResult", regexImport) &&
 		jncNspace->addItem("RegexExecFlags", regexImport) &&

@@ -86,24 +86,27 @@ Cast_Struct::llvmCast(
 		BaseTypeCoord coord;
 		result = srcStructType->findBaseTypeTraverse(type, &coord);
 		if (result) {
-			if (srcStructType->getStructTypeKind() != StructTypeKind_Adapter)
+			Value structValue = opValue;
+			if (srcStructType->isAdapter()) { // LLVM type of an adapter may be nested differently
+				Type* baseType = srcStructType->getBaseTypeArray()[0]->getType();
+				Value tmpValue;
+				Value tmpValue2;
+				m_module->m_llvmIrBuilder.createAlloca(baseType, NULL, &tmpValue);
+				m_module->m_llvmIrBuilder.createBitCast(tmpValue, srcStructType->getDataPtrType(DataPtrKind_Thin), &tmpValue2);
+				m_module->m_llvmIrBuilder.createStore(opValue, tmpValue2);
+				m_module->m_llvmIrBuilder.createLoad(tmpValue, baseType, &structValue);
+			}
+
+			if (coord.m_llvmIndexArray.isEmpty())
+				*resultValue = structValue;
+			else
 				m_module->m_llvmIrBuilder.createExtractValue(
-					opValue,
+					structValue,
 					coord.m_llvmIndexArray,
 					coord.m_llvmIndexArray.getCount(),
 					type,
 					resultValue
 				);
-			else { // bitcast adapter struct
-				ASSERT(coord.m_offset == 0);
-
-				Value tmpValue;
-				Value tmpValue2;
-				m_module->m_llvmIrBuilder.createAlloca(type, NULL, &tmpValue);
-				m_module->m_llvmIrBuilder.createBitCast(tmpValue, srcStructType->getDataPtrType(DataPtrKind_Thin), &tmpValue2);
-				m_module->m_llvmIrBuilder.createStore(opValue, tmpValue2);
-				m_module->m_llvmIrBuilder.createLoad(tmpValue, type, resultValue);
-			}
 
 			return true;
 		}

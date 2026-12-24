@@ -748,6 +748,10 @@ uint_t
 jnc_Field_GetBitCountFunc(jnc_Field* field);
 
 typedef
+size_t
+jnc_Field_GetBitArrayElementCountFunc(jnc_Field* field);
+
+typedef
 uint_t
 jnc_Field_GetPtrTypeFlagsFunc(jnc_Field* field);
 
@@ -764,6 +768,7 @@ struct jnc_FieldFuncTable {
 	jnc_Field_GetBitCountFunc* m_getBitCountFunc;
 	jnc_Field_GetPtrTypeFlagsFunc* m_getPtrTypeFlagsFunc;
 	jnc_Field_GetOffsetFunc* m_getOffsetFunc;
+	jnc_Field_GetBitArrayElementCountFunc* m_getBitArrayElementCountFunc;
 };
 
 //..............................................................................

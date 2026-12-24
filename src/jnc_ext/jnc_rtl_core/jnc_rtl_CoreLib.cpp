@@ -34,6 +34,8 @@
 #include "jnc_DataPtr.jnc.cpp"
 ;static char g_jnc_ptrTraitsSrc[] =
 #include "jnc_PtrTraits.jnc.cpp"
+;static char g_jnc_bitArraySrc[] =
+#include "jnc_BitArray.jnc.cpp"
 ;static char g_jnc_dynamicLibSrc[] =
 #include "jnc_DynamicLib.jnc.cpp"
 ;static char g_jnc_promiseSrc[] =
@@ -1048,6 +1050,7 @@ JNC_BEGIN_LIB_SOURCE_FILE_TABLE(jnc_CoreLib)
 	JNC_LIB_SOURCE_FILE("jnc_gc.jnc",            g_jnc_gcSrc)
 	JNC_LIB_SOURCE_FILE("jnc_DataPtr.jnc",       g_jnc_dataPtrSrc)
 	JNC_LIB_SOURCE_FILE("jnc_PtrTraits.jnc",     g_jnc_ptrTraitsSrc)
+	JNC_LIB_SOURCE_FILE("jnc_BitArray.jnc",      g_jnc_bitArraySrc)
 	JNC_LIB_SOURCE_FILE("jnc_DynamicLib.jnc",    g_jnc_dynamicLibSrc)
 	JNC_LIB_SOURCE_FILE("jnc_DynamicLayout.jnc", g_jnc_dynamicLayoutSrc)
 	JNC_LIB_SOURCE_FILE("jnc_DynamicLayoutSection.jnc", g_jnc_dynamicLayoutSectionSrc)

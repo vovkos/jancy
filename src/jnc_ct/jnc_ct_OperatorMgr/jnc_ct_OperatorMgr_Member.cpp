@@ -511,7 +511,10 @@ OperatorMgr::getNamedTypeMember(
 
 		return
 			getField(opValue, namedType, (Field*)member, &coord, resultValue) &&
-			finalizeMemberOperator(opValue, (Field*)member, namedType, resultValue);
+			finalizeMemberOperator(opValue, (Field*)member, namedType, resultValue) && (
+				!((Field*)member)->isBitArray() ||
+				getBitArrayProperty(*resultValue, (Field*)member, resultValue)
+			);
 
 	case ModuleItemKind_Variable:
 		result = resultValue->trySetVariable((Variable*)member);
@@ -658,6 +661,20 @@ OperatorMgr::memberOperator(
 	size_t index,
 	Value* resultValue
 ) {
+	Type* rawType = rawOpValue.getType();
+	if (rawType->getTypeKind() == TypeKind_PropertyRef) {
+		Closure* closure = rawOpValue.getClosure();
+		size_t closureArgCount = closure ? closure->getArgValueList()->getCount() : 0;
+		PropertyType* propertyType = ((PropertyPtrType*)rawType)->getTargetType();
+		if (closureArgCount < propertyType->getGetterType()->getArgArray().getCount()) // still needs an index
+			return binaryOperator(
+				BinOpKind_Idx,
+				rawOpValue,
+				Value(index, m_module->m_typeMgr.getPrimitiveType(TypeKind_SizeT)),
+				resultValue
+			);
+	}
+
 	Value opValue;
 
 	bool result = prepareOperand(
@@ -692,11 +709,11 @@ OperatorMgr::memberOperator(
 
 		case TypeKind_Struct:
 			field = ((StructType*)type)->getFieldByIndex(index);
-			return field && getStructField(opValue, (StructType*)type, field, NULL, resultValue);
+			break;
 
 		case TypeKind_Union:
 			field = ((UnionType*)type)->getFieldByIndex(index);
-			return field && getUnionField(opValue, field, resultValue);
+			break;
 
 		case TypeKind_Variant:
 			return getVariantMember(opValue, index, resultValue);
@@ -705,15 +722,24 @@ OperatorMgr::memberOperator(
 			return err::fail("indexed member operator cannot be applied to '%s'", type->getTypeString().sz());
 		}
 
+		break;
+
 	case TypeKind_ClassPtr:
 	case TypeKind_ClassRef:
 		type = ((ClassPtrType*)type)->getTargetType();
 		field = ((ClassType*)type)->getFieldByIndex(index);
-		return field && getClassField(opValue, (ClassType*)type, field, NULL, resultValue);
+		break;
 
 	default:
 		return err::fail("indexed member operator cannot be applied to '%s'", type->getTypeString().sz());
 	}
+
+	return
+		field &&
+		getField(opValue, type, field, NULL, resultValue) && (
+			!field->isBitArray() ||
+			getBitArrayProperty(*resultValue, field, resultValue)
+		);
 }
 
 bool

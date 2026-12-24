@@ -1,0 +1,152 @@
+//..............................................................................
+//
+// bit field arrays: access, initializers, unions, reflection
+//
+
+//..............................................................................
+
+enum {
+	Count = 4,
+}
+
+enum E: uint8_t {
+	A,
+	B,
+	C,
+	D,
+}
+
+struct S {
+	uint8_t m_a : 3;
+	uint8_t m_b : 1 [Count * 5];
+	uint8_t m_c : 1;
+	uint8_t m_d;
+}
+
+struct Init {
+	E m_e : 2 [5] = { E.A, E.B, E.C, E.D, E.B };
+	bool m_b : 1 [4] = { true, false, true, true };
+	int const m_i : 5 [7] = { -1, 2, -3 };
+}
+
+class Class {
+	uint16_t bigendian m_f : 3 [9] = { 1, 2, 3 };
+
+	construct() {
+		m_f[8] = 5;
+		assert(sizeof(m_f) == 4 && countof(m_f) == 9);
+	}
+
+	int getSum() const {
+		int sum = 0;
+		for (size_t i = 0; i < countof(m_f); i++)
+			sum += m_f[i];
+
+		return sum;
+	}
+}
+
+union Union {
+	uint8_t m_bits : 1 [20];
+	uint8_t m_bytes[2];
+	uint16_t bigendian m_nibbles : 4 [4];
+
+	struct {
+		uint8_t m_lo : 4;
+		uint8_t m_hi : 2 [2];
+	}
+}
+
+size_t getBitCount(S const* p) {
+	size_t count = 0;
+	for (size_t i = 0; i < countof(p.m_b); i++)
+		if (p.m_b[i])
+			count++;
+
+	return count;
+}
+
+void testAccess() {
+	assert(sizeof(S) == 4 && sizeof(S.m_b) == 3 && countof(S.m_b) == 20);
+	assert(offsetof(S.m_b) == 0 && offsetof(S.m_c) == 2 && offsetof(S.m_d) == 3);
+
+	S s[2];
+	size_t i = 1;
+	s[i].m_a = 5;
+	s[i].m_b[0] = 1;
+	s[i].m_b[i + 4]++;
+	s[i].m_b[6] ^= 1;
+	s[i].m_b[19] = 1;
+	s[i].m_c = 1;
+
+	uint8_t const* p = (uint8_t const*)&s[1];
+	assert(p[0] == 0x0d && p[1] == 0x03 && p[2] == 0xc0 && p[3] == 0);
+	assert(getBitCount(&s[1]) == 4 && getBitCount(&s[0]) == 0);
+
+	S const thin* thinPtr = &s[1];
+	assert(thinPtr.m_b[19] && !thinPtr.m_b[18]);
+}
+
+void testInitializers() {
+	S s = { 1, { 1, 0, 1 }, 1, 7 };
+	assert(s.m_a == 1 && s.m_b[0] == 1 && s.m_b[1] == 0 && s.m_b[2] == 1 && s.m_c == 1 && s.m_d == 7);
+
+	S t = { m_b = { 0, 1 }, m_d = 2 };
+	assert(t.m_b[0] == 0 && t.m_b[1] == 1 && t.m_d == 2);
+
+	Init i;
+	assert(i.m_e[0] == E.A && i.m_e[1] == E.B && i.m_e[2] == E.C && i.m_e[3] == E.D && i.m_e[4] == E.B);
+	assert(i.m_b[0] && !i.m_b[1] && i.m_b[2] && i.m_b[3]);
+	assert(i.m_i[0] == -1 && i.m_i[1] == 2 && i.m_i[2] == -3 && i.m_i[3] == 0);
+
+	Class c;
+	assert(c.getSum() == 11);
+}
+
+void testUnion() {
+	Union u;
+	u.m_bits[0] = 1;
+	u.m_bits[9] = 1;
+	u.m_bits[19] = 1;
+	assert(sizeof(Union) == 4 && u.m_bytes[0] == 1 && u.m_bytes[1] == 2);
+	assert(u.m_nibbles[0] == 0 && u.m_nibbles[1] == 1 && u.m_nibbles[2] == 0 && u.m_nibbles[3] == 2);
+
+	u.m_hi[1] = 3;
+	assert(u.m_bytes[0] == 0xc1);
+}
+
+void testRange() {
+	bool isCaught = false;
+
+	try {
+		char buffer[1];
+		S* p = (S*)buffer;
+		p.m_b[12] = 1;
+	catch:
+		isCaught = true;
+	}
+
+	assert(isCaught);
+}
+
+void testReflection() {
+	S s;
+	s.m_b[1] = s.m_b[19] = 1;
+
+	jnc.StructType* type = typeof(S);
+	jnc.Field* field = type.m_fieldArray[1];
+	assert(field.m_bitCount == 1 && field.m_bitArrayElementCount == 20);
+	assert(field.getValueString((char const*)&s + field.m_offset) == "{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 }");
+	assert(type.m_fieldArray[0].m_bitArrayElementCount == 0);
+}
+
+int main() {
+	testAccess();
+	testInitializers();
+	testUnion();
+	testRange();
+	testReflection();
+	return 0;
+}
+
+//..............................................................................

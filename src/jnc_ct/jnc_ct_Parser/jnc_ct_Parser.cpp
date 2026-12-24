@@ -1309,6 +1309,9 @@ Parser::declareTypedef(
 	)
 		return err::fail("invalid typedef declarator");
 
+	if (declarator->getBitCount())
+		return err::fail("bit fields are not applicable here");
+
 	Namespace* nspace = m_module->m_namespaceMgr.getCurrentNamespace();
 	const sl::StringRef& name = declarator->getSimpleName();
 	FindModuleItemResult findResult = nspace->findDirectChildItem(name);
@@ -2039,6 +2042,7 @@ Parser::declareData(
 
 	const sl::StringRef& name = declarator->getSimpleName();
 	size_t bitCount = declarator->getBitCount();
+	bool isBitArray = !declarator->m_bitArrayElementCountInitializer.isEmpty();
 	sl::List<Token>* constructor = &declarator->m_constructor;
 	sl::List<Token>* initializer = &declarator->m_initializer;
 
@@ -2150,6 +2154,9 @@ Parser::declareData(
 		Scope* layoutScope = m_module->m_namespaceMgr.findDynamicLayoutScope();
 		if (!layoutScope)
 			return err::fail("dynamic fields are only allowed inside dynamic layouts");
+
+		if (isBitArray)
+			return err::fail("bit field arrays are not supported in dynamic layouts yet");
 
 		DynamicLayoutStmt* stmt = layoutScope->m_dynamicLayoutStmt;
 
@@ -2375,9 +2382,15 @@ Parser::declareData(
 		ModuleItem* dataItem = NULL;
 
 		if (storageKind == StorageKind_Member) {
+			if (isBitArray && (ptrTypeFlags & (PtrTypeFlag_AutoGet | PtrTypeFlag_Bindable)))
+				return err::fail("bit field array cannot be '%s'", getPtrTypeFlagString(ptrTypeFlags & (PtrTypeFlag_AutoGet | PtrTypeFlag_Bindable)).sz());
+
 			Field* field = prop->createField(name, type, bitCount, ptrTypeFlags, constructor, initializer);
 			if (!field)
 				return false;
+
+			if (isBitArray)
+				field->setBitArray(&declarator->m_bitArrayElementCountInitializer);
 
 			assignDeclarationAttributes(field, field, declarator);
 
@@ -2537,6 +2550,9 @@ Parser::declareData(
 		if (!field)
 			return false;
 
+		if (isBitArray)
+			field->setBitArray(&declarator->m_bitArrayElementCountInitializer);
+
 		m_storageKind = storageKind;
 		assignDeclarationAttributes(field, field, declarator);
 	}
@@ -2552,6 +2568,9 @@ Parser::createFormalArg(
 	Namespace* nspace = m_module->m_namespaceMgr.getCurrentNamespace();
 	uint_t ptrTypeFlags = 0;
 	Type* type;
+
+	if (declarator->getBitCount())
+		return err::fail<FunctionArg*>(NULL, "bit fields are not applicable here");
 
 	if (nspace->getNamespaceKind() == NamespaceKind_TemplateDeclaration) {
 		type = m_module->m_typeMgr.createTemplateDeclType(declarator);
@@ -3175,6 +3194,7 @@ Parser::lookupIdentifier(
 			if (!result)
 				return false;
 
+			size_t baseOffset = coord.m_offset;
 			result = m_module->m_operatorMgr.getField(thisValue, field, &coord, value);
 			if (!result)
 				return false;
@@ -3185,6 +3205,17 @@ Parser::lookupIdentifier(
 				m_module->m_namespaceMgr.getCurrentNamespace(),
 				value
 			);
+
+			if (field->isBitArray()) {
+				if (m_module->m_controlFlowMgr.isEmissionLocked()) { // sizeof/countof/offsetof/typeof
+					value->setField(field, baseOffset);
+					break;
+				}
+
+				result = m_module->m_operatorMgr.getBitArrayProperty(*value, field, value);
+				if (!result)
+					return false;
+			}
 
 			break;
 		}

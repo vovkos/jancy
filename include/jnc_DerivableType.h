@@ -43,6 +43,7 @@
 enum jnc_FieldFlag {
 	jnc_FieldFlag_LayoutReady                     = 0x0100,
 	jnc_FieldFlag_SpillDynamicLayoutStructSection = 0x0200, // accessing it spills the pending dylayout struct section
+	jnc_FieldFlag_BitArray                        = 0x0400,
 };
 
 typedef enum jnc_FieldFlag jnc_FieldFlag;
@@ -101,6 +102,10 @@ uint_t
 jnc_Field_getBitCount(jnc_Field* field);
 
 JNC_EXTERN_C
+size_t
+jnc_Field_getBitArrayElementCount(jnc_Field* field);
+
+JNC_EXTERN_C
 uint_t
 jnc_Field_getPtrTypeFlags(jnc_Field* field);
 
@@ -126,6 +131,11 @@ struct jnc_Field: jnc_ModuleItem {
 	uint_t
 	getBitCount() {
 		return jnc_Field_getBitCount(this);
+	}
+
+	size_t
+	getBitArrayElementCount() {
+		return jnc_Field_getBitArrayElementCount(this);
 	}
 
 	uint_t
@@ -366,7 +376,8 @@ typedef jnc_FieldFlag FieldFlag;
 
 const FieldFlag
 	FieldFlag_LayoutReady                     = jnc_FieldFlag_LayoutReady,
-	FieldFlag_SpillDynamicLayoutStructSection = jnc_FieldFlag_SpillDynamicLayoutStructSection;
+	FieldFlag_SpillDynamicLayoutStructSection = jnc_FieldFlag_SpillDynamicLayoutStructSection,
+	FieldFlag_BitArray                        = jnc_FieldFlag_BitArray;
 
 //..............................................................................
 

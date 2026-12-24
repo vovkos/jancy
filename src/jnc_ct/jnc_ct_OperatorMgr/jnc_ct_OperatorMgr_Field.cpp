@@ -258,20 +258,33 @@ OperatorMgr::getStructField(
 		return true;
 	}
 
+	bool isAdapter = containerType->isAdapter();
+	if (isAdapter) // LLVM type of an adapter may be nested differently
+		containerType = containerType->getBaseTypeArray()[0]->getType();
+
 	if (!(opValue.getType()->getTypeKindFlags() & TypeKindFlag_DataPtr)) {
 		if (!coord->m_unionCoordArray.isEmpty())
 			return err::fail("union member operator on registers is not implemented yet");
 
-		if (!m_module->hasCodeGen())
+		if (!m_module->hasCodeGen()) {
 			resultValue->setType(field->getType());
-		else
-			m_module->m_llvmIrBuilder.createExtractValue(
-				opValue,
-				coord->m_llvmIndexArray,
-				coord->m_llvmIndexArray.getCount(),
-				field->getType(),
-				resultValue
-			);
+			return true;
+		}
+
+		Value structValue = opValue;
+		if (isAdapter) {
+			bool result = castOperator(&structValue, containerType);
+			if (!result)
+				return false;
+		}
+
+		m_module->m_llvmIrBuilder.createExtractValue(
+			structValue,
+			coord->m_llvmIndexArray,
+			coord->m_llvmIndexArray.getCount(),
+			field->getType(),
+			resultValue
+		);
 
 		return true;
 	}
@@ -289,20 +302,20 @@ OperatorMgr::getStructField(
 
 	coord->m_llvmIndexArray.insert(0, 0);
 
+	Value ptrValue = opValue;
+	if (ptrKind == DataPtrKind_Normal)
+		m_module->m_llvmIrBuilder.createExtractValue(opValue, 0, NULL, &ptrValue);
+
+	if (ptrKind == DataPtrKind_Normal || isAdapter)
+		m_module->m_llvmIrBuilder.createBitCast(ptrValue, containerType->getDataPtrType(DataPtrKind_Thin), &ptrValue);
+
 	if (ptrKind == DataPtrKind_Thin) {
 		resultType = field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags);
-		getFieldPtrImpl(opValue, containerType, coord, resultType, resultValue);
+		getFieldPtrImpl(ptrValue, containerType, coord, resultType, resultValue);
 		return true;
 	}
 
-	Value ptrValue;
-	if (ptrKind == DataPtrKind_Lean)
-		getFieldPtrImpl(opValue, containerType, coord, NULL, &ptrValue);
-	else {
-		m_module->m_llvmIrBuilder.createExtractValue(opValue, 0, NULL, &ptrValue);
-		m_module->m_llvmIrBuilder.createBitCast(ptrValue, opType->getTargetType()->getDataPtrType(DataPtrKind_Thin), &ptrValue);
-		getFieldPtrImpl(ptrValue, containerType, coord, NULL, &ptrValue);
-	}
+	getFieldPtrImpl(ptrValue, containerType, coord, NULL, &ptrValue);
 
 	if (opType->getTargetType()->getFlags() & TypeFlag_Pod) {
 		resultType = field->getDataPtrType(
@@ -327,10 +340,63 @@ OperatorMgr::getStructField(
 			resultType,
 			opValue,
 			ptrValue,
-			field->getType()->getSize()
+			field->getStorageSize()
 		);
 	}
 
+	return true;
+}
+
+bool
+OperatorMgr::getBitArrayProperty(
+	const Value& opValue,
+	Field* field,
+	Value* resultValue
+) {
+	ASSERT(field->isBitArray());
+
+	if (opValue.getType()->getTypeKind() != TypeKind_DataRef)
+		return err::fail("indexing register-based bit field arrays is not supported yet");
+
+	Type* type = field->getType();
+	Type* unitType = getBitFieldUnitType(type);
+	uint_t ptrTypeFlags = opValue.getType()->getFlags() & PtrTypeFlag_All;
+
+	Value ptrValue;
+	ptrValue.overrideType(opValue, unitType->getDataPtrType(ptrTypeFlags));
+
+	bool isConst = (ptrTypeFlags & PtrTypeFlag_ConstKindMask) != 0;
+	bool isThin = ((DataPtrType*)opValue.getType())->getPtrKind() == DataPtrKind_Thin;
+
+	Type* argTypeArray[] = {
+		type,
+		unitType->getDataPtrType(
+			(ptrTypeFlags & (PtrTypeFlag_Volatile | PtrTypeFlag_BigEndian)) |
+			(isConst ? ConstKind_Const : ConstKind_None) |
+			(isThin ? DataPtrKind_Thin : DataPtrKind_Normal)
+		)
+	};
+
+	Namespace* jncNspace = m_module->m_namespaceMgr.getStdNamespace(StdNamespace_Jnc);
+	FindModuleItemResult findResult = jncNspace->findDirectChildItem(isConst ? "g_constBitArray" : "g_bitArray");
+	if (!findResult.m_result)
+		return false;
+
+	ASSERT(findResult.m_item && findResult.m_item->getItemKind() == ModuleItemKind_Template);
+	ModuleItem* prop = ((Template*)findResult.m_item)->instantiate(sl::ArrayRef<Type*>(argTypeArray, countof(argTypeArray)));
+	if (!prop)
+		return false;
+
+	ASSERT(prop->getItemKind() == ModuleItemKind_Property);
+	bool result = resultValue->trySetProperty((Property*)prop);
+	if (!result)
+		return false;
+
+	Type* sizeType = m_module->m_typeMgr.getPrimitiveType(TypeKind_SizeT);
+	Closure* closure = resultValue->createClosure();
+	closure->append(ptrValue);
+	closure->append(Value(field->getBitOffset(), sizeType));
+	closure->append(Value(field->getBitCount(), sizeType));
 	return true;
 }
 
@@ -456,7 +522,7 @@ OperatorMgr::getClassField(
 			ptrType,
 			opValue,
 			ptrValue,
-			field->getType()->getSize()
+			field->getStorageSize()
 		);
 	}
 

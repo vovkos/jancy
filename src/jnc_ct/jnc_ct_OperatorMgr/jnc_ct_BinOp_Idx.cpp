@@ -259,10 +259,11 @@ BinOp_Idx::propertyIndexOperator(
 			m_module->m_operatorMgr.binaryOperator(BinOpKind_Idx, opValue1, rawOpValue2, resultValue);
 	}
 
+	rc::Ptr<Closure> prevClosure = closure; // resultValue may be the same as rawOpValue1
 	*resultValue = rawOpValue1;
-
-	if (!closure)
-		closure = resultValue->createClosure();
+	closure = resultValue->createClosure(); // the original must stay intact -- it can be indexed again
+	if (prevClosure)
+		closure->copy(prevClosure);
 
 	closure->getArgValueList()->insertTail(rawOpValue2);
 	return true;
