@@ -174,7 +174,14 @@ VariableMgr::allocateVariable(Variable* variable) {
 	if (!result)
 		return false;
 
-	bool isClassType = variable->m_type->getTypeKind() == TypeKind_Class;
+	TypeKind typeKind = variable->m_type->getTypeKind();
+	if (typeKind == TypeKind_Function || typeKind == TypeKind_Property) { // via a typedef
+		err::setError("variable cannot be '%s'", variable->m_type->getTypeString().sz());
+		variable->pushSrcPosError();
+		return false;
+	}
+
+	bool isClassType = typeKind == TypeKind_Class;
 	if (isClassType) {
 		result = ((ClassType*)variable->m_type)->ensureCreatable();
 		if (!result)

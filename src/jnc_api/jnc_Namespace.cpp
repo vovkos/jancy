@@ -31,7 +31,6 @@ jnc_getNamespaceKindString(jnc_NamespaceKind namespaceKind) {
 		"named-type",                // jnc_NamespaceKind_Type,
 		"extension-namespace",       // jnc_NamespaceKind_Extension,
 		"property",                  // jnc_NamespaceKind_Property,
-		"property-template",         // jnc_NamespaceKind_PropertyTemplate,
 		"library",                   // jnc_NamespaceKind_DynamicLib,
 		"template-declaration",      // jnc_NamespaceKind_TemplateDeclaration,
 		"template-instantiation",    // jnc_NamespaceKind_TemplateInstantiation,

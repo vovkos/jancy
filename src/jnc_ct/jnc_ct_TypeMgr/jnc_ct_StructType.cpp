@@ -308,7 +308,14 @@ StructType::layoutField(Field* field) {
 	if (!result)
 		return false;
 
-	if (m_structTypeKind != StructTypeKind_IfaceStruct && field->m_type->getTypeKind() == TypeKind_Class) {
+	TypeKind typeKind = field->m_type->getTypeKind();
+	if (typeKind == TypeKind_Function || typeKind == TypeKind_Property) { // via a typedef
+		err::setError("field cannot be '%s'", field->m_type->getTypeString().sz());
+		field->pushSrcPosError();
+		return false;
+	}
+
+	if (m_structTypeKind != StructTypeKind_IfaceStruct && typeKind == TypeKind_Class) {
 		err::setError("class '%s' cannot be a struct member", field->m_type->getTypeString().sz());
 		field->pushSrcPosError();
 		return false;

@@ -175,6 +175,32 @@ PropertyType::deduceTemplateArgs(
 	);
 }
 
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+bool
+checkPropertyAccessorTypes(
+	FunctionType* getterType,
+	const FunctionTypeOverload& setterType
+) {
+	const sl::RcArray<FunctionArg*>& getterArgArray = getterType->getShortType()->getArgArray();
+	size_t count = setterType.getOverloadCount();
+	for (size_t i = 0; i < count; i++) {
+		const sl::RcArray<FunctionArg*>& setterArgArray = setterType.getOverload(i)->getShortType()->getArgArray();
+		if (setterArgArray.isEmpty())
+			return err::fail("'set' must have at least one argument");
+
+		size_t count = getterArgArray.getCount();
+		if (setterArgArray.getCount() != count + 1)
+			return err::fail("index argument count mismatch in property accessors");
+
+		for (size_t i = 0; i < count; i++)
+			if (!setterArgArray[i]->getType()->isEqual(getterArgArray[i]->getType()))
+				return err::fail("index argument type mismatch in property accessors");
+	}
+
+	return true;
+}
+
 //..............................................................................
 
 } // namespace ct

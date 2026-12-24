@@ -31,7 +31,6 @@ enum ModuleItemKind {
 	FunctionArg,
 	FunctionOverload,
 	Property,
-	PropertyTemplate,
 	EnumConst,
 	Field,
 	BaseTypeSlot,

@@ -48,7 +48,11 @@ special_void_method_declarator
 			}
 		function_suffix<&$.m_declarator>
 		this_modifier_suffix<&$.m_declarator>*
-		special_void_method_declarator_terminator<&$.m_declarator>
+	;
+
+special_void_method_declaration
+	:	special_void_method_declarator
+		special_void_method_declarator_terminator<&$1.m_declarator>
 	;
 
 special_void_method_declarator_terminator<Declarator* $declarator>

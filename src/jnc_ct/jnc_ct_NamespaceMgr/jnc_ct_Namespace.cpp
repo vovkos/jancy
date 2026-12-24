@@ -90,15 +90,6 @@ addOrphanToProperty(
 }
 
 bool
-addOrphanToPropertyTemplate(
-	ModuleItem* item,
-	Orphan* orphan
-) {
-	((PropertyTemplate*)item)->addOrphan(orphan);
-	return true;
-}
-
-bool
 addOrphanToTemplate(
 	ModuleItem* item,
 	Orphan* orphan
@@ -122,28 +113,27 @@ Namespace::resolveOrphans() {
 	);
 
 	static AdoptOrphanFunc* addOrphanFuncTable[ModuleItemKind__Count] = {
-		addOrphanFail,               // ModuleItemKind_Undefined = 0,
-		addOrphanToNamespace,        // ModuleItemKind_Namespace,
-		addOrphanFail,               // ModuleItemKind_Scope,
-		addOrphanFail,               // ModuleItemKind_Attribute,
-		addOrphanFail,               // ModuleItemKind_AttributeBlock,
-		addOrphanToType,             // ModuleItemKind_Type,
-		addOrphanToTypedef,          // ModuleItemKind_Typedef,
-		addOrphanFail,               // ModuleItemKind_Alias,
-		addOrphanFail,               // ModuleItemKind_Const,
-		addOrphanFail,               // ModuleItemKind_Variable,
-		addOrphanFail,               // ModuleItemKind_Function,
-		addOrphanFail,               // ModuleItemKind_FunctionArg,
-		addOrphanFail,               // ModuleItemKind_FunctionOverload,
-		addOrphanToProperty,         // ModuleItemKind_Property,
-		addOrphanToPropertyTemplate, // ModuleItemKind_PropertyTemplate,
-		addOrphanFail,               // ModuleItemKind_EnumConst,
-		addOrphanFail,               // ModuleItemKind_Field,
-		addOrphanFail,               // ModuleItemKind_BaseTypeSlot,
-		addOrphanFail,               // ModuleItemKind_Orphan,
-		addOrphanFail,               // ModuleItemKind_LazyImport,
-		addOrphanFail,               // ModuleItemKind_DynamicLayoutSection,
-		addOrphanToTemplate,         // ModuleItemKind_Template,
+		addOrphanFail,        // ModuleItemKind_Undefined = 0,
+		addOrphanToNamespace, // ModuleItemKind_Namespace,
+		addOrphanFail,        // ModuleItemKind_Scope,
+		addOrphanFail,        // ModuleItemKind_Attribute,
+		addOrphanFail,        // ModuleItemKind_AttributeBlock,
+		addOrphanToType,      // ModuleItemKind_Type,
+		addOrphanToTypedef,   // ModuleItemKind_Typedef,
+		addOrphanFail,        // ModuleItemKind_Alias,
+		addOrphanFail,        // ModuleItemKind_Const,
+		addOrphanFail,        // ModuleItemKind_Variable,
+		addOrphanFail,        // ModuleItemKind_Function,
+		addOrphanFail,        // ModuleItemKind_FunctionArg,
+		addOrphanFail,        // ModuleItemKind_FunctionOverload,
+		addOrphanToProperty,  // ModuleItemKind_Property,
+		addOrphanFail,        // ModuleItemKind_EnumConst,
+		addOrphanFail,        // ModuleItemKind_Field,
+		addOrphanFail,        // ModuleItemKind_BaseTypeSlot,
+		addOrphanFail,        // ModuleItemKind_Orphan,
+		addOrphanFail,        // ModuleItemKind_LazyImport,
+		addOrphanFail,        // ModuleItemKind_DynamicLayoutSection,
+		addOrphanToTemplate,  // ModuleItemKind_Template,
 	};
 
 	bool result;

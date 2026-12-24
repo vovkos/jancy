@@ -13,7 +13,6 @@
 
 #include "jnc_Property.h"
 #include "jnc_ct_PropertyType.h"
-#include "jnc_ct_PropertyVerifier.h"
 #include "jnc_ct_Function.h"
 #include "jnc_ct_MemberBlock.h"
 
@@ -136,8 +135,6 @@ protected:
 	Variable* m_declVariable;
 
 	ExtensionNamespace* m_extensionNamespace;
-
-	PropertyVerifier m_verifier;
 
 public:
 	Property();

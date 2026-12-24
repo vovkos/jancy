@@ -46,7 +46,6 @@ FunctionMgr::clear() {
 	m_functionList.clear();
 	m_functionOverloadList.clear();
 	m_propertyList.clear();
-	m_propertyTemplateList.clear();
 	m_thunkFunctionMap.clear();
 	m_thunkPropertyMap.clear();
 	m_schedLauncherFunctionMap.clear();
@@ -121,14 +120,6 @@ FunctionMgr::addProperty(
 	prop->m_module = m_module;
 	prop->m_name = name;
 	m_propertyList.insertTail(prop);
-}
-
-PropertyTemplate*
-FunctionMgr::createPropertyTemplate() {
-	PropertyTemplate* propertyTemplate = new PropertyTemplate;
-	propertyTemplate->m_module = m_module;
-	m_propertyTemplateList.insertTail(propertyTemplate);
-	return propertyTemplate;
 }
 
 bool

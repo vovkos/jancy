@@ -78,6 +78,7 @@ Parser::Parser(
 	m_lastDeclaredItem = NULL;
 	m_lastPropertyGetterType = NULL;
 	m_lastPropertyTypeModifiers = 0;
+	m_propertyTypeCalc = NULL;
 	m_lastPostfixValueKind = ValueKind_Void;
 	m_topDeclarator = NULL;
 	m_importTypeNameAnchor = NULL;
@@ -1374,21 +1375,6 @@ Parser::declareFunction(
 			namespaceKind == NamespaceKind_Property ? static_cast<Property*>(nspace)->getStorageKind() : StorageKind_Undefined;
 	}
 
-	if (namespaceKind == NamespaceKind_PropertyTemplate) {
-		if (m_storageKind)
-			return err::fail("invalid storage '%s' in property template", getStorageKindString(m_storageKind));
-
-		if (thisArgTypeFlags)
-			return err::fail("unused modifier(s) '%s'", getPtrTypeFlagString(thisArgTypeFlags).sz());
-
-		bool result = static_cast<PropertyTemplate*>(nspace)->addMethod(functionKind, type);
-		if (!result)
-			return false;
-
-		m_lastDeclaredItem = type;
-		return true;
-	}
-
 	if (declarator->isQualified()) {
 		if (namespaceKind == NamespaceKind_DynamicLib)
 			return err::fail("illegal orphan in dynamiclib '%s'", nspace->getDeclItem()->getItemName().sz());
@@ -1586,15 +1572,78 @@ Parser::declareProperty(
 	return true;
 }
 
-PropertyTemplate*
-Parser::createPropertyTemplate() {
-	PropertyTemplate* propertyTemplate = m_module->m_functionMgr.createPropertyTemplate();
-	uint_t modifiers = getTypeSpecifier()->clearTypeModifiers(TypeModifier_Property | TypeModifier_Bindable);
+bool
+Parser::parsePropertyTypeBody(
+	PropertyTypeCalc* typeCalc,
+	const Token& bodyToken
+) {
+	sl::List<Token> tokenList;
+	size_t length = bodyToken.m_data.m_string.getLength();
+	bool result = tokenizeBody(
+		&tokenList,
+		lex::LineColOffset(
+			bodyToken.m_pos.m_line,
+			bodyToken.m_pos.m_col + 1,
+			bodyToken.m_pos.m_offset + 1
+		),
+		bodyToken.m_data.m_string.getSubString(1, length - 2)
+	);
 
-	if (modifiers & TypeModifier_Bindable)
-		propertyTemplate->m_typeFlags = PropertyTypeFlag_Bindable;
+	if (!result)
+		return false;
 
-	return propertyTemplate;
+	if (tokenList.isEmpty())
+		return true;
+
+	// accessors can't depend on arguments of a template being declared
+
+	Namespace* prevNamespace = m_module->m_namespaceMgr.getCurrentNamespace();
+	Namespace* nspace = prevNamespace;
+	while (nspace->getNamespaceKind() == NamespaceKind_TemplateDeclaration)
+		nspace = nspace->getParentNamespace();
+
+	if (nspace != prevNamespace)
+		m_module->m_namespaceMgr.openNamespace(nspace);
+
+	Parser parser(m_module, getPragmaConfigSnapshot(), Mode_Parse);
+	parser.m_propertyTypeCalc = typeCalc;
+	result = parser.parseTokenList(SymbolKind_property_type_body, &tokenList);
+
+	if (m_module->m_namespaceMgr.getCurrentNamespace()->getNamespaceKind() == NamespaceKind_TemplateDeclaration)
+		m_module->m_namespaceMgr.closeAllTemplateDeclNamespaces(); // error recovery
+
+	if (nspace != prevNamespace)
+		m_module->m_namespaceMgr.closeNamespace();
+
+	return result;
+}
+
+PropertyType*
+Parser::calcPropertyType(PropertyTypeCalc* typeCalc) {
+	uint_t modifiers = getTypeSpecifier()->clearTypeModifiers(TypeModifier_Bindable);
+	return typeCalc->calcType((modifiers & TypeModifier_Bindable) ? PropertyTypeFlag_Bindable : 0);
+}
+
+bool
+Parser::addPropertyTypeAccessor(
+	PropertyTypeCalc* typeCalc,
+	Declarator* declarator
+) {
+	if (declarator->isQualified())
+		return err::fail("property types can only have accessors");
+
+	uint_t declFlags = 0;
+	Type* type = declarator->calcType(&declFlags);
+	if (!type)
+		return false;
+
+	if (type->getTypeKind() != TypeKind_Function)
+		return err::fail("property types can only have accessors");
+
+	if (declFlags)
+		return err::fail("unused modifier(s) '%s'", getPtrTypeFlagString(declFlags).sz());
+
+	return typeCalc->addAccessor(declarator->getFunctionKind(), (FunctionType*)type);
 }
 
 Property*
@@ -1607,9 +1656,6 @@ Parser::createProperty(Declarator* declarator) {
 
 	Namespace* nspace = m_module->m_namespaceMgr.getCurrentNamespace();
 	NamespaceKind namespaceKind = nspace->getNamespaceKind();
-
-	if (namespaceKind == NamespaceKind_PropertyTemplate)
-		return err::fail<Property*>(NULL, "property templates cannot have property members");
 
 	Property* prop = m_module->m_functionMgr.createProperty(declarator->getSimpleName());
 	assignDeclarationAttributes(prop, prop, declarator);
@@ -1829,10 +1875,7 @@ Parser::finalizeLastProperty(bool hasBody) {
 		return err::fail("unused modifier(s) '%s'", getPtrTypeFlagString(autogetValuePtrFlags).sz());
 	}
 
-	if (prop->m_getter)
-		prop->createType();
-
-	return true;
+	return !prop->m_getter || prop->createType();
 }
 
 bool
@@ -1886,11 +1929,8 @@ Parser::declareData(
 	Namespace* nspace = m_module->m_namespaceMgr.getCurrentNamespace();
 	NamespaceKind namespaceKind = nspace->getNamespaceKind();
 
-	switch (namespaceKind) {
-	case NamespaceKind_PropertyTemplate:
-	case NamespaceKind_Extension:
+	if (namespaceKind == NamespaceKind_Extension)
 		return err::fail("'%s' cannot have data fields", getNamespaceKindString(namespaceKind));
-	}
 
 	const sl::StringRef& name = declarator->getSimpleName();
 	size_t bitCount = declarator->getBitCount();

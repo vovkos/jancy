@@ -12,39 +12,32 @@
 #pragma once
 
 #include "jnc_ct_PropertyType.h"
-#include "jnc_ct_Function.h"
 
 namespace jnc {
 namespace ct {
 
 //..............................................................................
 
-class PropertyVerifier {
+// calculates the type of an anonymous property from its accessors: property { ... }
+
+class PropertyTypeCalc {
 protected:
-	sl::ArrayRef<FunctionArg*> m_indexArgArray;
-	bool m_isInitialized;
+	FunctionType* m_getterType;
+	FunctionTypeOverload m_setterType;
 
 public:
-	PropertyVerifier() {
-		m_isInitialized = false;
+	PropertyTypeCalc() {
+		m_getterType = NULL;
 	}
 
 	bool
-	checkGetter(FunctionType* functionType) {
-		return checkIndexSignature(FunctionKind_Getter, functionType);
-	}
-
-	bool
-	checkSetter(FunctionType* functionType) {
-		return checkIndexSignature(FunctionKind_Setter, functionType);
-	}
-
-protected:
-	bool
-	checkIndexSignature(
+	addAccessor(
 		FunctionKind functionKind,
-		FunctionType* functionType
+		FunctionType* type
 	);
+
+	PropertyType*
+	calcType(uint_t flags);
 };
 
 //..............................................................................

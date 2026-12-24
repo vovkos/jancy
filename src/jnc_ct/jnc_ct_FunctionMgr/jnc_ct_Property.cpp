@@ -357,20 +357,12 @@ Property::addMethod(Function* function) {
 		break;
 
 	case FunctionKind_Getter:
-		result = m_verifier.checkGetter(function->getType());
-		if (!result)
-			return false;
-
 		targetFunction = &m_getter;
 		break;
 
 	case FunctionKind_Setter:
 		if (m_flags & PropertyFlag_Const)
 			return err::fail("const property '%s' cannot have setters", getItemName().sz());
-
-		result = m_verifier.checkSetter(function->getType());
-		if (!result)
-			return false;
 
 		targetOverloadableFunction = &m_setter;
 		break;
@@ -471,8 +463,8 @@ Property::finalize() {
 	if (!m_getter)
 		return err::fail("incomplete property: no 'get' method or 'autoget' field");
 
-	if (!m_type)
-		createType();
+	if (!m_type && !createType())
+		return false;
 
 	// scan members for constructors
 
@@ -566,6 +558,18 @@ Property::createType() {
 			m_setter.getFunctionOverload()->getTypeOverload(),
 			typeFlags
 		);
+
+	if (m_setter) {
+		bool result = checkPropertyAccessorTypes(
+			m_getter->getType(),
+			m_setter->getItemKind() == ModuleItemKind_FunctionOverload ?
+				m_setter.getFunctionOverload()->getTypeOverload() :
+				m_setter.getFunction()->getType()
+		);
+
+		if (!result)
+			return NULL;
+	}
 
 	return m_type;
 }

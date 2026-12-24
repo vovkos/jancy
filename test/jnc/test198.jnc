@@ -1,0 +1,147 @@
+//..............................................................................
+//
+// property types declared through their accessors
+//
+
+//..............................................................................
+
+typedef property {
+	int get();
+	void set(int value);
+	set(double value);
+} OverloadedProp;
+
+typedef property {
+	Item* get(size_t i);
+
+	void set(
+		size_t i,
+		Item* item
+	);
+
+	void set(
+		size_t i,
+		property { int get(); }* p
+	);
+} NestedProp;
+
+class Item {
+	int m_value;
+}
+
+int g_value;
+int g_changeCount;
+
+void onChanged() {
+	g_changeCount++;
+}
+
+property g_prop {
+	int get() {
+		return g_value;
+	}
+
+	void set(int value) {
+		g_value = value;
+	}
+
+	void set(double value) {
+		g_value = (int)value + 100;
+	}
+}
+
+property g_nestedProp {
+	Item* get(size_t i) {
+		return null;
+	}
+
+	void set(
+		size_t i,
+		Item* item
+	) {
+		g_value = item.m_value;
+	}
+
+	void set(
+		size_t i,
+		property { int get(); }* p
+	) {
+		g_value = *p;
+	}
+}
+
+int const property g_const {
+	return 9;
+}
+
+// declare a property right away
+
+bindable property {
+	int get();
+	void set(int value);
+} g_bindable;
+
+int g_bindable.get() {
+	return 7;
+}
+
+void g_bindable.set(int value) {
+	m_onChanged();
+}
+
+class C {
+	OverloadedProp* m_p;
+	property { int get(); }* m_constPtr;
+}
+
+void setBoth(property { int get(); void set(int value); void set(double value); }* p) {
+	*p = 3;
+	assert(*p == 3);
+
+	*p = 3.0;
+	assert(*p == 103);
+}
+
+T add<T>(
+	property { int get(); }* p,
+	T a
+) {
+	return *p + a;
+}
+
+int main() {
+	setBoth(&g_prop);
+
+	C c;
+	c.m_p = &g_prop;
+	*c.m_p = 5.0;
+	assert(g_value == 105);
+
+	c.m_constPtr = &g_const;
+	assert(*c.m_constPtr == 9 && add(&g_const, 1) == 10);
+
+	NestedProp* p = &g_nestedProp;
+	Item item;
+	item.m_value = 20;
+	(*p)[0] = &item;
+	assert(g_value == 20);
+
+	(*p)[0] = &g_const;
+	assert(g_value == 9);
+
+	bindingof(g_bindable) += onChanged;
+	g_bindable = 1;
+	assert(g_changeCount == 1 && g_bindable == 7);
+
+	typedef property {
+		int get();
+		void set(int value);
+	} LocalProp;
+
+	LocalProp* p2 = &g_prop;
+	*p2 = 4;
+	assert(*p2 == 4);
+	return 0;
+}
+
+//..............................................................................

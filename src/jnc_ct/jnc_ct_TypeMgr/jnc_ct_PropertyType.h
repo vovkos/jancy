@@ -197,6 +197,14 @@ PropertyType::PropertyType() {
 	m_vtableStructType = NULL;
 }
 
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+bool
+checkPropertyAccessorTypes( // index arguments must match the getter
+	FunctionType* getterType,
+	const FunctionTypeOverload& setterType
+);
+
 //..............................................................................
 
 } // namespace ct

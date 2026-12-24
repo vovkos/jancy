@@ -107,9 +107,8 @@ set(
 	include/jnc_ct_PragmaMgr.h
 	include/jnc_ct_Property.h
 	include/jnc_ct_PropertyPtrType.h
-	include/jnc_ct_PropertyTemplate.h
 	include/jnc_ct_PropertyType.h
-	include/jnc_ct_PropertyVerifier.h
+	include/jnc_ct_PropertyTypeCalc.h
 	include/jnc_ct_QualifiedName.h
 	include/jnc_ct_ReactorClassType.h
 	include/jnc_ct_SchedLauncherFunction.h
@@ -226,8 +225,6 @@ set(
 	jnc_ct_FunctionMgr/jnc_ct_FunctionOverload.h
 	jnc_ct_FunctionMgr/jnc_ct_LambdaFunction.h
 	jnc_ct_FunctionMgr/jnc_ct_Property.h
-	jnc_ct_FunctionMgr/jnc_ct_PropertyTemplate.h
-	jnc_ct_FunctionMgr/jnc_ct_PropertyVerifier.h
 	jnc_ct_FunctionMgr/jnc_ct_SchedLauncherFunction.h
 	jnc_ct_FunctionMgr/jnc_ct_StdFunction.h
 	jnc_ct_FunctionMgr/jnc_ct_ThunkFunction.h
@@ -245,8 +242,6 @@ set(
 	jnc_ct_FunctionMgr/jnc_ct_FunctionOverload.cpp
 	jnc_ct_FunctionMgr/jnc_ct_LambdaFunction.cpp
 	jnc_ct_FunctionMgr/jnc_ct_Property.cpp
-	jnc_ct_FunctionMgr/jnc_ct_PropertyTemplate.cpp
-	jnc_ct_FunctionMgr/jnc_ct_PropertyVerifier.cpp
 	jnc_ct_FunctionMgr/jnc_ct_SchedLauncherFunction.cpp
 	jnc_ct_FunctionMgr/jnc_ct_StdFunction.cpp
 	jnc_ct_FunctionMgr/jnc_ct_ThunkFunction.cpp
@@ -617,6 +612,7 @@ set(
 	PARSER_H_LIST
 	jnc_ct_Parser/jnc_ct_Decl.h
 	jnc_ct_Parser/jnc_ct_DeclTypeCalc.h
+	jnc_ct_Parser/jnc_ct_PropertyTypeCalc.h
 	jnc_ct_Parser/jnc_ct_Lexer.h
 )
 
@@ -624,6 +620,7 @@ set(
 	PARSER_CPP_LIST
 	jnc_ct_Parser/jnc_ct_Decl.cpp
 	jnc_ct_Parser/jnc_ct_DeclTypeCalc.cpp
+	jnc_ct_Parser/jnc_ct_PropertyTypeCalc.cpp
 	jnc_ct_Parser/jnc_ct_Lexer.cpp
 	jnc_ct_Parser/jnc_ct_Parser.cpp
 	jnc_ct_Parser/jnc_ct_ParseContext.cpp

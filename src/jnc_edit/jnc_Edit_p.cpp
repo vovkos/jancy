@@ -367,7 +367,6 @@ EditPrivate::getItemIconIdx(ModuleItem* item) {
 		Edit::VariableIcon,  // ModuleItemKind_FunctionArg
 		Edit::FunctionIcon,  // ModuleItemKind_FunctionOverload
 		Edit::PropertyIcon,  // ModuleItemKind_Property
-		Edit::PropertyIcon,  // ModuleItemKind_PropertyTemplate
 		Edit::ConstIcon,     // ModuleItemKind_EnumConst
 		Edit::VariableIcon,  // ModuleItemKind_Field
 		Edit::TypeIcon,      // ModuleItemKind_BaseTypeSlot

@@ -40,7 +40,6 @@ jnc_getModuleItemKindString(jnc_ModuleItemKind itemKind) {
 		"function-arg",                // ModuleItemKind_FunctionArg,
 		"function-overload",           // ModuleItemKind_FunctionOverload,
 		"property",                    // ModuleItemKind_Property,
-		"property-template",           // ModuleItemKind_PropertyTemplate,
 		"enum-member",                 // ModuleItemKind_EnumConst,
 		"field",                       // ModuleItemKind_Field,
 		"base-type-slot",              // ModuleItemKind_BaseTypeSlot,

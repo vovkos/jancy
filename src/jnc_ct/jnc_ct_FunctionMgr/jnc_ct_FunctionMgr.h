@@ -15,7 +15,6 @@
 #include "jnc_ct_LambdaFunction.h"
 #include "jnc_ct_FunctionOverload.h"
 #include "jnc_ct_Property.h"
-#include "jnc_ct_PropertyTemplate.h"
 #include "jnc_ct_StdFunction.h"
 
 namespace jnc {
@@ -104,7 +103,6 @@ protected:
 	sl::List<Function> m_functionList;
 	sl::List<FunctionOverload> m_functionOverloadList;
 	sl::List<Property> m_propertyList;
-	sl::List<PropertyTemplate> m_propertyTemplateList;
 
 	sl::StringHashTable<Function*> m_thunkFunctionMap;
 	sl::StringHashTable<Property*> m_thunkPropertyMap;
@@ -256,9 +254,6 @@ public:
 	createInternalProperty(const sl::StringRef& name) {
 		return createInternalProperty<Property>(name);
 	}
-
-	PropertyTemplate*
-	createPropertyTemplate();
 
 	void
 	prologue(

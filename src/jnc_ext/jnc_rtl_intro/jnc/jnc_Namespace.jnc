@@ -23,7 +23,6 @@ enum NamespaceKind {
 	Type,
 	Extension,
 	Property,
-	PropertyTemplate,
 	DynamicLib,
 	TemplateDeclaration,
 	TemplateInstantiation,

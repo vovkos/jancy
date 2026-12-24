@@ -206,7 +206,7 @@ type_specifier
 			{
 				$.m_type = m_module->m_typeMgr.getPrimitiveType(TypeKind_Double);
 			}
-	|	property_template_specifier $t
+	|	property_type_specifier $t
 			{
 				$.m_type = $t.m_type;
 			}
@@ -234,20 +234,44 @@ type_specifier_sync
 struct {
 	PropertyType* m_type;
 }
-property_template_specifier
+property_type_specifier
 	local {
-		PropertyTemplate* $propertyTemplate;
+		PropertyTypeCalc $typeCalc;
 	}
-	:	TokenKind_Property
+	:	TokenKind_Property (
+			'{' property_type_accessor_list<&$typeCalc> '}'
+		|	TokenKind_Body $y
+				{
+					return parsePropertyTypeBody(&$typeCalc, $y);
+				}
+		)
 			{
-				$propertyTemplate = createPropertyTemplate();
-				m_module->m_namespaceMgr.openNamespace($propertyTemplate);
-			}
-		'{' member_block_declaration_list '}'
-			{
-				m_module->m_namespaceMgr.closeNamespace();
-				$.m_type = $propertyTemplate->calcType();
+				$.m_type = calcPropertyType(&$typeCalc);
 				return $.m_type != NULL;
+			}
+	;
+
+start
+nullable
+property_type_body
+	:	property_type_accessor_list<m_propertyTypeCalc>
+	;
+
+nullable
+property_type_accessor_list<PropertyTypeCalc* $typeCalc>
+	:	property_type_accessor<$typeCalc>*
+	;
+
+// no storage classes in property types!
+
+property_type_accessor<PropertyTypeCalc* $typeCalc>
+	:	type_specifier_modifier_list $s declarator<&$s.m_typeSpecifier> ';'
+			{
+				return addPropertyTypeAccessor($typeCalc, &$2.m_declarator);
+			}
+	|	special_void_method_declarator ';'
+			{
+				return addPropertyTypeAccessor($typeCalc, &$1.m_declarator);
 			}
 	;
 
