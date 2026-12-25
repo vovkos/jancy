@@ -106,6 +106,21 @@ OperatorMgr::getPropertyVtable(
 }
 
 bool
+OperatorMgr::prepareProperty(
+	const Value& opValue,
+	Value* resultValue
+) {
+	bool result = prepareOperand(opValue, resultValue, OpFlag_KeepPropertyRef);
+	if (!result)
+		return false;
+
+	if (!(resultValue->getType()->getTypeKindFlags() & TypeKindFlag_PropertyPtr))
+		return err::fail("'%s' is not a property", resultValue->getType()->getTypeString().sz());
+
+	return true;
+}
+
+bool
 OperatorMgr::getPropertyGetter(
 	const Value& rawOpValue,
 	Value* resultValue
@@ -113,11 +128,10 @@ OperatorMgr::getPropertyGetter(
 	bool result;
 
 	Value opValue;
-	result = prepareOperand(rawOpValue, &opValue, OpFlag_KeepPropertyRef);
+	result = prepareProperty(rawOpValue, &opValue);
 	if (!result)
 		return false;
 
-	ASSERT(opValue.getType()->getTypeKindFlags() & TypeKindFlag_PropertyPtr);
 	PropertyPtrType* ptrType = (PropertyPtrType*)opValue.getType();
 	PropertyType* propertyType = ptrType->hasClosure() ?
 		ptrType->getTargetType()->getStdObjectMemberPropertyType() :
@@ -158,11 +172,10 @@ OperatorMgr::getPropertySetter(
 	bool result;
 
 	Value opValue;
-	result = prepareOperand(rawOpValue, &opValue, OpFlag_KeepPropertyRef);
+	result = prepareProperty(rawOpValue, &opValue);
 	if (!result)
 		return false;
 
-	ASSERT(opValue.getType()->getTypeKindFlags() & TypeKindFlag_PropertyPtr);
 	PropertyPtrType* ptrType = (PropertyPtrType*)opValue.getType();
 	PropertyType* propertyType = ptrType->hasClosure() ?
 		ptrType->getTargetType()->getStdObjectMemberPropertyType() :
@@ -227,11 +240,9 @@ OperatorMgr::getPropertyBinder(
 	bool result;
 
 	Value opValue;
-	result = prepareOperand(rawOpValue, &opValue, OpFlag_KeepPropertyRef);
+	result = prepareProperty(rawOpValue, &opValue);
 	if (!result)
 		return false;
-
-	ASSERT(opValue.getType()->getTypeKindFlags() & TypeKindFlag_PropertyPtr);
 
 	PropertyPtrType* ptrType = (PropertyPtrType*)opValue.getType();
 	PropertyType* propertyType = ptrType->hasClosure() ?

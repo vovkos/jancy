@@ -1122,6 +1122,14 @@ public:
 		return templateInstantiateOperator(*value, argArray, value);
 	}
 
+	// property
+
+	bool
+	prepareProperty(
+		const Value& opValue,
+		Value* resultValue
+	);
+
 	// property getter
 
 	bool

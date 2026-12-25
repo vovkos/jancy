@@ -855,15 +855,11 @@ member_operator<Value* $value>
 			}
 	|	TokenKind_Get
 			{
-				return
-					checkProperty(*$value) &&
-					m_module->m_operatorMgr.getPropertyGetter($value);
+				return m_module->m_operatorMgr.getPropertyGetter($value);
 			}
 	|	TokenKind_Set
 			{
-				return
-					checkProperty(*$value) &&
-					m_module->m_operatorMgr.getPropertySetter($value);
+				return m_module->m_operatorMgr.getPropertySetter($value);
 			}
 	;
 
