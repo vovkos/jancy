@@ -127,7 +127,7 @@ struct DataPtrTypeTuple {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct FunctionArgTuple {
-	FunctionArg* m_argArray[2][2][2]; // this x const x volatile
+	FunctionArg* m_argArray[2][ConstKind__Count][2]; // this x constkind x volatile
 
 	FunctionArgTuple():
 		m_argArray() {}

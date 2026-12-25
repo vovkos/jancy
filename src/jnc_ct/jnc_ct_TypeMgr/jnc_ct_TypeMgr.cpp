@@ -526,11 +526,12 @@ TypeMgr::getSimpleFunctionArg(
 ) {
 	FunctionArgTuple* tuple = getFunctionArgTuple(type);
 
-	// this x const x volatile
+	// this x constkind x volatile
 
 	size_t i1 = storageKind == StorageKind_This;
-	size_t i2 = (ptrTypeFlags & ConstKind_Const) != 0;
+	size_t i2 = getConstKindFromFlags(ptrTypeFlags) >> PtrTypeFlag__ConstKindBit;
 	size_t i3 = (ptrTypeFlags & PtrTypeFlag_Volatile) != 0;
+	ASSERT(i2 < ConstKind__Count);
 
 	if (tuple->m_argArray[i1][i2][i3])
 		return tuple->m_argArray[i1][i2][i3];

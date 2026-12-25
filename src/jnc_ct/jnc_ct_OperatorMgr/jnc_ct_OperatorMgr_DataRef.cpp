@@ -144,7 +144,7 @@ OperatorMgr::storeDataRef(
 
 	if (dstType->getFlags() & PtrTypeFlag_ConstKindMask)
 		return err::fail(
-			(dstType->getFlags() & ConstKind_Const) ?
+			dstType->getConstKind() == ConstKind_Const ?
 				"cannot store into const location" :
 				"cannot store into possibly const location"
 		);

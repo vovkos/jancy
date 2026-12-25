@@ -558,7 +558,10 @@ OperatorMgr::findCastOperator(
 		return NULL;
 
 	Function* castOperator = ((DerivableType*)opType)->findCastOperator(type, castKind);
-	return castOperator && (castOperator->getThisArgType()->getFlags() & ConstKind_Const) ?
+	return castOperator && calcCastKindFromConstCast(
+		ConstKind_Const,
+		getConstKindFromFlags(castOperator->getThisArgType()->getFlags())
+	) != CastKind_None ?
 		castOperator :
 		NULL;
 }
@@ -636,9 +639,10 @@ OperatorMgr::dynamicCastDataPtr(
 			type->getTypeString().sz()
 		);
 
-	if ((opValue.getType()->getFlags() & ConstKind_Const) &&
-		!(type->getFlags() & ConstKind_Const)
-	) {
+	if (calcCastKindFromConstCast(
+		getConstKindFromFlags(opValue.getType()->getFlags()),
+		getConstKindFromFlags(type->getFlags())
+	) == CastKind_None) {
 		setCastError(opValue, type);
 		return false;
 	}
@@ -679,9 +683,10 @@ OperatorMgr::dynamicCastClassPtr(
 			type->getTypeString().sz()
 		);
 
-	if ((opValue.getType()->getFlags() & ConstKind_Const) &&
-		!(type->getFlags() & ConstKind_Const)
-	) {
+	if (calcCastKindFromConstCast(
+		getConstKindFromFlags(opValue.getType()->getFlags()),
+		getConstKindFromFlags(type->getFlags())
+	) == CastKind_None) {
 		setCastError(opValue, type);
 		return false;
 	}

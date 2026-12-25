@@ -262,7 +262,7 @@ Function::generateDocumentation(
 	if (m_storageKind == StorageKind_Static && m_parentNamespace && m_parentNamespace->getNamespaceKind() == NamespaceKind_Type)
 		itemXml->append(" static='yes'");
 
-	if (isMember() && (m_thisArgTypeFlags & ConstKind_Const))
+	if (isMember() && getConstKindFromFlags(m_thisArgTypeFlags) == ConstKind_Const)
 		itemXml->append(" const='yes'");
 
 	if (isVirtual())

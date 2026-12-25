@@ -183,8 +183,10 @@ OperatorMgr::getPropertySetter(
 
 	if (propertyType->isConst()) {
 		return err::fail("const '%s' has no setter", propertyType->getTypeString().sz());
-	} else if (ptrType->getFlags() & ConstKind_Const) {
-		return err::fail("'set' is inaccessible via 'const' property pointer");
+	} else {
+		ConstKind constKind = getConstKindFromFlags(ptrType->getFlags());
+		if (calcCastKindFromConstCast(constKind, ConstKind_None) == CastKind_None)
+			return err::fail("'set' is inaccessible via '%s' property pointer", getConstKindString(constKind));
 	}
 
 	if (opValue.getValueKind() == ValueKind_Property) {

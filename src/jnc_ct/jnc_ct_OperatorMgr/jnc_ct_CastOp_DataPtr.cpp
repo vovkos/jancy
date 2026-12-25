@@ -239,7 +239,7 @@ Cast_DataPtr_FromRvalue::getCastKind(
 ) {
 	ASSERT(
 		type->getTypeKind() == TypeKind_DataPtr &&
-		(type->getFlags() & ConstKind_Const)
+		calcCastKindFromConstCast(ConstKind_Const, ((DataPtrType*)type)->getConstKind()) != CastKind_None
 	);
 
 	Type* targetType = ((DataPtrType*)type)->getTargetType();
@@ -264,7 +264,7 @@ Cast_DataPtr_FromRvalue::llvmCast(
 ) {
 	ASSERT(
 		type->getTypeKind() == TypeKind_DataPtr &&
-		(type->getFlags() & ConstKind_Const) &&
+		calcCastKindFromConstCast(ConstKind_Const, ((DataPtrType*)type)->getConstKind()) != CastKind_None &&
 		(opValue.getType()->getTypeKindFlags() & TypeKindFlag_Derivable)
 	);
 
@@ -833,7 +833,7 @@ Cast_DataPtr::getCastOperator(
 		return &m_fromPropertyPtr;
 
 	default:
-		if (dstPtrType->getConstKind() == ConstKind_Const &&
+		if (calcCastKindFromConstCast(ConstKind_Const, dstPtrType->getConstKind()) != CastKind_None && // rvalue can bind
 			(srcType->getTypeKindFlags() & TypeKindFlag_Derivable)
 		) {
 			Type* targetType = dstPtrType->getTargetType();
