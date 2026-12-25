@@ -264,8 +264,8 @@ jnc_getPtrTypeFlagString_v(uint_t flags);
 
 enum jnc_ConstKind {
 	jnc_ConstKind_None       = 0x000000, // non-const, i.e. mutable (default)
-	jnc_ConstKind_Const      = 0x010000, // single bit, easy to check
-	jnc_ConstKind_MaybeConst = 0x020000,
+	jnc_ConstKind_Const      = 0x010000, // const, i.e. immutable
+	jnc_ConstKind_MaybeConst = 0x020000, // argument can take both const and non-const
 	jnc_ConstKind_AutoConstX = 0x030000, // internal, non-dual
 	jnc_ConstKind_ReadOnlyX  = 0x040000, // internal, non-dual
 	jnc_ConstKind_AutoConst  = 0x050000, // dual

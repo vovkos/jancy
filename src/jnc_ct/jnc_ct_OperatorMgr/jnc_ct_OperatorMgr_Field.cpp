@@ -26,41 +26,51 @@ calcFieldPtrFlags(
 	Field* field
 ) {
 	static const ConstKind constKindTable[ConstKind__Count][ConstKind__Count] = {
-		{	// CastKind_None
+		{	// ConstKind_None
 			ConstKind_None,        // ConstKind_None
 			ConstKind_Const,       // ConstKind_Const
 			ConstKind_AutoConstX,  // ConstKind_MaybeConst
 			ConstKind_AutoConstX,  // ConstKind_AutoConstX
 			ConstKind_ReadOnlyX,   // ConstKind_ReadOnlyX
+			ConstKind_AutoConstX,  // ConstKind_AutoConst
+			ConstKind_ReadOnly,    // ConstKind_ReadOnly
 		},
-		{	// CastKind_Const
+		{	// ConstKind_Const
 			ConstKind_Const,       // ConstKind_None
 			ConstKind_Const,       // ConstKind_Const
 			ConstKind_Const,       // ConstKind_MaybeConst
 			ConstKind_Const,       // ConstKind_AutoConstX
 			ConstKind_Const,       // ConstKind_ReadOnlyX
+			ConstKind_Const,       // ConstKind_AutoConst
+			ConstKind_Const,       // ConstKind_ReadOnly
 		},
-		{	// CastKind_MaybeConst
+		{	// ConstKind_MaybeConst
 			ConstKind_AutoConstX,  // ConstKind_None
 			ConstKind_Const,       // ConstKind_Const
 			ConstKind_AutoConstX,  // ConstKind_MaybeConst
 			ConstKind_AutoConstX,  // ConstKind_AutoConstX
 			ConstKind_AutoConstX,  // ConstKind_ReadOnlyX
+			ConstKind_AutoConstX,  // ConstKind_AutoConst
+			ConstKind_ReadOnly,    // ConstKind_ReadOnly
 		},
-		{	// CastKind_AutoConstX
+		{	// ConstKind_AutoConstX
 			ConstKind_AutoConstX,  // ConstKind_None
 			ConstKind_Const,       // ConstKind_Const
 			ConstKind_AutoConstX,  // ConstKind_MaybeConst
 			ConstKind_AutoConstX,  // ConstKind_AutoConstX
 			ConstKind_AutoConstX,  // ConstKind_ReadOnlyX
+			ConstKind_AutoConstX,  // ConstKind_AutoConst
+			ConstKind_ReadOnly,    // ConstKind_ReadOnly
 		},
-		{	// CastKind_ReadOnlyX
+		{	// ConstKind_ReadOnlyX
 			ConstKind_ReadOnlyX,   // ConstKind_None
 			ConstKind_Const,       // ConstKind_Const
 			ConstKind_AutoConstX,  // ConstKind_MaybeConst
 			ConstKind_AutoConstX,  // ConstKind_AutoConstX
 			ConstKind_ReadOnlyX,   // ConstKind_ReadOnlyX
-		},
+			ConstKind_AutoConstX,  // ConstKind_AutoConst
+			ConstKind_ReadOnlyX,   // ConstKind_ReadOnly
+		}
 	};
 
 	uint_t fieldFlags = field->getPtrTypeFlags();
@@ -470,7 +480,7 @@ OperatorMgr::getClassField(
 
 	ASSERT(opValue.getType()->getTypeKindFlags() & TypeKindFlag_ClassPtr);
 	ClassPtrType* opType = (ClassPtrType*)opValue.getType();
-	uint_t ptrTypeFlags = calcFieldPtrFlags(opType->getFlags(), field) |PtrTypeFlag_Safe;
+	uint_t ptrTypeFlags = calcFieldPtrFlags(opType->getFlags(), field) | PtrTypeFlag_Safe;
 
 	if (!m_module->hasCodeGen()) {
 		Type* resultType = field->getType()->getTypeKind() == TypeKind_Class ?

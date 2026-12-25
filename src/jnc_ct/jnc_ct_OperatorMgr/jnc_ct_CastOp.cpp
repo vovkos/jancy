@@ -24,35 +24,35 @@ calcCastKindFromConstCast(
 	ConstKind dstConstKind
 ) {
 	static CastKind castKindTable[ConstKind__Count][ConstKind__Count] = {
-		{	// CastKind_None
+		{	// ConstKind_None
 			CastKind_Implicit,            // ConstKind_None
 			CastKind_ImplicitCrossConst,  // ConstKind_Const
 			CastKind_ImplicitCrossConst,  // ConstKind_MaybeConst
 			CastKind_ImplicitCrossConst,  // ConstKind_AutoConstX
 			CastKind_Implicit,            // ConstKind_ReadOnlyX
 		},
-		{	// CastKind_Const
+		{	// ConstKind_Const
 			CastKind_None,                // ConstKind_None
 			CastKind_Implicit,            // ConstKind_Const
 			CastKind_Implicit,            // ConstKind_MaybeConst
 			CastKind_None,                // ConstKind_AutoConstX
 			CastKind_None,                // ConstKind_ReadOnlyX
 		},
-		{	// CastKind_MaybeConst
+		{	// ConstKind_MaybeConst
 			CastKind_None,                // ConstKind_None
 			CastKind_Implicit,            // ConstKind_Const
 			CastKind_Implicit,            // ConstKind_MaybeConst
 			CastKind_Implicit,            // ConstKind_AutoConstX
 			CastKind_None,                // ConstKind_ReadOnlyX
 		},
-		{	// CastKind_AutoConstX
+		{	// ConstKind_AutoConstX
 			CastKind_None,                // ConstKind_None
 			CastKind_Implicit,            // ConstKind_Const
 			CastKind_Implicit,            // ConstKind_MaybeConst
 			CastKind_Implicit,            // ConstKind_AutoConstX
 			CastKind_None,                // ConstKind_ReadOnlyX
 		},
-		{	// CastKind_ReadOnlyX
+		{	// ConstKind_ReadOnlyX
 			CastKind_Implicit,            // ConstKind_None
 			CastKind_ImplicitCrossConst,  // ConstKind_Const
 			CastKind_ImplicitCrossConst,  // ConstKind_MaybeConst
