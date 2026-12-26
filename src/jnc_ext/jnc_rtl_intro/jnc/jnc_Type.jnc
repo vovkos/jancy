@@ -173,10 +173,9 @@ enum ConstKind {
 	Const      = 0x010000,
 	MaybeConst = 0x020000,
 	AutoConstX = 0x030000,
-	ReadOnlyX  = 0x040000,
-	AutoConst  = 0x050000,
-	ReadOnly   = 0x060000,
-	_Count     = 7,
+	AutoConst  = 0x040000,
+	ReadOnly   = 0x050000,
+	_Count     = 6,
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .

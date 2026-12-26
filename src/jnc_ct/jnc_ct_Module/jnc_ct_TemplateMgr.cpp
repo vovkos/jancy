@@ -63,6 +63,8 @@ TemplateMgr::createDualConstTemplate(
 	const sl::StringRef& name,
 	ConstKind constKind
 ) {
+	ASSERT(constKind == ConstKind_AutoConst || constKind == ConstKind_ReadOnly);
+
 	TemplateArgType* argArray[] = {
 		m_module->m_typeMgr.createTemplateArgType("T", 0), // non-const type
 		m_module->m_typeMgr.createTemplateArgType("C", 1)  // const type

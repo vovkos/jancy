@@ -364,9 +364,9 @@ public:
 	}
 
 	Type*
-	getDualConstType(
+	getDualConstType( // merge a (mutable, const) pair into a dual type: jnc.AutoConst<M, C> / jnc.ReadOnly<M, C>
 		Type* ctype,
-		ConstKind constKind
+		ConstKind constKind // ConstKind_AutoConst or ConstKind_ReadOnly
 	) {
 		ASSERT(!(m_flags & TypeFlag_Import));
 		return
@@ -435,7 +435,7 @@ protected:
 	Type*
 	calcDualConstType(
 		Type* ctype,
-		ConstKind constKind
+		ConstKind constKind // ConstKind_AutoConst or ConstKind_ReadOnly
 	);
 
 	void
@@ -729,17 +729,23 @@ uint_t
 calcDualConstPtrTypeFlags(
 	uint_t mflags,
 	uint_t cflags,
-	ConstKind constKind
+	ConstKind constKind // the dual kind to emit where mflags & cflags differ in const
+);
+
+bool
+isDualConstCompatible( // can (mtype, ctype) be merged into a dual type? (doesn't create any types)
+	Type* mtype,
+	Type* ctype
 );
 
 inline
 void
-setAutoConstError(
+setDualConstPairError(
 	Type* mtype,
 	Type* ctype
 ) {
 	err::setError(
-		"incompatible autoconst type: '%s' vs '%s'",
+		"incompatible dual-const pair: '%s' vs '%s'",
 		mtype->getTypeString().sz(),
 		ctype->getTypeString().sz()
 	);

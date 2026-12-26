@@ -1,0 +1,29 @@
+//..............................................................................
+//
+// dual-const pairs cannot add their own fields on top of compatible bases
+//
+
+//..............................................................................
+
+struct Ptr<P> {
+	P m_p;
+}
+
+struct M: Ptr<int*> {
+	int m_x;
+}
+
+struct C: Ptr<int const*> {
+	float m_y; // otherwise, C would see M's int as float
+}
+
+class X {
+	jnc.AutoConst<M, C> m_v;
+}
+
+int main() {
+	X x;
+	return 0;
+}
+
+//..............................................................................

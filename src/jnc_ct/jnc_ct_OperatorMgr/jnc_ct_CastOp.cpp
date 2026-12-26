@@ -29,41 +29,33 @@ calcCastKindFromConstCast(
 			CastKind_ImplicitCrossConst,  // ConstKind_Const
 			CastKind_ImplicitCrossConst,  // ConstKind_MaybeConst
 			CastKind_ImplicitCrossConst,  // ConstKind_AutoConstX
-			CastKind_Implicit,            // ConstKind_ReadOnlyX
 		},
 		{	// ConstKind_Const
 			CastKind_None,                // ConstKind_None
 			CastKind_Implicit,            // ConstKind_Const
 			CastKind_Implicit,            // ConstKind_MaybeConst
 			CastKind_None,                // ConstKind_AutoConstX
-			CastKind_None,                // ConstKind_ReadOnlyX
 		},
 		{	// ConstKind_MaybeConst
 			CastKind_None,                // ConstKind_None
 			CastKind_Implicit,            // ConstKind_Const
 			CastKind_Implicit,            // ConstKind_MaybeConst
 			CastKind_Implicit,            // ConstKind_AutoConstX
-			CastKind_None,                // ConstKind_ReadOnlyX
 		},
 		{	// ConstKind_AutoConstX
 			CastKind_None,                // ConstKind_None
 			CastKind_Implicit,            // ConstKind_Const
 			CastKind_Implicit,            // ConstKind_MaybeConst
 			CastKind_Implicit,            // ConstKind_AutoConstX
-			CastKind_None,                // ConstKind_ReadOnlyX
-		},
-		{	// ConstKind_ReadOnlyX
-			CastKind_Implicit,            // ConstKind_None
-			CastKind_ImplicitCrossConst,  // ConstKind_Const
-			CastKind_ImplicitCrossConst,  // ConstKind_MaybeConst
-			CastKind_ImplicitCrossConst,  // ConstKind_AutoConstX
-			CastKind_Implicit,            // ConstKind_ReadOnlyX
 		},
 	};
 
 	size_t srcIdx = srcConstKind >> PtrTypeFlag__ConstKindBit;
 	size_t dstIdx = dstConstKind >> PtrTypeFlag__ConstKindBit;
-	ASSERT(srcIdx < ConstKind__Count && dstIdx < ConstKind__Count);
+	ASSERT( // never dual
+		srcIdx <= (ConstKind_AutoConstX >> PtrTypeFlag__ConstKindBit) &&
+		dstIdx <= (ConstKind_AutoConstX >> PtrTypeFlag__ConstKindBit)
+	);
 	return castKindTable[srcIdx][dstIdx];
 }
 

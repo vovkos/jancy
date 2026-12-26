@@ -22,11 +22,34 @@ namespace ct {
 
 enum StructTypeKind {
 	StructTypeKind_Normal,
-	StructTypeKind_Adapter, // same layout, same LLVM, modified API
+	StructTypeKind_Adapter,   // bitcastable to its single base type; same layout & LLVM as its origin
+	StructTypeKind_DualConst, // dual jnc.AutoConst<M, C> / jnc.ReadOnly<M, C>: storage of M, no bases
 	StructTypeKind_AbstractData,
 	StructTypeKind_IfaceStruct,
 	StructTypeKind_ClassStruct,
 	StructTypeKind_UnionStruct,
+};
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// jnc.AutoConst<M, C> / jnc.ReadOnly<M, C> fold to M (mutable) or to the const adapter (base C, origin M)
+
+struct DualConstKey {
+	DerivableType* m_mtype;
+	DerivableType* m_ctype;
+	ConstKind m_constKind; // ConstKind_AutoConst or ConstKind_ReadOnly (dual); ConstKind_Const (const adapter)
+
+	size_t
+	hash() const { // field-wise: the padding after m_constKind is not part of the key
+		size_t hash = sl::djb2(&m_mtype, sizeof(m_mtype));
+		hash = sl::djb2(hash, &m_ctype, sizeof(m_ctype));
+		return sl::djb2(hash, &m_constKind, sizeof(m_constKind));
+	}
+
+	bool
+	isEqual(const DualConstKey& key) const {
+		return m_mtype == key.m_mtype && m_ctype == key.m_ctype && m_constKind == key.m_constKind;
+	}
 };
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -51,8 +74,9 @@ protected:
 	Type* m_lastBitFieldType;
 	uint_t m_lastBitOffset;
 	uint_t m_lastBitCount;
-	DerivableType* m_adapterOriginType;
 	size_t m_dynamicLayoutStructSectionId;
+
+	const DualConstKey* m_dualConstKey; // adapters & duals: the key of their entry in TypeMgr's maps
 
 public:
 	StructType();
@@ -60,6 +84,12 @@ public:
 	StructTypeKind
 	getStructTypeKind() {
 		return m_structTypeKind;
+	}
+
+	DerivableType*
+	getAdapterOriginType() {
+		ASSERT(m_structTypeKind == StructTypeKind_Adapter);
+		return m_dualConstKey->m_mtype;
 	}
 
 	size_t
@@ -86,6 +116,13 @@ public:
 	);
 
 protected:
+	virtual
+	Type*
+	calcFoldedDualType(
+		AccessKind accessKind,
+		ConstKind constKind
+	);
+
 	virtual
 	Field*
 	createFieldImpl(
@@ -160,8 +197,8 @@ StructType::StructType() {
 	m_lastBitFieldType = NULL;
 	m_lastBitOffset = 0;
 	m_lastBitCount = 0;
-	m_adapterOriginType = NULL;
 	m_dynamicLayoutStructSectionId = -1;
+	m_dualConstKey = NULL;
 }
 
 //..............................................................................

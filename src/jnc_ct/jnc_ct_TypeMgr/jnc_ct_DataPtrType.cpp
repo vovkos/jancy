@@ -133,14 +133,19 @@ DataPtrType::calcFoldedDualType(
 ) {
 	ASSERT(m_flags & TypeFlag_Dual);
 
-	Type* targetType = m_targetType->getActualTypeIfDual(accessKind, constKind);
-	uint_t flags = m_flags & PtrTypeFlag_All & ~(ConstKind_ReadOnly | ConstKind_AutoConst);
-	ConstKind thisConstKind = getConstKind();
-	if (thisConstKind == ConstKind_AutoConst)
+	uint_t flags = m_flags & PtrTypeFlag_All;
+	switch (getConstKind()) {
+	case ConstKind_AutoConst:
+		flags &= ~PtrTypeFlag_ConstKindMask;
 		flags |= constKind;
-	else if (thisConstKind == ConstKind_ReadOnly && accessKind == AccessKind_Public)
-		flags |= ConstKind_Const;
+		break;
+	case ConstKind_ReadOnly: // readonly = autoconst + const for outsiders
+		flags &= ~PtrTypeFlag_ConstKindMask;
+		flags |= accessKind == AccessKind_Public ? ConstKind_Const : constKind;
+		break;
+	}
 
+	Type* targetType = m_targetType->getActualTypeIfDual(accessKind, constKind);
 	return targetType->getDataPtrType(m_typeKind, flags);
 }
 
@@ -158,7 +163,7 @@ DataPtrType::calcDualConstType(
 		getPtrKind() != ctype->getPtrKind() ||
 		(ptrFlags = calcDualConstPtrTypeFlags(m_flags, ctype->getFlags(), constKind)) == -1
 	) {
-		setAutoConstError(this, ctype);
+		setDualConstPairError(this, ctype);
 		return NULL;
 	}
 
@@ -166,7 +171,7 @@ DataPtrType::calcDualConstType(
 	if (!targetType)
 		return NULL;
 
-	return m_targetType->getDataPtrType(m_typeKind, ptrFlags);
+	return targetType->getDataPtrType(m_typeKind, ptrFlags);
 }
 
 uint64_t

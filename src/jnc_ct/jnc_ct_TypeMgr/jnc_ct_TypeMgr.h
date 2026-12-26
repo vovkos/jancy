@@ -100,6 +100,9 @@ protected:
 
 	sl::StringHashTable<Type*> m_typeMap;
 
+	sl::DuckTypeHashTable<DualConstKey, StructType*> m_dualConstStructMap; // (M, C, AutoConst/ReadOnly) -> dual struct
+	sl::DuckTypeHashTable<DualConstKey, StructType*> m_constAdapterMap;    // (M, C, Const) -> const adapter
+
 public:
 	TypeMgr();
 
@@ -217,6 +220,19 @@ public:
 	createInternalStructType(
 		const sl::StringRef& name,
 		size_t fieldAlignment = 8
+	);
+
+	StructType*
+	getDualConstStructType( // jnc.AutoConst<M, C> or jnc.ReadOnly<M, C> (M & C must be compatible)
+		DerivableType* mtype,
+		DerivableType* ctype,
+		ConstKind constKind
+	);
+
+	StructType*
+	getConstAdapterType( // the const view of a dual-const pair: base C, origin M
+		DerivableType* mtype,
+		DerivableType* ctype
 	);
 
 	UnionType*

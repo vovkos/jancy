@@ -1,0 +1,27 @@
+//..............................................................................
+//
+// dual struct returns of const? methods on const objects are const views
+//
+
+//..............................................................................
+
+struct Ptr<P> {
+	P m_p;
+}
+
+class C {
+	jnc.AutoConst<Ptr<int*>, Ptr<int const*> > m_x;
+
+	jnc.AutoConst<Ptr<int*>, Ptr<int const*> > f() const? {
+		return m_x;
+	}
+}
+
+int main() {
+	C c;
+	C const* cc = &c;
+	Ptr<int*> m = cc.f();
+	return 0;
+}
+
+//..............................................................................

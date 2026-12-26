@@ -25,6 +25,17 @@ StructType::createItemString(size_t index) {
 		ASSERT(m_baseTypeArray.getCount() == 1);
 		return m_baseTypeArray[0]->m_type->getItemString(index);
 
+	case StructTypeKind_DualConst: // jnc.AutoConst<M, C> / jnc.ReadOnly<M, C>
+		if (index == TypeStringKind_Suffix || index == TypeStringKind_DoxyLinkedTextSuffix)
+			return sl::StringRef();
+
+		return sl::formatString(
+			"jnc.%s<%s, %s>",
+			m_dualConstKey->m_constKind == ConstKind_AutoConst ? "AutoConst" : "ReadOnly",
+			m_dualConstKey->m_mtype->getItemString(index).sz(),
+			m_dualConstKey->m_ctype->getItemString(index).sz()
+		);
+
 	case StructTypeKind_AbstractData:
 		switch (index) {
 		case TypeStringKind_Prefix:
@@ -38,8 +49,8 @@ StructType::createItemString(size_t index) {
 
 void
 StructType::prepareLlvmType() {
-	m_llvmType = m_adapterOriginType ?
-		m_adapterOriginType->getLlvmType() :
+	m_llvmType = m_structTypeKind == StructTypeKind_Adapter || m_structTypeKind == StructTypeKind_DualConst ?
+		m_dualConstKey->m_mtype->getLlvmType() : // storage of M
 		llvm::StructType::create(*m_module->getLlvmContext(), getSignature() >> toLlvm);
 }
 
@@ -157,15 +168,19 @@ StructType::calcLayoutTo(Field* targetField) {
 		return true;
 	}
 
-	if (m_structTypeKind == StructTypeKind_Adapter) {
-		ASSERT(m_adapterOriginType);
-		result = m_adapterOriginType->ensureLayout();
-		if (!result)
-			return false;
+	if (m_structTypeKind == StructTypeKind_Adapter || m_structTypeKind == StructTypeKind_DualConst) {
+		ASSERT( // pairs are laid out before duals & adapters are created
+			m_dualConstKey->m_mtype->getLayoutState() == LayoutState_Ready &&
+			m_dualConstKey->m_ctype->getLayoutState() == LayoutState_Ready
+		);
 
-		m_flags |= m_adapterOriginType->getFlags() & (TypeFlag_Pod | TypeFlag_GcRoot | TypeFlag_NoStack);
-		m_size = m_adapterOriginType->getSize();
-		m_alignment = m_adapterOriginType->getAlignment();
+		DerivableType* storageType = m_dualConstKey->m_mtype;
+		if (m_structTypeKind == StructTypeKind_DualConst)
+			m_constructor = storageType->getConstructor(); // fields of dual types are constructed via M (folded)
+
+		m_flags |= storageType->getFlags() & (TypeFlag_Pod | TypeFlag_GcRoot | TypeFlag_NoStack);
+		m_size = storageType->getSize();
+		m_alignment = storageType->getAlignment();
 		m_fieldSize = m_size;
 		m_fieldAlignment = m_alignment;
 		return true;
@@ -272,7 +287,7 @@ StructType::layoutBaseType(BaseTypeSlot* slot) {
 
 	it->m_value = slot;
 
-	if (m_structTypeKind <= StructTypeKind_Adapter) {
+	if (m_structTypeKind == StructTypeKind_Normal || m_structTypeKind == StructTypeKind_Adapter) {
 		combineOperatorArrays(&m_unaryOperatorArray, slot->m_type->getUnaryOperatorArray());
 		combineOperatorArrays(&m_binaryOperatorArray, slot->m_type->getBinaryOperatorArray());
 		combineOperatorMaps(&m_castOperatorMap, slot->m_type->getCastOperatorMap());
@@ -453,6 +468,24 @@ StructType::addLlvmPadding(size_t size) {
 	m_llvmFieldTypeArray.append(arrayType);
 }
 
+Type*
+StructType::calcFoldedDualType(
+	AccessKind accessKind,
+	ConstKind constKind
+) {
+	ASSERT(m_structTypeKind == StructTypeKind_DualConst && (m_flags & TypeFlag_Dual));
+
+	// autoconst: const if the object is; readonly: autoconst + const for outsiders
+
+	bool isConst =
+		(m_dualConstKey->m_constKind == ConstKind_ReadOnly && accessKind == AccessKind_Public) ||
+		constKind != ConstKind_None;
+
+	return isConst ?
+		m_module->m_typeMgr.getConstAdapterType(m_dualConstKey->m_mtype, m_dualConstKey->m_ctype) :
+		m_dualConstKey->m_mtype;
+}
+
 void
 StructType::prepareLlvmDiType() {
 	m_llvmDiType = m_module->m_llvmDiBuilder.createEmptyStructType(this);
@@ -464,8 +497,8 @@ StructType::markGcRoots(
 	const void* p0,
 	rt::GcHeap* gcHeap
 ) {
-	if (m_adapterOriginType) {
-		m_adapterOriginType->markGcRoots(p0, gcHeap);
+	if (m_structTypeKind == StructTypeKind_Adapter || m_structTypeKind == StructTypeKind_DualConst) {
+		m_dualConstKey->m_mtype->markGcRoots(p0, gcHeap); // storage of M
 		return;
 	}
 

@@ -1,0 +1,171 @@
+//..............................................................................
+//
+// dual structs: jnc.AutoConst<M, C> / jnc.ReadOnly<M, C> fold to M or the const view of the pair
+//
+
+//..............................................................................
+
+namespace ds_autoconst_eq_dual_ptr {
+
+class C {
+	int m_v;
+
+	jnc.AutoConst<int*, int const*> f() const? {
+		return &m_v;
+	}
+}
+
+int run() {
+	C c;
+	*c.f() = 1;
+	assert(c.m_v == 1);
+	return 0;
+}
+
+} // namespace ds_autoconst_eq_dual_ptr
+
+//..............................................................................
+
+namespace ds_same_pair {
+
+struct S {
+	int m_x;
+}
+
+class C {
+	jnc.AutoConst<S, S> m_s;
+}
+
+int run() {
+	C c;
+	c.m_s.m_x = 1;
+	S s = c.m_s;
+	assert(s.m_x == 1);
+	return 0;
+}
+
+} // namespace ds_same_pair
+
+//..............................................................................
+
+namespace ds_sizeof {
+
+struct Ptr<P> {
+	P m_p;
+	int m_x;
+}
+
+typedef jnc.AutoConst<Ptr<int*>, Ptr<int const*> > Ac;
+int run() {
+	assert(sizeof(Ac) == sizeof(Ptr<int*>));
+	return 0;
+}
+
+} // namespace ds_sizeof
+
+//..............................................................................
+
+namespace ds_const_view_to_const {
+
+struct Ptr<P> {
+	P m_p;
+}
+
+class C {
+	int m_v = 6;
+	jnc.AutoConst<Ptr<int*>, Ptr<int const*> > m_x;
+
+	construct() {
+		m_x.m_p = &m_v;
+	}
+}
+
+int run() {
+	C c;
+	C const* cc = &c;
+	Ptr<int const*> k = cc.m_x;
+	assert(*k.m_p == 6);
+	return 0;
+}
+
+} // namespace ds_const_view_to_const
+
+//..............................................................................
+
+namespace ds_readonly_insider_mutable {
+
+struct Ptr<P> {
+	P m_p;
+}
+
+class C {
+	int m_v;
+	jnc.ReadOnly<Ptr<int*>, Ptr<int const*> > m_x;
+
+	void f() {
+		m_x.m_p = &m_v;
+		Ptr<int*> m = m_x;
+		*m.m_p = 3;
+	}
+}
+
+int run() {
+	C c;
+	c.f();
+	assert(c.m_v == 3);
+	return 0;
+}
+
+} // namespace ds_readonly_insider_mutable
+
+namespace ds_derived_no_fields {
+
+struct Ptr<P> {
+	P m_p;
+}
+
+struct M: Ptr<int*> {
+	int peek() const {
+		return *m_p;
+	}
+}
+
+struct C: Ptr<int const*> {
+	int peek() const {
+		return *m_p;
+	}
+}
+
+class X {
+	int m_v = 5;
+	jnc.AutoConst<M, C> m_x;
+
+	construct() {
+		m_x.m_p = &m_v;
+	}
+}
+
+int run() {
+	X x;
+	X const* cx = &x;
+	assert(cx.m_x.peek() == 5);
+	*x.m_x.m_p = 6;
+	assert(cx.m_x.peek() == 6);
+	return 0;
+}
+
+} // namespace ds_derived_no_fields
+
+//..............................................................................
+
+int main() {
+	ds_autoconst_eq_dual_ptr.run();
+	ds_same_pair.run();
+	ds_sizeof.run();
+	ds_const_view_to_const.run();
+	ds_readonly_insider_mutable.run();
+	ds_derived_no_fields.run();
+	return 0;
+}
+
+//..............................................................................

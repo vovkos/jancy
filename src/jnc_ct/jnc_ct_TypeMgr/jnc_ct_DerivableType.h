@@ -129,19 +129,6 @@ protected:
 		}
 	};
 
-	class DefaultCastOperator: public CompilableFunction {
-	public:
-		DefaultCastOperator() {
-			m_functionKind = FunctionKind_CastOperator;
-		}
-
-		virtual
-		bool
-		compile() {
-			return static_cast<DerivableType*>(m_parentNamespace)->compileDefaultCastOperator(this);
-		}
-	};
-
 	class DefaultDestructor: public CompilableFunction {
 	public:
 		DefaultDestructor() {
@@ -153,12 +140,6 @@ protected:
 		compile() {
 			return static_cast<DerivableType*>(m_parentNamespace)->compileDefaultDestructor(this);
 		}
-	};
-
-	struct DualConstTuple {
-		DerivableType* m_mtype;
-		DerivableType* m_ctype;
-		ConstKind m_constKind; // ConstKind_AutoConstX or ConstKind_ReadOnlyX
 	};
 
 protected:
@@ -180,7 +161,6 @@ protected:
 	Function* m_operatorVararg;
 	Function* m_operatorCdeclVararg;
 	Property* m_indexerProperty;
-	std::unique_ptr<DualConstTuple> m_dualConstTuple;
 
 public:
 	DerivableType();
@@ -195,6 +175,9 @@ public:
 
 	bool
 	isAdapter();
+
+	bool
+	isDualConstCompatible(DerivableType* ctype); // can (this, ctype) be a dual-const pair (M, C)?
 
 	virtual
 	MemberBlock*
@@ -382,13 +365,6 @@ protected:
 
 	virtual
 	Type*
-	calcFoldedDualType(
-		AccessKind accessKind,
-		ConstKind constKind
-	);
-
-	virtual
-	Type*
 	calcDualConstType(
 		Type* ctype0,
 		ConstKind constKind
@@ -447,9 +423,6 @@ protected:
 	Function*
 	createDefaultCopyConstructor(DerivableType* type);
 
-	Function*
-	createDefaultCastOperator(DerivableType* type);
-
 	FindModuleItemResult
 	findItemInExtensionNamespaces(const sl::StringRef& name);
 
@@ -461,9 +434,6 @@ protected:
 
 	bool
 	compileDefaultCopyConstructor(Function* function);
-
-	bool
-	compileDefaultCastOperator(Function* function);
 
 	bool
 	compileDefaultDestructor(Function* function);
@@ -483,8 +453,8 @@ protected:
 	DerivableType*
 	findBaseTemplate(Template* templ);
 
-	DualConstTuple
-	findCommonBaseTemplate(DerivableType* type);
+	std::pair<DerivableType*, DerivableType*>
+	findCommonBaseTemplate(DerivableType* type); // instances of the same template among (this, type) & their bases
 
 	FindModuleItemResult
 	findDirectChildItemTraverse(

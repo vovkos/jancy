@@ -31,6 +31,10 @@ Cast_Struct::getCastKind(
 
 	ASSERT(type->getTypeKind() == TypeKind_Struct);
 	StructType* structType = (StructType*)type;
+	if (structType->isAdapter()) // adapters have no constructors; reinterpret the origin or cast to the adapted type
+		return opValue.getType()->isEqual(structType->getAdapterOriginType()) ?
+			CastKind_Implicit :
+			m_module->m_operatorMgr.getCastKind(opValue, structType->getBaseTypeArray()[0]->getType());
 
 	OverloadableFunction constructor = structType->getConstructor();
 	if (!constructor || m_recursionStopper)
@@ -62,6 +66,14 @@ Cast_Struct::constCast(
 		return false;
 
 	StructType* srcStructType = (StructType*)opValue.getType();
+	if (((StructType*)type)->isAdapter()) { // same layout as the adapted type
+		if (srcStructType->isEqual(((StructType*)type)->getAdapterOriginType())) {
+			memcpy(dst, opValue.getConstData(), type->getSize());
+			return true;
+		}
+
+		type = ((StructType*)type)->getBaseTypeArray()[0]->getType();
+	}
 
 	BaseTypeCoord coord;
 	bool result = srcStructType->findBaseTypeTraverse(type, &coord);
@@ -114,6 +126,28 @@ Cast_Struct::llvmCast(
 
 	ASSERT(type->getTypeKind() == TypeKind_Struct);
 	StructType* structType = (StructType*)type;
+	if (structType->isAdapter()) { // reinterpret the origin or cast to the adapted type; then reinterpret via memory
+		Type* srcType;
+		Value srcValue;
+
+		if (opValue.getType()->isEqual(structType->getAdapterOriginType())) {
+			srcType = opValue.getType();
+			srcValue = opValue;
+		} else {
+			srcType = structType->getBaseTypeArray()[0]->getType();
+			result = m_module->m_operatorMgr.castOperator(opValue, srcType, &srcValue);
+			if (!result)
+				return false;
+		}
+
+		Value tmpValue;
+		Value srcPtrValue;
+		m_module->m_llvmIrBuilder.createAlloca(type, NULL, &tmpValue);
+		m_module->m_llvmIrBuilder.createBitCast(tmpValue, srcType->getDataPtrType(DataPtrKind_Thin), &srcPtrValue);
+		m_module->m_llvmIrBuilder.createStore(srcValue, srcPtrValue);
+		m_module->m_llvmIrBuilder.createLoad(tmpValue, type, resultValue);
+		return true;
+	}
 
 	OverloadableFunction constructor = structType->getConstructor();
 	if (!constructor) {

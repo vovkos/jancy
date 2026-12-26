@@ -265,12 +265,11 @@ jnc_getPtrTypeFlagString_v(uint_t flags);
 enum jnc_ConstKind {
 	jnc_ConstKind_None       = 0x000000, // non-const, i.e. mutable (default)
 	jnc_ConstKind_Const      = 0x010000, // const, i.e. immutable
-	jnc_ConstKind_MaybeConst = 0x020000, // argument can take both const and non-const
-	jnc_ConstKind_AutoConstX = 0x030000, // internal, non-dual
-	jnc_ConstKind_ReadOnlyX  = 0x040000, // internal, non-dual
-	jnc_ConstKind_AutoConst  = 0x050000, // dual
-	jnc_ConstKind_ReadOnly   = 0x060000, // dual
-	jnc_ConstKind__Count     = 7,
+	jnc_ConstKind_MaybeConst = 0x020000, // arguments-only: can take both const and non-const
+	jnc_ConstKind_AutoConstX = 0x030000, // internal, non-dual (driven by maybe-const)
+	jnc_ConstKind_AutoConst  = 0x040000, // dual (driven by maybe-const)
+	jnc_ConstKind_ReadOnly   = 0x050000, // dual (driven by access and 'this' constness)
+	jnc_ConstKind__Count     = 6,
 };
 
 typedef enum jnc_ConstKind jnc_ConstKind;
@@ -913,7 +912,6 @@ const ConstKind
 	ConstKind_Const      = jnc_ConstKind_Const,
 	ConstKind_MaybeConst = jnc_ConstKind_MaybeConst,
 	ConstKind_AutoConstX = jnc_ConstKind_AutoConstX,
-	ConstKind_ReadOnlyX  = jnc_ConstKind_ReadOnlyX,
 	ConstKind_AutoConst  = jnc_ConstKind_AutoConst,
 	ConstKind_ReadOnly   = jnc_ConstKind_ReadOnly,
 	ConstKind__Count     = jnc_ConstKind__Count;

@@ -250,8 +250,8 @@ NamespaceMgr::addStdItems() {
 		jncNspace->addItem("ModuleCompileState", introImport) &&
 		jncNspace->addItem("Module", introImport) &&
 		jncNspace->addItem("Unit", introImport) &&
-		jncNspace->addItem(m_module->m_templateMgr.createDualConstTemplate("AutoConst", ConstKind_AutoConstX)) &&
-		jncNspace->addItem(m_module->m_templateMgr.createDualConstTemplate("ReadOnly", ConstKind_ReadOnlyX));
+		jncNspace->addItem(m_module->m_templateMgr.createDualConstTemplate("AutoConst", ConstKind_AutoConst)) &&
+		jncNspace->addItem(m_module->m_templateMgr.createDualConstTemplate("ReadOnly", ConstKind_ReadOnly));
 
 	ASSERT(result);
 }

@@ -130,7 +130,7 @@ protected:
 	Type*
 	calcDualConstType(
 		Type* ctype,
-		ConstKind constKind
+		ConstKind constKind // ConstKind_AutoConst or ConstKind_ReadOnly
 	);
 
 	virtual

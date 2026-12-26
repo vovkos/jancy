@@ -158,7 +158,6 @@ getConstKindSignature(ConstKind constKind) {
 		"c",  // ConstKind_Const
 		"m",  // ConstKind_MaybeConst
 		"x",  // ConstKind_AutoConstX
-		"y",  // ConstKind_ReadOnlyX
 		"u",  // ConstKind_AutoConst
 		"r",  // ConstKind_ReadOnly
 	};
@@ -688,7 +687,7 @@ Type::calcDualConstType(
 	Type* ctype,
 	ConstKind constKind
 ) {
-	setAutoConstError(this, ctype);
+	setDualConstPairError(this, ctype);
 	return NULL;
 }
 
@@ -964,7 +963,7 @@ calcDualConstPtrTypeFlags(
 	uint_t constFlags,
 	ConstKind constKind
 ) {
-	ASSERT(constKind == ConstKind_AutoConstX || constKind == ConstKind_ReadOnlyX);
+	ASSERT(constKind == ConstKind_AutoConst || constKind == ConstKind_ReadOnly);
 
 	originalFlags &= PtrTypeFlag_All;
 	constFlags &= PtrTypeFlag_All;
@@ -982,6 +981,48 @@ calcDualConstPtrTypeFlags(
 		originalConstKind == ConstKind_None && constConstKind == ConstKind_Const ?
 			originalFlags & ~PtrTypeFlag_ConstKindMask | constKind :
 			-1;
+}
+
+bool
+isDualConstCompatible(
+	Type* mtype,
+	Type* ctype
+) {
+	if (mtype->isEqual(ctype))
+		return true;
+
+	TypeKind typeKind = mtype->getTypeKind();
+	if (typeKind != ctype->getTypeKind()  ||
+		!mtype->ensureLayout() ||
+		!ctype->ensureLayout()
+	)
+		return false;
+
+	switch (typeKind) {
+	case TypeKind_DataPtr:
+		return
+			((DataPtrType*)mtype)->getPtrKind() == ((DataPtrType*)ctype)->getPtrKind() &&
+			calcDualConstPtrTypeFlags(mtype->getFlags(), ctype->getFlags(), ConstKind_AutoConst) != -1 &&
+			isDualConstCompatible(((DataPtrType*)mtype)->getTargetType(), ((DataPtrType*)ctype)->getTargetType());
+
+	case TypeKind_ClassPtr:
+		return
+			((ClassPtrType*)mtype)->getPtrKind() == ((ClassPtrType*)ctype)->getPtrKind() &&
+			((ClassPtrType*)mtype)->getTargetType()->isEqual(((ClassPtrType*)ctype)->getTargetType()) &&
+			calcDualConstPtrTypeFlags(mtype->getFlags(), ctype->getFlags(), ConstKind_AutoConst) != -1;
+
+	case TypeKind_Array:
+		return
+			((ArrayType*)mtype)->getElementCount() == ((ArrayType*)ctype)->getElementCount() &&
+			isDualConstCompatible(((ArrayType*)mtype)->getElementType(), ((ArrayType*)ctype)->getElementType());
+
+	case TypeKind_Struct:
+	case TypeKind_Union:
+		return ((DerivableType*)mtype)->isDualConstCompatible((DerivableType*)ctype);
+
+	default:
+		return false;
+	}
 }
 
 //..............................................................................

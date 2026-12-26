@@ -103,16 +103,20 @@ ClassPtrType::calcFoldedDualType(
 	ConstKind constKind
 ) {
 	ASSERT(m_flags & TypeFlag_Dual);
-	uint_t flags = m_flags & PtrTypeFlag_All & ~(ConstKind_ReadOnly | ConstKind_AutoConst | PtrTypeFlag_AutoEvent);
 
-	ConstKind thisConstKind = getConstKind();
-	if (thisConstKind == ConstKind_AutoConst)
+	uint_t flags = m_flags & PtrTypeFlag_All;
+	switch (getConstKind()) {
+	case ConstKind_AutoConst:
+		flags &= ~PtrTypeFlag_ConstKindMask;
 		flags |= constKind;
-	else if (thisConstKind == ConstKind_ReadOnly) {
-		if (accessKind == AccessKind_Public)
-			flags |= ConstKind_Const;
-	} else {
-		ASSERT(m_flags & PtrTypeFlag_AutoEvent); // class can't be dual, so it must be this pointer
+		break;
+	case ConstKind_ReadOnly: // readonly = autoconst + const for outsiders
+		flags &= ~PtrTypeFlag_ConstKindMask;
+		flags |= accessKind == AccessKind_Public ? ConstKind_Const : constKind;
+		break;
+	default:
+		ASSERT(flags & PtrTypeFlag_AutoEvent); // class can't be dual, so it must be this pointer
+		flags &= ~PtrTypeFlag_AutoEvent;
 		if (accessKind == AccessKind_Public)
 			flags |= PtrTypeFlag_Event;
 	}
@@ -134,7 +138,7 @@ ClassPtrType::calcDualConstType(
 		!m_targetType->isEqual(ctype->m_targetType) ||
 		(ptrFlags = calcDualConstPtrTypeFlags(m_flags, ctype->getFlags(), constKind)) == -1
 	) {
-		setAutoConstError(this, ctype);
+		setDualConstPairError(this, ctype);
 		return NULL;
 	}
 

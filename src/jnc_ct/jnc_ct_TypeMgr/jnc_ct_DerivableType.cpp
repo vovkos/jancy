@@ -85,16 +85,6 @@ DerivableType::createDefaultCopyConstructor(DerivableType* srcType) {
 	return ctor;
 }
 
-Function*
-DerivableType::createDefaultCastOperator(DerivableType* dstType) {
-	FunctionType* opType = (FunctionType*)m_module->m_typeMgr.getFunctionType(dstType, NULL, 0);
-	DefaultCastOperator* op = m_module->m_functionMgr.createFunction<DefaultCastOperator>(sl::StringRef(), opType);
-	op->m_thisArgTypeFlags = PtrTypeFlag_ThinThis | PtrTypeFlag_Safe | ConstKind_Const;
-	bool result = addMethod(op);
-	ASSERT(result);
-	return op;
-}
-
 FindModuleItemResult
 DerivableType::findItemInExtensionNamespaces(const sl::StringRef& name) {
 	Namespace* nspace = m_module->m_namespaceMgr.getCurrentNamespace();
@@ -354,28 +344,34 @@ DerivableType::resolveImports() {
 		(!m_destructor || m_destructor->getType()->ensureNoImports());
 }
 
-Type*
-DerivableType::calcFoldedDualType(
-	AccessKind accessKind,
-	ConstKind constKind
-) {
-	ASSERT((m_flags & TypeFlag_Dual) && m_dualConstTuple);
+bool
+DerivableType::isDualConstCompatible(DerivableType* ctype) {
+	ASSERT(
+		getLayoutState() == LayoutState_Ready &&
+		ctype->getLayoutState() == LayoutState_Ready &&
+		m_typeKind != TypeKind_Class // only structs & unions are checked
+	);
 
-	bool isConst;
+	// C must be a const view of M: M & C are (or derive without adding fields from) instances
+	// of the same template -- hence, the same body -- with args differing in constness only
 
-	ConstKind thisConstKind = m_dualConstTuple->m_constKind;
-	if (m_dualConstTuple->m_constKind == ConstKind_AutoConstX)
-		isConst = constKind != ConstKind_None;
-	else {
-		ASSERT(m_dualConstTuple->m_constKind == ConstKind_ReadOnlyX);
-		isConst = accessKind == AccessKind_Public;
-	}
+	std::pair<DerivableType*, DerivableType*> commonBase = findCommonBaseTemplate(ctype);
+	if (!commonBase.first ||
+		m_size != commonBase.first->getSize() ||
+		ctype->m_size != commonBase.second->getSize()
+	)
+		return false;
 
-	StructType* resultType = m_module->m_typeMgr.createInternalStructType("!DualConstAdapter");
-	resultType->m_structTypeKind = StructTypeKind_Adapter;
-	resultType->m_adapterOriginType = this;
-	resultType->addBaseType(isConst ? m_dualConstTuple->m_ctype : m_dualConstTuple->m_mtype);
-	return resultType;
+	const sl::Array<Type*>& margArray = commonBase.first->m_templateInstance->m_argArray;
+	const sl::Array<Type*>& cargArray = commonBase.second->m_templateInstance->m_argArray;
+	size_t argCount = margArray.getCount();
+	ASSERT(cargArray.getCount() == argCount);
+
+	for (size_t i = 0; i < argCount; i++)
+		if (!ct::isDualConstCompatible(margArray[i], cargArray[i]))
+			return false;
+
+	return true;
 }
 
 Type*
@@ -383,58 +379,16 @@ DerivableType::calcDualConstType(
 	Type* ctype0,
 	ConstKind constKind
 ) {
-	ASSERT(getLayoutState() == LayoutState_Ready && ctype0->getLayoutState() == LayoutState_Ready);
-
 	DerivableType* ctype = (DerivableType*)ctype0;
 	if (m_typeKind == TypeKind_Class || // only structs & unions can be dual
-		ctype->m_typeKind != m_typeKind ||
-		m_size != ctype->getSize() ||
-		m_alignment != ctype->m_alignment
+		ctype->getTypeKind() != m_typeKind ||
+		!isDualConstCompatible(ctype)
 	) {
-		setAutoConstError(this, ctype);
+		setDualConstPairError(this, ctype);
 		return NULL;
 	}
 
-	DualConstTuple commonBase = findCommonBaseTemplate(ctype);
-	if (!commonBase.m_mtype) {
-		setAutoConstError(this, ctype);
-		return NULL;
-	}
-
-	Template* templ = commonBase.m_mtype->m_templateInstance->m_template;
-	size_t argCount = templ->getArgArray().getCount();
-	ASSERT(
-		commonBase.m_mtype->m_templateInstance->m_argArray.getCount() == argCount &&
-		commonBase.m_ctype->m_templateInstance->m_argArray.getCount() == argCount
-	);
-
-	sl::SmallArray<Type*> argArray;
-	argArray.setCount(argCount);
-	for (size_t i = 0; i < argCount; i++) {
-		Type* margType = commonBase.m_mtype->m_templateInstance->m_argArray[i];
-		Type* cargType = commonBase.m_ctype->m_templateInstance->m_argArray[i];
-		Type* argType = margType->getDualConstType(cargType, constKind);
-		if (!argType)
-			return NULL;
-
-		argArray[i] = argType;
-	}
-
-	DerivableType* resultType = (DerivableType*)templ->instantiate(argArray);
-	if (!resultType)
-		return NULL;
-
-	ASSERT(
-		resultType->getItemKind() == ModuleItemKind_Type &&
-		resultType->getTypeKind() == m_typeKind
-	);
-
-	resultType->m_dualConstTuple = std::make_unique<DualConstTuple>();
-	resultType->m_dualConstTuple->m_mtype = this;
-	resultType->m_dualConstTuple->m_ctype = ctype;
-	resultType->m_dualConstTuple->m_constKind = constKind;
-	resultType->m_flags |= TypeFlag_Dual;
-	return resultType;
+	return m_module->m_typeMgr.getDualConstStructType(this, ctype, constKind);
 }
 
 bool
@@ -449,8 +403,7 @@ DerivableType::createDefaultMethods() {
 		(m_staticConstructor ||
 		!m_baseTypeConstructArray.isEmpty() ||
 		!m_fieldInitializeArray.isEmpty() ||
-		!m_propertyConstructArray.isEmpty() ||
-		m_dualConstTuple)
+		!m_propertyConstructArray.isEmpty())
 	)
 		createDefaultMethod<DefaultConstructor>(m_constructorThinThisFlag);
 
@@ -464,15 +417,6 @@ DerivableType::createDefaultMethods() {
 
 			if (!findCopyConstructor())
 				createDefaultCopyConstructor();
-		}
-
-		if (m_dualConstTuple) {
-			ASSERT(m_constructor);
-			if (!findCopyConstructor(m_dualConstTuple->m_mtype))
-				createDefaultCopyConstructor(m_dualConstTuple->m_mtype);
-
-			if (!findCastOperator(m_dualConstTuple->m_ctype))
-				createDefaultCastOperator(m_dualConstTuple->m_ctype);
 		}
 
 		break;
@@ -654,32 +598,24 @@ DerivableType::findBaseTemplate(Template* templ) {
 	return NULL;
 }
 
-DerivableType::DualConstTuple
-DerivableType::findCommonBaseTemplate(DerivableType* ctype) {
-	DualConstTuple tuple = { 0 };
-
-	if (ctype->m_templateInstance) {
-		DerivableType* mtype = findBaseTemplate(ctype->m_templateInstance->m_template);
-		if (mtype) {
-			tuple.m_mtype = mtype;
-			tuple.m_ctype = ctype;
-			return tuple;
-		}
+std::pair<DerivableType*, DerivableType*>
+DerivableType::findCommonBaseTemplate(DerivableType* type) {
+	if (type->m_templateInstance) {
+		DerivableType* base = findBaseTemplate(type->m_templateInstance->m_template);
+		if (base)
+			return std::make_pair(base, type);
 	}
 
-	sl::Iterator<BaseTypeSlot> it = ctype->m_baseTypeList.getHead();
+	sl::Iterator<BaseTypeSlot> it = type->m_baseTypeList.getHead();
 	for (; it; it++) {
 		if (it->m_type->m_templateInstance) {
-			DerivableType* mtype = findBaseTemplate(it->m_type->m_templateInstance->m_template);
-			if (mtype) {
-				tuple.m_mtype = mtype;
-				tuple.m_ctype = it->m_type;
-				return tuple;
-			}
+			DerivableType* base = findBaseTemplate(it->m_type->m_templateInstance->m_template);
+			if (base)
+				return std::make_pair(base, it->m_type);
 		}
 	}
 
-	return tuple;
+	return std::make_pair((DerivableType*)NULL, (DerivableType*)NULL);
 }
 
 FindModuleItemResult
@@ -956,27 +892,6 @@ DerivableType::compileDefaultCopyConstructor(Function* function) {
 	if (m_module->hasCodeGen()) {
 		m_module->m_llvmIrBuilder.createBitCast(argValues[0], srcType->getDataPtrType(DataPtrKind_Thin), &argValues[0]);
 		m_module->m_llvmIrBuilder.createStore(argValues[1], argValues[0]);
-	}
-
-	m_module->m_functionMgr.internalEpilogue();
-	m_module->m_namespaceMgr.closeNamespace();
-	return true;
-}
-
-bool
-DerivableType::compileDefaultCastOperator(Function* function) {
-	ASSERT(function->getThisArgTypeFlags() & PtrTypeFlag_ThinThis);
-
-	Value argValue;
-	m_module->m_namespaceMgr.openNamespace(this);
-	m_module->m_functionMgr.internalPrologue(function, &argValue, 1);
-
-	if (m_module->hasCodeGen()) {
-		Value resultValue;
-		Type* dstType = function->getType()->getReturnType();
-		m_module->m_llvmIrBuilder.createBitCast(argValue, dstType->getDataPtrType(DataPtrKind_Thin), &argValue);
-		m_module->m_llvmIrBuilder.createLoad(argValue, dstType, &resultValue);
-		m_module->m_llvmIrBuilder.createRet(resultValue);
 	}
 
 	m_module->m_functionMgr.internalEpilogue();

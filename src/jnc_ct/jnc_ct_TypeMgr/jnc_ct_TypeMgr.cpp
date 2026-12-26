@@ -367,6 +367,48 @@ TypeMgr::createEnumType(
 }
 
 StructType*
+TypeMgr::getDualConstStructType(
+	DerivableType* mtype,
+	DerivableType* ctype,
+	ConstKind constKind
+) {
+	ASSERT(constKind == ConstKind_AutoConst || constKind == ConstKind_ReadOnly);
+
+	DualConstKey key = { mtype, ctype, constKind };
+	sl::MapIterator<DualConstKey, StructType*> it = m_dualConstStructMap.visit(key);
+	if (it->m_value)
+		return it->m_value;
+
+	StructType* type = createInternalStructType("!DualConst");
+	type->m_structTypeKind = StructTypeKind_DualConst;
+	type->m_dualConstKey = &it->getKey(); // map entries are stable
+	type->m_flags |= constKind == ConstKind_AutoConst ?
+		TypeFlag_DualByConst :
+		TypeFlag_DualByConst | TypeFlag_DualByAccess; // readonly = autoconst + outsider check
+
+	it->m_value = type;
+	return type;
+}
+
+StructType*
+TypeMgr::getConstAdapterType(
+	DerivableType* mtype,
+	DerivableType* ctype
+) {
+	DualConstKey key = { mtype, ctype, ConstKind_Const };
+	sl::MapIterator<DualConstKey, StructType*> it = m_constAdapterMap.visit(key);
+	if (it->m_value)
+		return it->m_value;
+
+	StructType* type = createInternalStructType("!Adapter");
+	type->m_structTypeKind = StructTypeKind_Adapter;
+	type->m_dualConstKey = &it->getKey(); // map entries are stable
+	type->addBaseType(ctype);
+	it->m_value = type;
+	return type;
+}
+
+StructType*
 TypeMgr::createStructType(
 	const sl::StringRef& name,
 	size_t fieldAlignment
@@ -1260,7 +1302,7 @@ TypeMgr::getDataPtrType(
 		return tuple->m_ptrTypeArray[i1][i2][i3][i4][i5];
 
 	if (constKind == ConstKind_ReadOnly)
-		flags |= TypeFlag_DualByAccess;
+		flags |= TypeFlag_DualByAccess | TypeFlag_DualByConst; // readonly = autoconst + outsider check
 	else if (constKind == ConstKind_AutoConst)
 		flags |= TypeFlag_DualByConst;
 
@@ -1322,7 +1364,9 @@ TypeMgr::getClassPtrType(
 
 	if (constKind == ConstKind_AutoConst)
 		flags |= TypeFlag_DualByConst;
-	else if (constKind == ConstKind_ReadOnly || (flags & PtrTypeFlag_AutoEvent))
+	else if (constKind == ConstKind_ReadOnly)
+		flags |= TypeFlag_DualByAccess | TypeFlag_DualByConst; // readonly = autoconst + outsider check
+	else if (flags & PtrTypeFlag_AutoEvent)
 		flags |= TypeFlag_DualByAccess;
 
 	ClassPtrType* type = new ClassPtrType;

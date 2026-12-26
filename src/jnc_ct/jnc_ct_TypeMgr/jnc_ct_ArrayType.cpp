@@ -147,7 +147,7 @@ ArrayType::calcDualConstType(
 
 	ArrayType* ctype = (ArrayType*)ctype0;
 	if (ctype->getTypeKind() != TypeKind_Array || m_elementCount != ctype->m_elementCount) {
-		setAutoConstError(this, ctype);
+		setDualConstPairError(this, ctype);
 		return NULL;
 	}
 

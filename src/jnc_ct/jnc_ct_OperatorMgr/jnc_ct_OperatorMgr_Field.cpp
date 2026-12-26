@@ -31,7 +31,6 @@ calcFieldPtrFlags(
 			ConstKind_Const,       // ConstKind_Const
 			ConstKind_AutoConstX,  // ConstKind_MaybeConst
 			ConstKind_AutoConstX,  // ConstKind_AutoConstX
-			ConstKind_ReadOnlyX,   // ConstKind_ReadOnlyX
 			ConstKind_AutoConstX,  // ConstKind_AutoConst
 			ConstKind_ReadOnly,    // ConstKind_ReadOnly
 		},
@@ -40,7 +39,6 @@ calcFieldPtrFlags(
 			ConstKind_Const,       // ConstKind_Const
 			ConstKind_Const,       // ConstKind_MaybeConst
 			ConstKind_Const,       // ConstKind_AutoConstX
-			ConstKind_Const,       // ConstKind_ReadOnlyX
 			ConstKind_Const,       // ConstKind_AutoConst
 			ConstKind_Const,       // ConstKind_ReadOnly
 		},
@@ -49,7 +47,6 @@ calcFieldPtrFlags(
 			ConstKind_Const,       // ConstKind_Const
 			ConstKind_AutoConstX,  // ConstKind_MaybeConst
 			ConstKind_AutoConstX,  // ConstKind_AutoConstX
-			ConstKind_AutoConstX,  // ConstKind_ReadOnlyX
 			ConstKind_AutoConstX,  // ConstKind_AutoConst
 			ConstKind_ReadOnly,    // ConstKind_ReadOnly
 		},
@@ -58,26 +55,16 @@ calcFieldPtrFlags(
 			ConstKind_Const,       // ConstKind_Const
 			ConstKind_AutoConstX,  // ConstKind_MaybeConst
 			ConstKind_AutoConstX,  // ConstKind_AutoConstX
-			ConstKind_AutoConstX,  // ConstKind_ReadOnlyX
 			ConstKind_AutoConstX,  // ConstKind_AutoConst
 			ConstKind_ReadOnly,    // ConstKind_ReadOnly
 		},
-		{	// ConstKind_ReadOnlyX
-			ConstKind_ReadOnlyX,   // ConstKind_None
-			ConstKind_Const,       // ConstKind_Const
-			ConstKind_AutoConstX,  // ConstKind_MaybeConst
-			ConstKind_AutoConstX,  // ConstKind_AutoConstX
-			ConstKind_ReadOnlyX,   // ConstKind_ReadOnlyX
-			ConstKind_AutoConstX,  // ConstKind_AutoConst
-			ConstKind_ReadOnlyX,   // ConstKind_ReadOnly
-		}
 	};
 
 	uint_t fieldFlags = field->getPtrTypeFlags();
 
 	size_t i = field->getStorageKind() == StorageKind_Mutable ? 0 : getConstKindFromFlags(parentFlags) >> PtrTypeFlag__ConstKindBit;
 	size_t j = getConstKindFromFlags(fieldFlags) >> PtrTypeFlag__ConstKindBit;
-	ASSERT(i <= ConstKind_ReadOnlyX && j <= ConstKind_ReadOnlyX);
+	ASSERT(i <= (ConstKind_AutoConstX >> PtrTypeFlag__ConstKindBit) && j < ConstKind__Count); // parent is never dual
 	return (parentFlags | fieldFlags) & PtrTypeFlag_All & ~PtrTypeFlag_ConstKindMask | constKindTable[i][j];
 }
 
