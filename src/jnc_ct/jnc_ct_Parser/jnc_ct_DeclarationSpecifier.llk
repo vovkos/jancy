@@ -293,10 +293,6 @@ type_modifier
 			{
 				$.m_typeModifier = TypeModifier_Const;
 			}
-	|	TokenKind_MaybeConst
-			{
-				$.m_typeModifier = TypeModifier_MaybeConst;
-			}
 	|	TokenKind_AutoConst
 			{
 				$.m_typeModifier = TypeModifier_AutoConst;
@@ -395,7 +391,6 @@ type_modifier_sync
 	:	TokenKind_Unsigned
 	|	TokenKind_BigEndian
 	|	TokenKind_Const
-	|	TokenKind_MaybeConst
 	|	TokenKind_AutoConst
 	|	TokenKind_ReadOnly
 	|	TokenKind_Volatile

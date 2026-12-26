@@ -84,11 +84,12 @@ enum TypeModifierMaskKind {
 		TypeModifier_Volatile |
 		TypeModifierMaskKind_CallConv,
 
+	// const? is only applicable to arguments ('this' only for now) -- never consumed by pointer prefixes
+
 	TypeModifierMaskKind_DataPtr =
 		TypeModifier_BigEndian |
 		TypeModifier_Safe |
 		TypeModifier_Const |
-		TypeModifier_MaybeConst |
 		TypeModifier_AutoConst |
 		TypeModifier_ReadOnly |
 		TypeModifier_Volatile |
@@ -97,7 +98,6 @@ enum TypeModifierMaskKind {
 	TypeModifierMaskKind_ClassPtr =
 		TypeModifier_Safe |
 		TypeModifier_Const |
-		TypeModifier_MaybeConst |
 		TypeModifier_AutoConst |
 		TypeModifier_ReadOnly |
 		TypeModifier_Volatile |

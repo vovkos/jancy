@@ -266,12 +266,8 @@ uint_t
 DeclTypeCalc::getDataPtrTypeFlags() {
 	uint_t flags = 0;
 
-	if (m_typeModifiers & TypeModifier_Const)
+	if (m_typeModifiers & TypeModifier_Const) // autoconst & const? are never applicable to storage
 		flags |= ConstKind_Const;
-	else if (m_typeModifiers & TypeModifier_MaybeConst)
-		flags |= ConstKind_MaybeConst;
-	else if (m_typeModifiers & TypeModifier_AutoConst)
-		flags |= ConstKind_AutoConst;
 	else if (m_typeModifiers & TypeModifier_ReadOnly)
 		flags |= ConstKind_ReadOnly;
 
@@ -292,8 +288,6 @@ DeclTypeCalc::getDataPtrTypeFlags() {
 
 	m_typeModifiers &= ~(
 		TypeModifier_Const |
-		TypeModifier_MaybeConst |
-		TypeModifier_AutoConst |
 		TypeModifier_ReadOnly |
 		TypeModifier_BigEndian |
 		TypeModifier_Volatile |
