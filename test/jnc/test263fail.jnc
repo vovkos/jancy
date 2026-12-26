@@ -1,0 +1,25 @@
+//..............................................................................
+//
+// outsiders cannot store into a readonly pointer field (insiders would then write const data through it)
+//
+
+//..............................................................................
+
+int const g_c = 10;
+
+class C {
+	int readonly* m_p;
+
+	void poke() {
+		*m_p = 99;
+	}
+}
+
+int main() {
+	C c;
+	c.m_p = &g_c;
+	c.poke();
+	return 0;
+}
+
+//..............................................................................

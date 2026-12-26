@@ -1,0 +1,31 @@
+//..............................................................................
+//
+// outsiders cannot store into a jnc.ReadOnly field (insiders would then write const data through it)
+//
+
+//..............................................................................
+
+int const g_c = 10;
+
+struct Ptr<P> {
+	P m_p;
+}
+
+class C {
+	jnc.ReadOnly<Ptr<int*>, Ptr<int const*> > m_r;
+
+	void poke() {
+		*m_r.m_p = 99;
+	}
+}
+
+int main() {
+	C c;
+	Ptr<int const*> cp;
+	cp.m_p = &g_c;
+	c.m_r = cp;
+	c.poke();
+	return 0;
+}
+
+//..............................................................................

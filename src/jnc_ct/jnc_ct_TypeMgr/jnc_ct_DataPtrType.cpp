@@ -145,6 +145,12 @@ DataPtrType::calcFoldedDualType(
 		break;
 	}
 
+	// outsiders can't write into a location whose content folds by access: they would store a value
+	// that insiders later see through a looser type (e.g., &constGlobal into 'int readonly* m_p')
+
+	if (accessKind == AccessKind_Public && (m_targetType->getFlags() & TypeFlag_DualByAccess))
+		flags = flags & ~PtrTypeFlag_ConstKindMask | ConstKind_Const;
+
 	Type* targetType = m_targetType->getActualTypeIfDual(accessKind, constKind);
 	return targetType->getDataPtrType(m_typeKind, flags);
 }
