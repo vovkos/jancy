@@ -1,0 +1,21 @@
+//..............................................................................
+//
+// dual structs cannot be arguments of other dual-const pairs
+//
+
+//..............................................................................
+
+struct Ptr<P> {
+	P m_p;
+}
+
+class C {
+	jnc.AutoConst<jnc.AutoConst<Ptr<int*>, Ptr<int const*> >, Ptr<int const*> > m_x;
+}
+
+int main() {
+	C c;
+	return 0;
+}
+
+//..............................................................................

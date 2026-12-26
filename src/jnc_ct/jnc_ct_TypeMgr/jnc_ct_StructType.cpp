@@ -275,7 +275,10 @@ StructType::layoutBaseType(BaseTypeSlot* slot) {
 	if (!result)
 		return false;
 
-	if (!(slot->m_type->getTypeKindFlags() & TypeKindFlag_Derivable) || slot->m_type->getTypeKind() == TypeKind_Class)
+	if (!(slot->m_type->getTypeKindFlags() & TypeKindFlag_Derivable) ||
+		slot->m_type->getTypeKind() == TypeKind_Class ||
+		(slot->m_type->getFlags() & TypeFlag_Dual) // a base is never folded on its own
+	)
 		return err::fail("'%s' cannot be a base type of a struct", slot->m_type->getTypeString().sz());
 
 	sl::StringHashTableIterator<BaseTypeSlot*> it = m_baseTypeMap.visit(slot->m_type->getSignature());

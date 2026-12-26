@@ -135,8 +135,13 @@ Template::instantiateImpl(const sl::ArrayRef<Type*>& argArray) {
 	ASSERT(argCount == m_argArray.getCount());
 
 	sl::SmallString signature;
-	for (size_t i = 0; i < argCount; i++)
-		signature += argArray[i]->getSignature();
+	for (size_t i = 0; i < argCount; i++) {
+		Type* arg = argArray[i];
+		if (arg->getFlags() & TypeFlag_Dual) // an instance would fold duals relative to itself, not its user
+			return err::fail<ModuleItem*>(NULL, "'%s' cannot be a template argument", arg->getTypeString().sz());
+
+		signature += arg->getSignature();
+	}
 
 	sl::StringHashTableIterator<TemplateInstance> mapIt = m_instanceMap.visit(signature);
 	TemplateInstance* instance = &mapIt->m_value;

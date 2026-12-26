@@ -1,0 +1,21 @@
+//..............................................................................
+//
+// dual types cannot be base types of structs (a base is never folded on its own)
+//
+
+//..............................................................................
+
+struct Ptr<P> {
+	P m_p;
+}
+
+typedef jnc.ReadOnly<Ptr<int*>, Ptr<int const*> > RoPtr;
+
+struct X: RoPtr {}
+
+int main() {
+	X x;
+	return 0;
+}
+
+//..............................................................................

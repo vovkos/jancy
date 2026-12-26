@@ -1,0 +1,15 @@
+//..............................................................................
+//
+// dual types cannot be template arguments (an instance would fold them relative to itself)
+//
+
+//..............................................................................
+
+import "stdt_Array.jnc"
+
+int main() {
+	stdt.Array<int autoconst*> a;
+	return 0;
+}
+
+//..............................................................................
