@@ -235,7 +235,7 @@ CdeclCallConv_msc64::createArgVariables(Function* function) {
 		llvmArg++;
 	}
 
-	const sl::RcArray<FunctionArg*>& argArray = function->getType()->getArgArray();
+	const sl::RcArray<FunctionArg*>& argArray = function->getInnerType()->getArgArray();
 	size_t argCount = argArray.getCount();
 	for (; i < argCount; i++, llvmArg++) {
 		FunctionArg* arg = argArray[i];

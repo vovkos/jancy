@@ -429,7 +429,7 @@ FunctionMgr::internalEpilogue() {
 
 	BasicBlock* currentBlock = m_module->m_controlFlowMgr.getCurrentBlock();
 	if (m_module->hasCodeGen() && !currentBlock->hasTerminator()) {
-		Type* returnType = function->getType()->getReturnType();
+		Type* returnType = function->getInnerType()->getReturnType();
 
 		Value returnValue;
 		if (returnType->getTypeKind() != TypeKind_Void)

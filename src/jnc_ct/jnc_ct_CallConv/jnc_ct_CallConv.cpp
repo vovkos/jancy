@@ -115,7 +115,7 @@ CallConv::getArgValueArrayImpl(
 	for (size_t i = 0; i < baseLlvmArgIdx; i++)
 		llvmArg++;
 
-	FunctionType* functionType = function->getType();
+	FunctionType* functionType = function->getInnerType();
 	for (size_t i = 0; i < argCount; i++, llvmArg++) {
 		Value argValue = getArgValue(&*llvmArg, functionType, i);
 		argValueArray[i] = argValue;
@@ -137,7 +137,7 @@ CallConv::createArgVariablesImpl(
 		llvmArg++;
 	}
 
-	const sl::RcArray<FunctionArg*>& argArray = function->getType()->getArgArray();
+	const sl::RcArray<FunctionArg*>& argArray = function->getInnerType()->getArgArray();
 	size_t argCount = argArray.getCount();
 	for (; i < argCount; i++, llvmArg++) {
 		FunctionArg* arg = argArray[i];

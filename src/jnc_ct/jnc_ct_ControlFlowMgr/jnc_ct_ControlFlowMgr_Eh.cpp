@@ -86,7 +86,7 @@ ControlFlowMgr::throwException(const Value& value) {
 
 		escapeScope(catchScope, catchScope->getCatchBlock(), true);
 	} else {
-		FunctionType* currentFunctionType = m_module->m_functionMgr.getCurrentFunction()->getType();
+		FunctionType* currentFunctionType = m_module->m_functionMgr.getCurrentFunction()->getInnerType();
 		ASSERT(currentFunctionType->getFlags() & FunctionTypeFlag_ErrorCode);
 
 		Value throwValue;

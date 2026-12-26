@@ -277,7 +277,7 @@ CdeclCallConv_arm::getArgValueArray(
 
 void
 CdeclCallConv_arm::createArgVariables(Function* function) {
-	FunctionType* functionType = function->getType();
+	FunctionType* functionType = function->getInnerType();
 	Type* returnType = functionType->getReturnType();
 
 	llvm::Function::arg_iterator llvmArg = function->getLlvmFunction()->arg_begin();
