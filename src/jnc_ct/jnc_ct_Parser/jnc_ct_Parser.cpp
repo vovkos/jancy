@@ -2432,6 +2432,9 @@ Parser::declareData(
 		if (bitCount)
 			return err::fail("bit fields are not applicable here");
 
+		if (namespaceKind == NamespaceKind_Scope && getConstKindFromFlags(ptrTypeFlags) == ConstKind_ReadOnly)
+			return err::fail("unused modifier(s) 'readonly'"); // locals have no outsiders
+
 		uint_t typeFlags = type->getFlags();
 		if (typeFlags & TypeFlag_Dual) {
 			if (typeFlags & TypeFlag_DualByConst) {
@@ -2580,6 +2583,9 @@ Parser::createFormalArg(
 		if (!type)
 			return NULL;
 	}
+
+	if (getConstKindFromFlags(ptrTypeFlags) == ConstKind_ReadOnly)
+		return err::fail<FunctionArg*>(NULL, "unused modifier(s) 'readonly'"); // args have no outsiders
 
 	TypeKind typeKind = type->getTypeKind();
 	switch (typeKind) {

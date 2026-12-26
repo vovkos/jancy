@@ -182,12 +182,16 @@ FunctionType::calcLayout() {
 
 	size_t count = m_argArray.getCount();
 	for (size_t i = 0; i < count; i++) {
-		Type* argType = m_argArray[i]->getType();
-		result = argType->ensureLayout();
+		FunctionArg* arg = m_argArray[i];
+		result = arg->getType()->ensureLayout();
 		if (!result)
 			return false;
 
-		m_flags |= argType->getFlags() & TypeFlag_Dual;
+		uint_t argTypeFlags = arg->getType()->getFlags();
+		if (argTypeFlags & TypeFlag_DualByAccess) // callers & the body would disagree on what may be passed in
+			return err::fail("'readonly' is not applicable to argument type '%s'", arg->getType()->getTypeString().sz());
+
+		m_flags |= argTypeFlags & TypeFlag_Dual;
 	}
 
 	return m_shortType == this || m_shortType->ensureLayout();

@@ -28,7 +28,7 @@ public:
 
 public:
 	construct(
-		io.ModbusProtocol readonly protocol,
+		io.ModbusProtocol protocol,
 		ModbusInfoSet* infoSet
 	);
 
@@ -49,7 +49,7 @@ protected:
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 ModbusParserBase.construct(
-	io.ModbusProtocol readonly protocol,
+	io.ModbusProtocol protocol,
 	ModbusInfoSet* infoSet
 ) {
 	m_protocol = protocol;

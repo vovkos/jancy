@@ -12,7 +12,7 @@ protected:
 
 public:
 	construct(
-		io.ModbusProtocol readonly protocol,
+		io.ModbusProtocol protocol,
 		ModbusInfoSet* infoSet
 	) {
 		basetype.construct(protocol, infoSet);
