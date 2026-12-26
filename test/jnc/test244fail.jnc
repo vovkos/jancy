@@ -1,0 +1,23 @@
+//..............................................................................
+//
+// bindingof gives an event pointer: it can be subscribed to, but not fired
+//
+
+//..............................................................................
+
+class C {
+	int bindable autoget property m_p;
+
+	void m_p.set(int x) {
+		m_value = x;
+		m_onChanged();
+	}
+}
+
+int main() {
+	C c;
+	bindingof(c.m_p)();
+	return 0;
+}
+
+//..............................................................................

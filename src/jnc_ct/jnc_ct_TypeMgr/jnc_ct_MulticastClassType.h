@@ -34,7 +34,7 @@ protected:
 protected:
 	FunctionPtrType* m_targetType;
 	McSnapshotClassType* m_snapshotType;
-	std::unique_ptr<ClassPtrTypeTuple> m_eventClassPtrTypeTuple;
+	std::unique_ptr<ClassPtrTypeTuple> m_eventClassPtrTypeTupleArray[2]; // event, autoevent
 
 public:
 	MulticastClassType();

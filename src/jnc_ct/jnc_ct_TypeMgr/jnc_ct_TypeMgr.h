@@ -751,7 +751,10 @@ protected:
 	getClassPtrTypeTuple(ClassType* classType);
 
 	ClassPtrTypeTuple*
-	getEventClassPtrTypeTuple(MulticastClassType* classType);
+	getEventClassPtrTypeTuple(
+		MulticastClassType* classType,
+		uint_t flags // PtrTypeFlag_Event or PtrTypeFlag_AutoEvent
+	);
 
 	FunctionPtrTypeTuple*
 	getFunctionPtrTypeTuple(FunctionType* functionType);

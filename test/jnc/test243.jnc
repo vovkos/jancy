@@ -1,0 +1,62 @@
+//..............................................................................
+//
+// binding is observation: bindable properties of const objects can be bound
+// (generated onChanged, onChanged aliased to an event field, reactors & onevent)
+//
+
+//..............................................................................
+
+class C {
+	int bindable autoget property m_p;
+	int m_q;
+
+	property m_r {
+		int get() const {
+			return m_q;
+		}
+
+		bindable alias m_onPropChanged = m_onRChanged;
+	}
+
+	event m_onRChanged();
+
+	void m_p.set(int x) {
+		m_value = x;
+		m_onChanged();
+	}
+
+	void setR(int x) {
+		m_q = x;
+		m_onRChanged();
+	}
+}
+
+C g_c;
+C const* g_cc = &g_c;
+int g_seenP;
+int g_seenR;
+int g_onEventCount;
+
+reactor g_reactor {
+	g_seenP = g_cc.m_p;
+	g_seenR = g_cc.m_r;
+
+	onevent(bindingof(g_cc.m_p)) () {
+		g_onEventCount++;
+	}
+}
+
+int main() {
+	g_reactor.start();
+
+	g_c.m_p = 7;
+	assert(g_seenP == 7 && g_onEventCount == 1);
+
+	g_c.setR(9);
+	assert(g_seenR == 9);
+
+	g_reactor.stop();
+	return 0;
+}
+
+//..............................................................................

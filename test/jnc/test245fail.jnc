@@ -1,0 +1,35 @@
+//..............................................................................
+//
+// binding to an onChanged aliased to an event of an incompatible signature
+//
+
+//..............................................................................
+
+class C {
+	int m_q;
+
+	property m_r {
+		int get() const {
+			return m_q;
+		}
+
+		bindable alias m_onPropChanged = m_onFoo;
+	}
+
+	event m_onFoo(int x);
+}
+
+C g_c;
+int g_seen;
+
+reactor g_reactor {
+	g_seen = g_c.m_r;
+}
+
+int main() {
+	g_reactor.start();
+	g_reactor.stop();
+	return 0;
+}
+
+//..............................................................................

@@ -141,10 +141,12 @@ FunctionMgr::fireOnChanged() {
 		closure->insertThisArgValue(m_thisValue);
 	}
 
+	// fire through the multicast field directly (getPropertyOnChanged gives an event pointer, which can't fire)
+
 	Value onChanged;
 
 	return
-		m_module->m_operatorMgr.getPropertyOnChanged(propertyValue, &onChanged) &&
+		m_module->m_operatorMgr.getPropertyField(propertyValue, function->m_property->getOnChanged(), &onChanged) &&
 		m_module->m_operatorMgr.memberOperator(&onChanged, "call") &&
 		m_module->m_operatorMgr.callOperator(onChanged);
 }

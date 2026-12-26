@@ -189,8 +189,8 @@ TypeMgr::getStdType(StdType stdType) {
 		type = getMulticastType((FunctionType*)getStdType(StdType_SimpleFunction));
 		break;
 
-	case StdType_SimpleEventPtr:
-		type = ((ClassType*)getStdType(StdType_SimpleMulticast))->getClassPtrType(ClassPtrKind_Normal);
+	case StdType_SimpleEventPtr: // TODO: event pointers should be weak (next round on events)
+		type = ((ClassType*)getStdType(StdType_SimpleMulticast))->getClassPtrType(ClassPtrKind_Normal | PtrTypeFlag_Event);
 		break;
 
 	case StdType_Binder:
@@ -1343,18 +1343,15 @@ TypeMgr::getClassPtrType(
 
 	size_t i1 = typeKind == TypeKind_ClassRef;
 	size_t i2 = ptrKind >> PtrTypeFlag__PtrKindBit;
-	size_t i3;
+	size_t i3 = constKind >> PtrTypeFlag__ConstKindBit;
 	size_t i4 = (flags & PtrTypeFlag_Volatile) ? 1 : 0;
 	size_t i5 = (flags & PtrTypeFlag_Safe) ? 1 : 0;
 
 	if (flags & (PtrTypeFlag_Event | PtrTypeFlag_AutoEvent)) {
 		ASSERT(targetType->getClassTypeKind() == ClassTypeKind_Multicast);
-		tuple = getEventClassPtrTypeTuple((MulticastClassType*)targetType);
-		i3 = (flags & PtrTypeFlag_AutoEvent) ? 1 : 0;
-	} else {
+		tuple = getEventClassPtrTypeTuple((MulticastClassType*)targetType, flags);
+	} else
 		tuple = getClassPtrTypeTuple(targetType);
-		i3 = constKind >> PtrTypeFlag__ConstKindBit;
-	}
 
 	ASSERT(i2 < ClassPtrKind__Count);
 	ASSERT(i3 < ConstKind__Count);
@@ -1692,11 +1689,15 @@ TypeMgr::getClassPtrTypeTuple(ClassType* classType) {
 }
 
 ClassPtrTypeTuple*
-TypeMgr::getEventClassPtrTypeTuple(MulticastClassType* classType) {
-	if (!classType->m_eventClassPtrTypeTuple)
-		classType->m_eventClassPtrTypeTuple = std::make_unique<ClassPtrTypeTuple>();
+TypeMgr::getEventClassPtrTypeTuple(
+	MulticastClassType* classType,
+	uint_t flags
+) {
+	std::unique_ptr<ClassPtrTypeTuple>& tuple = classType->m_eventClassPtrTypeTupleArray[(flags & PtrTypeFlag_AutoEvent) ? 1 : 0];
+	if (!tuple)
+		tuple = std::make_unique<ClassPtrTypeTuple>();
 
-	return classType->m_eventClassPtrTypeTuple.get();
+	return tuple.get();
 }
 
 FunctionPtrTypeTuple*

@@ -397,8 +397,17 @@ OperatorMgr::getPropertyOnChanged(
 		return err::fail("'%s' has no bindable event", opValue.getType ()->getTypeString().sz());
 	}
 
-	if (opValue.getValueKind() == ValueKind_Property)
-		return getPropertyField(opValue, opValue.getProperty()->getOnChanged(), resultValue);
+	if (opValue.getValueKind() == ValueKind_Property) {
+		// binding is observation, not a modification: drop the object's const-ness, then convert
+		// the multicast (possibly of another compatible class) to a plain event pointer
+
+		result = getPropertyField(opValue, opValue.getProperty()->getOnChanged(), resultValue);
+		if (!result)
+			return false;
+
+		resultValue->overrideType(getConstKindPtrType(resultValue->getType(), ConstKind_None));
+		return castOperator(resultValue, m_module->m_typeMgr.getStdType(StdType_SimpleEventPtr));
+	}
 
 	Value binderValue;
 	return
