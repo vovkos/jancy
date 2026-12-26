@@ -937,6 +937,27 @@ decayPtrType(Type* type) {
 	}
 }
 
+Type*
+getConstKindPtrType(
+	Type* type,
+	ConstKind constKind
+) {
+	uint_t typeKindFlags = type->getTypeKindFlags();
+	return
+		(typeKindFlags & TypeKindFlag_DataPtr) ? ((DataPtrType*)type)->getConstKindPtrType(constKind) :
+		(typeKindFlags & TypeKindFlag_ClassPtr) ? ((ClassPtrType*)type)->getConstKindPtrType(constKind) :
+		type;
+}
+
+Type*
+getInnerArgType(Type* argType) {
+	return
+		(argType->getTypeKindFlags() & (TypeKindFlag_DataPtr | TypeKindFlag_ClassPtr)) &&
+		getConstKindFromFlags(argType->getFlags()) == ConstKind_MaybeConst ?
+			getConstKindPtrType(argType, ConstKind_AutoConstX) :
+			argType;
+}
+
 uint_t
 calcDualConstPtrTypeFlags(
 	uint_t originalFlags,

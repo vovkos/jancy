@@ -2441,7 +2441,7 @@ Parser::declareData(
 
 				ASSERT(thisType->getTypeKindFlags() & TypeKindFlag_Ptr);
 				ConstKind constKind = getConstKindFromFlags(thisType->getFlags());
-				if (constKind != ConstKind_MaybeConst)
+				if (constKind != ConstKind_AutoConstX) // const? methods have __autoconst 'this' inside
 					return err::fail("'this' pointer is not 'const?'");
 			}
 

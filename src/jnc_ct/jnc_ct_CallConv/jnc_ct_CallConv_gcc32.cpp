@@ -113,7 +113,7 @@ CallConv_gcc32::getThisArgValue(Function* function) {
 
 	llvm::Function::arg_iterator llvmArg = function->getLlvmFunction()->arg_begin();
 	llvmArg++;
-	return Value(&*llvmArg, function->getThisArgType());
+	return Value(&*llvmArg, getInnerArgType(function->getThisArgType()));
 }
 
 void

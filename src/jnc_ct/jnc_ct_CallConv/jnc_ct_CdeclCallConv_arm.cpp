@@ -243,7 +243,7 @@ CdeclCallConv_arm::getArgValue(
 	FunctionType* functionType,
 	size_t argIdx
 ) {
-	Type* type = functionType->m_argArray[argIdx]->getType();
+	Type* type = getInnerArgType(functionType->m_argArray[argIdx]->getType());
 	uint_t flags = functionType->m_argFlagArray[argIdx];
 
 	Value value;

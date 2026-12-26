@@ -182,7 +182,7 @@ CdeclCallConv_msc64::getArgValue(
 	FunctionType* functionType,
 	size_t argIdx
 ) {
-	Type* type = functionType->m_argArray[argIdx]->getType();
+	Type* type = getInnerArgType(functionType->m_argArray[argIdx]->getType());
 
 	if (!(type->getFlags() & TypeFlag_StructRet))
 		return Value(llvmValue, type);

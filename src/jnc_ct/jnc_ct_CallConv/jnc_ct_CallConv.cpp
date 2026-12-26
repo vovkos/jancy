@@ -92,7 +92,7 @@ CallConv::getThisArgValue(Function* function) {
 	ASSERT(function->isMember());
 
 	llvm::Function::arg_iterator llvmArg = function->getLlvmFunction()->arg_begin();
-	return Value(&*llvmArg, function->getThisArgType());
+	return Value(&*llvmArg, getInnerArgType(function->getThisArgType()));
 }
 
 Value
@@ -101,8 +101,7 @@ CallConv::getArgValue(
 	FunctionType* functionType,
 	size_t argIdx
 ) {
-	FunctionArg* arg = functionType->m_argArray[argIdx];
-	return Value(llvmValue, arg->getType());
+	return Value(llvmValue, getInnerArgType(functionType->m_argArray[argIdx]->getType()));
 }
 
 void

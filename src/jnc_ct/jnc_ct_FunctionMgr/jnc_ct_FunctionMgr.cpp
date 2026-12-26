@@ -236,7 +236,9 @@ FunctionMgr::createThisValue() {
 	}
 
 	Value thisArgValue = function->getType()->getCallConv()->getThisArgValue(function);
-	if (function->m_thisArgType->isEqual(function->m_thisType)) {
+	if (function->m_storageKind != StorageKind_Override) { // overrides receive 'this' of the virtual origin
+		ASSERT(thisArgValue.getType()->isEqual(function->m_thisType)); // both are the inner type of the this arg
+
 		if (function->m_thisType->getTypeKind() != TypeKind_DataPtr ||
 			(function->m_thisArgTypeFlags & PtrTypeFlag_ThinThis)
 		)
@@ -244,8 +246,6 @@ FunctionMgr::createThisValue() {
 		else
 			m_module->m_operatorMgr.makeLeanDataPtr(thisArgValue, &m_thisValue);
 	} else {
-		ASSERT(function->m_storageKind == StorageKind_Override);
-
 		if (function->m_thisArgDelta == 0) {
 			m_module->m_llvmIrBuilder.createBitCast(thisArgValue, function->m_thisType, &m_thisValue);
 		} else {

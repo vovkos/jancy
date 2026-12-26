@@ -712,6 +712,19 @@ getWeakPtrType(Type* type);
 Type*
 decayPtrType(Type* type);
 
+// replaces the const kind of data & class pointers (other types are returned as is)
+
+Type*
+getConstKindPtrType(
+	Type* type,
+	ConstKind constKind
+);
+
+// const? is the declared kind of input args only; inside the body, args are __autoconst
+
+Type*
+getInnerArgType(Type* argType);
+
 uint_t
 calcDualConstPtrTypeFlags(
 	uint_t mflags,

@@ -169,7 +169,7 @@ MemberBlock::initializeFields(const Value& thisValue) {
 			return false;
 
 		if (field->isBitArray()) {
-			fieldValue.overrideType(((DataPtrType*)fieldValue.getType())->getNonConstPtrType());
+			fieldValue.overrideType(((DataPtrType*)fieldValue.getType())->getConstKindPtrType(ConstKind_None));
 			result = module->m_operatorMgr.getBitArrayProperty(fieldValue, field, &fieldValue);
 			if (!result)
 				return false;

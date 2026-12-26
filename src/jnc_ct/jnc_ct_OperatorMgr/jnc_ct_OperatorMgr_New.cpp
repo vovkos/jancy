@@ -279,9 +279,9 @@ OperatorMgr::initialize(
 ) {
 	Value value = rawValue;
 	if (rawValue.getType()->getTypeKind() == TypeKind_DataRef)
-		value.overrideType(((DataPtrType*)rawValue.getType())->getNonConstPtrType());
+		value.overrideType(((DataPtrType*)rawValue.getType())->getConstKindPtrType(ConstKind_None));
 	else if (rawValue.getType()->getTypeKind() == TypeKind_ClassRef)
-		value.overrideType(((ClassPtrType*)rawValue.getType())->getNonConstPtrType());
+		value.overrideType(((ClassPtrType*)rawValue.getType())->getConstKindPtrType(ConstKind_None));
 
 	bool isProperty = rawValue.getType()->getTypeKind() == TypeKind_PropertyRef; // bit field array: nothing to construct
 	bool hasConstructor = !constructorTokenList->isEmpty();

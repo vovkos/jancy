@@ -69,9 +69,9 @@ public:
 	}
 
 	DataPtrType*
-	getNonConstPtrType() {
-		return (m_flags & PtrTypeFlag_ConstKindMask) ?
-			m_targetType->getDataPtrType(m_typeKind, m_flags & PtrTypeFlag_All & ~PtrTypeFlag_ConstKindMask) :
+	getConstKindPtrType(ConstKind constKind) {
+		return getConstKindFromFlags(m_flags) != constKind ?
+			m_targetType->getDataPtrType(m_typeKind, m_flags & PtrTypeFlag_All & ~PtrTypeFlag_ConstKindMask | constKind) :
 			this;
 	}
 

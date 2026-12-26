@@ -90,7 +90,7 @@ Function::convertToMemberMethod(DerivableType* parentType) {
 
 	ASSERT(!m_type->getArgArray().isEmpty());
 	m_thisArgType = m_type->getArgArray()[0]->getType();
-	m_thisType = m_thisArgType;
+	m_thisType = getInnerArgType(m_thisArgType); // const? -> __autoconst inside the body
 }
 
 bool
