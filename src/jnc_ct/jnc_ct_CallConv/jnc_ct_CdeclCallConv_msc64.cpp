@@ -74,6 +74,8 @@ CdeclCallConv_msc64::call(
 	sl::BoxList<Value>* argValueList,
 	Value* resultValue
 ) {
+	functionType->getLlvmType(); // the arg ABI flags below are computed along with the LLVM type
+
 	Type* returnType = functionType->getReturnType();
 
 	if (!(functionType->getFlags() & FunctionTypeFlag_VarArg | FunctionTypeFlag_CoercedArgs) &&

@@ -444,7 +444,17 @@ public:
 	);
 
 	bool
-	trySetFunction(Function* function);
+	trySetFunction( // accessed via the current namespace
+		Function* function,
+		Type* objectType = NULL // NULL: no object
+	);
+
+	bool
+	trySetFunction( // folds the function's dual type as seen through the object (NULL if none)
+		Function* function,
+		Type* objectType,
+		Namespace* viaNamespace
+	);
 
 	void
 	setFunctionOverload(FunctionOverload* functionOverload) {

@@ -1,0 +1,63 @@
+//..............................................................................
+//
+// function types are folded before they reach values: autoconst returns follow the object, readonly returns are const for outsiders
+//
+
+//..............................................................................
+
+namespace N {
+
+int g_v;
+
+int readonly* getRo() {
+	return &g_v;
+}
+
+int autoconst* getAc() {
+	return &g_v; // no object: mutable
+}
+
+void poke() {
+	*getRo() = 1; // insider of the namespace
+}
+
+} // namespace N
+
+class C {
+	int m_v;
+
+	int autoconst* getConst() const {
+		return &m_v;
+	}
+
+	int autoconst* getMaybeConst() const? {
+		return &m_v;
+	}
+
+	int autoconst* getMutable() {
+		return &m_v;
+	}
+}
+
+int main() {
+	N.poke();
+	int const* p = N.getRo(); // outsider: const
+	assert(*p == 1);
+
+	*N.getAc() = 2;
+	assert(N.g_v == 2);
+
+	C c;
+	*c.getConst() = 3; // autoconst follows the (mutable) object
+	*c.getMaybeConst() = 4;
+	*c.getMutable() = 5;
+	assert(c.m_v == 5);
+
+	C const* cc = &c;
+	int const* q1 = cc.getConst();
+	int const* q2 = cc.getMaybeConst();
+	assert(*q1 == 5 && *q2 == 5);
+	return 0;
+}
+
+//..............................................................................

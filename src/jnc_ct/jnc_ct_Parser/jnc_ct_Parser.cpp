@@ -3130,19 +3130,15 @@ Parser::lookupIdentifier(
 			break;
 		}
 
+		Value thisValue;
 		result =
-			value->trySetFunction(function) &&
-			m_module->m_operatorMgr.createMemberClosure(value);
+			m_module->m_operatorMgr.getThisValue(&thisValue) &&
+			value->trySetFunction(function, thisValue.getType());
 
 		if (!result)
 			return false;
 
-		m_module->m_operatorMgr.finalizeDualType(
-			value->getClosure()->getThisArgValue(),
-			function,
-			m_module->m_namespaceMgr.getCurrentNamespace(),
-			value
-		);
+		m_module->m_operatorMgr.createMemberClosure(value, thisValue);
 		break;
 		}
 

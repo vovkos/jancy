@@ -907,6 +907,15 @@ public:
 	bool
 	createMemberClosure(Value* value);
 
+	void
+	createMemberClosure(
+		Value* value,
+		const Value& thisValue
+	) {
+		value->createClosure()->insertThisArgValue(thisValue);
+	}
+
+
 	Type*
 	getThisValueType();
 

@@ -1047,12 +1047,36 @@ Value::trySetVariable(Variable* variable) {
 
 inline
 bool
-Value::trySetFunction(Function* function) {
-	bool result = function->getType()->ensureLayout();
+Value::trySetFunction(
+	Function* function,
+	Type* objectType
+) {
+	return trySetFunction(function, objectType, function->getModule()->m_namespaceMgr.getCurrentNamespace());
+}
+
+inline
+bool
+Value::trySetFunction(
+	Function* function,
+	Type* objectType,
+	Namespace* viaNamespace
+) {
+	bool result = function->getType()->ensureLayout(); // folding needs the dual flags
 	if (!result)
 		return false;
 
-	setFunction(function, function->getType());
+	FunctionType* type = (FunctionType*)function->getModule()->m_operatorMgr.foldMemberType(
+		function->getType(),
+		objectType,
+		function,
+		viaNamespace
+	);
+
+	result = type->ensureLayout();
+	if (!result)
+		return false;
+
+	setFunction(function, type);
 	return true;
 }
 

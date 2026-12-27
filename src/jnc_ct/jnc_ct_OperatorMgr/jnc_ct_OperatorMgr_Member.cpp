@@ -212,8 +212,7 @@ OperatorMgr::createMemberClosure(Value* value) {
 			return false;
 	}
 
-	Closure* closure = value->createClosure();
-	closure->insertThisArgValue(thisValue);
+	createMemberClosure(value, thisValue);
 	return true;
 }
 
@@ -287,14 +286,6 @@ OperatorMgr::foldDualType(
 	resultValue->overrideType(foldMemberType(resultValue->getType(), opValue.getType(), decl, viaNamespace));
 }
 
-static
-ConstKind
-getObjectConstKind(Type* objectType) { // NULL or non-pointer (no object or an rvalue object): none
-	return objectType && (objectType->getTypeKindFlags() & (TypeKindFlag_DataPtr | TypeKindFlag_ClassPtr)) ?
-		getConstKindFromFlags(objectType->getFlags()) :
-		ConstKind_None;
-}
-
 AccessKind
 OperatorMgr::getMemberAccessKind(
 	ModuleItemDecl* decl,
@@ -325,7 +316,13 @@ OperatorMgr::foldMemberType(
 		getMemberAccessKind(decl, viaNamespace) :
 		AccessKind_Protected;
 
-	ConstKind constKind = (flags & TypeFlag_DualByConst) ? getObjectConstKind(objectType) : ConstKind_None;
+	ConstKind constKind = ConstKind_None; // no object (globals, statics) or an rvalue object
+	if ((flags & TypeFlag_DualByConst) &&
+		objectType &&
+		(objectType->getTypeKindFlags() & (TypeKindFlag_DataPtr | TypeKindFlag_ClassPtr))
+	)
+		constKind = getConstKindFromFlags(objectType->getFlags());
+
 	return m_module->m_typeMgr.foldDualType(type, accessKind, constKind);
 }
 
@@ -391,7 +388,13 @@ OperatorMgr::getNamespaceMember(
 			if (!result)
 				return false;
 
-			FunctionPtrType* resultType = function->getType()->getFunctionPtrType(
+			Value thisValue;
+			result = getThisValue(&thisValue);
+			if (!result)
+				return false;
+
+			FunctionType* functionType = (FunctionType*)foldMemberType(function->getType(), thisValue.getType(), function, nspace);
+			FunctionPtrType* resultType = functionType->getFunctionPtrType(
 				TypeKind_FunctionRef,
 				FunctionPtrKind_Thin | PtrTypeFlag_Safe
 			);
@@ -401,19 +404,21 @@ OperatorMgr::getNamespaceMember(
 			else
 				resultValue->setType(resultType);
 
-			result = createMemberClosure(resultValue);
+			createMemberClosure(resultValue, thisValue);
+		} else if (!function->isMember()) {
+			result = resultValue->trySetFunction(function, NULL, nspace);
 			if (!result)
 				return false;
 		} else {
-			result = resultValue->trySetFunction((Function*)item);
+			Value thisValue;
+			result =
+				getThisValue(&thisValue) &&
+				resultValue->trySetFunction(function, thisValue.getType(), nspace);
+
 			if (!result)
 				return false;
 
-			if (function->isMember()) {
-				result = createMemberClosure(resultValue);
-				if (!result)
-					return false;
-			}
+			createMemberClosure(resultValue, thisValue);
 		}
 
 		decl = function;
@@ -547,7 +552,7 @@ OperatorMgr::getNamedTypeMember(
 		break;
 
 	case ModuleItemKind_Function:
-		result = resultValue->trySetFunction((Function*)member);
+		result = resultValue->trySetFunction((Function*)member, opValue.getType(), namedType);
 		if (!result)
 			return false;
 
