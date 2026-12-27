@@ -368,7 +368,7 @@ Cast_FunctionPtr_Thin2Fat::llvmCast(
 		simpleClosureValue = *closure->getArgValueList()->getHead();
 
 	if (opValue.getValueKind() == ValueKind_Function && opValue.getFunction()->isVirtual()) {
-		bool result = m_module->m_operatorMgr.getVirtualMethod(opValue.getFunction(), closure, &opValue);
+		bool result = m_module->m_operatorMgr.getVirtualMethod(opValue.getFunction(), srcFunctionType, closure, &opValue);
 		if (!result)
 			return false;
 	}
@@ -397,16 +397,18 @@ Cast_FunctionPtr_Thin2Fat::llvmCast(
 		if (!closure)
 			return llvmCast_DirectThunkNoClosure(
 				function,
+				srcFunctionType,
 				dstPtrType,
 				resultValue
 			);
 
 		// case 2.2: same as above, but simple closure is passed as closure arg
 
-		if (isSimpleClosure && function->getType()->isMemberMethodType())
+		if (isSimpleClosure && srcFunctionType->isMemberMethodType())
 			return llvmCast_DirectThunkSimpleClosure(
 				function,
 				simpleClosureValue,
+				srcFunctionType,
 				dstPtrType,
 				resultValue
 			);
@@ -444,12 +446,14 @@ Cast_FunctionPtr_Thin2Fat::llvmCast_NoThunkSimpleClosure(
 bool
 Cast_FunctionPtr_Thin2Fat::llvmCast_DirectThunkNoClosure(
 	Function* function,
+	FunctionType* srcFunctionType,
 	FunctionPtrType* dstPtrType,
 	Value* resultValue
 ) {
 	Function* thunkFunction = m_module->m_functionMgr.getDirectThunkFunction(
 		function,
-		((FunctionPtrType*)dstPtrType)->getTargetType(),
+		srcFunctionType,
+		dstPtrType->getTargetType(),
 		true
 	);
 
@@ -462,11 +466,12 @@ bool
 Cast_FunctionPtr_Thin2Fat::llvmCast_DirectThunkSimpleClosure(
 	Function* function,
 	const Value& simpleClosureObjValue,
+	FunctionType* srcFunctionType,
 	FunctionPtrType* dstPtrType,
 	Value* resultValue
 ) {
-	Type* thisArgType = function->getType()->getThisArgType();
-	DerivableType* thisTargetType = function->getType()->getThisTargetType();
+	Type* thisArgType = srcFunctionType->getThisArgType();
+	DerivableType* thisTargetType = srcFunctionType->getThisTargetType();
 
 	Value thisArgValue;
 	bool result = m_module->m_operatorMgr.castOperator(simpleClosureObjValue, thisArgType, &thisArgValue);
@@ -475,6 +480,7 @@ Cast_FunctionPtr_Thin2Fat::llvmCast_DirectThunkSimpleClosure(
 
 	Function* thunkFunction = m_module->m_functionMgr.getDirectThunkFunction(
 		function,
+		srcFunctionType,
 		m_module->m_typeMgr.getMemberMethodType(thisTargetType, dstPtrType->getTargetType())
 	);
 
@@ -531,7 +537,7 @@ Cast_FunctionPtr_Thin2Thin::llvmCast(
 	if (opValue.getValueKind() != ValueKind_Function)
 		return err::fail("can only create thin pointer thunk to a function, not a function pointer");
 
-	Function* thunkFunction = m_module->m_functionMgr.getDirectThunkFunction(opValue.getFunction(), dstType);
+	Function* thunkFunction = m_module->m_functionMgr.getDirectThunkFunction(opValue.getFunction(), srcType, dstType);
 
 	resultValue->setFunction(thunkFunction);
 	resultValue->overrideType(type);

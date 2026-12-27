@@ -148,6 +148,7 @@ protected:
 	bool
 	llvmCast_DirectThunkNoClosure(
 		Function* function,
+		FunctionType* srcFunctionType,
 		FunctionPtrType* dstPtrType,
 		Value* resultValue
 	);
@@ -156,6 +157,7 @@ protected:
 	llvmCast_DirectThunkSimpleClosure(
 		Function* function,
 		const Value& simpleClosureObjValue,
+		FunctionType* srcFunctionType,
 		FunctionPtrType* dstPtrType,
 		Value* resultValue
 	);

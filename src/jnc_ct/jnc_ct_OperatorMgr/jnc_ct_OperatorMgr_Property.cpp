@@ -26,9 +26,7 @@ OperatorMgr::getPropertyThinPtr(
 	PropertyPtrType* ptrType,
 	Value* resultValue
 ) {
-	ASSERT(prop->getType()->isEqual(ptrType->getTargetType()));
-
-	bool result = getPropertyVtable(prop, closure, resultValue);
+	bool result = getPropertyVtable(prop, ptrType->getTargetType(), closure, resultValue);
 	if (!result)
 		return false;
 
@@ -39,13 +37,17 @@ OperatorMgr::getPropertyThinPtr(
 bool
 OperatorMgr::getPropertyVtable(
 	Property* prop,
+	PropertyType* type,
 	Closure* closure,
 	Value* resultValue
 ) {
 	if (prop->isVirtual())
-		return getVirtualProperty(prop, closure, resultValue);
+		return getVirtualProperty(prop, type, closure, resultValue);
 
 	*resultValue = prop->getVtableVariable();
+	if ((prop->getType()->getFlags() & TypeFlag_Dual) && m_module->hasCodeGen()) // the folded vtable has the same layout, but a different llvm type
+		m_module->m_llvmIrBuilder.createBitCast(*resultValue, type->getVtableStructType()->getDataPtrType(DataPtrKind_Thin), resultValue);
+
 	return true;
 }
 
@@ -67,7 +69,7 @@ OperatorMgr::getPropertyVtable(
 
 	case PropertyPtrKind_Thin:
 		if (opValue.getValueKind() == ValueKind_Property)
-			return getPropertyVtable(opValue.getProperty(), opValue.getClosure(), resultValue);
+			return getPropertyVtable(opValue.getProperty(), ptrType->getTargetType(), opValue.getClosure(), resultValue);
 
 		*resultValue = opValue;
 		return true;

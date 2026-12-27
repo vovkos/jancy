@@ -276,7 +276,7 @@ OperatorMgr::callOperator(
 	case ValueKind_Function: {
 		Function* function = opValue.getFunction();
 		if (function->isVirtual()) {
-			result = getVirtualMethod(function, closure, &opValue);
+			result = getVirtualMethod(function, ((FunctionPtrType*)opValue.getType())->getTargetType(), closure, &opValue);
 			if (!result)
 				return false;
 		}

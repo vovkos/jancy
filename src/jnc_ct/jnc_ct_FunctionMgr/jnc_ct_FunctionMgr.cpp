@@ -446,10 +446,11 @@ FunctionMgr::internalEpilogue() {
 Function*
 FunctionMgr::getDirectThunkFunction(
 	Function* targetFunction,
+	FunctionType* targetFunctionType,
 	FunctionType* thunkFunctionType,
 	bool hasUnusedClosure
 ) {
-	if (!hasUnusedClosure && targetFunction->m_type->isEqual(thunkFunctionType))
+	if (!hasUnusedClosure && targetFunctionType->isEqual(thunkFunctionType))
 		return targetFunction;
 
 	char signatureChar = 'D';
@@ -461,9 +462,10 @@ FunctionMgr::getDirectThunkFunction(
 
 	sl::SmallString signature;
 	signature.format(
-		"%c%x.%s",
+		"%c%x.%x.%s",
 		signatureChar,
 		targetFunction,
+		targetFunctionType,
 		thunkFunctionType->getSignature().sz()
 	);
 
@@ -478,6 +480,7 @@ FunctionMgr::getDirectThunkFunction(
 
 	thunkFunction->m_storageKind = StorageKind_Static;
 	thunkFunction->m_targetFunction = targetFunction;
+	thunkFunction->m_targetFunctionType = targetFunctionType;
 	it->m_value = thunkFunction;
 
 	return thunkFunction;
@@ -486,17 +489,19 @@ FunctionMgr::getDirectThunkFunction(
 Property*
 FunctionMgr::getDirectThunkProperty(
 	Property* targetProperty,
+	PropertyType* targetPropertyType,
 	PropertyType* thunkPropertyType,
 	bool hasUnusedClosure
 ) {
-	if (!hasUnusedClosure && targetProperty->m_type->isEqual(thunkPropertyType))
+	if (!hasUnusedClosure && targetPropertyType->isEqual(thunkPropertyType))
 		return targetProperty;
 
 	sl::SmallString signature;
 	signature.format(
-		"%c%x.%s",
+		"%c%x.%x.%s",
 		hasUnusedClosure ? 'U' : 'D',
 		targetProperty,
+		targetPropertyType,
 		thunkPropertyType->getSignature().sz()
 	);
 
@@ -507,7 +512,7 @@ FunctionMgr::getDirectThunkProperty(
 	ThunkProperty* thunkProperty = createProperty<ThunkProperty>("jnc.g_directThunkProperty");
 	thunkProperty->m_storageKind = StorageKind_Static;
 
-	bool result = thunkProperty->create(targetProperty, thunkPropertyType, hasUnusedClosure);
+	bool result = thunkProperty->create(targetProperty, targetPropertyType, thunkPropertyType, hasUnusedClosure);
 	ASSERT(result);
 
 	it->m_value = thunkProperty;

@@ -21,6 +21,7 @@ namespace ct {
 bool
 ThunkProperty::create(
 	Property* targetProperty,
+	PropertyType* targetPropertyType,
 	PropertyType* thunkPropertyType,
 	bool hasUnusedClosure
 ) {
@@ -33,11 +34,13 @@ ThunkProperty::create(
 
 	m_getter = m_module->m_functionMgr.getDirectThunkFunction(
 		targetProperty->getGetter(),
+		targetPropertyType->getGetterType(),
 		thunkPropertyType->getGetterType(),
 		hasUnusedClosure
 	);
 
 	OverloadableFunction targetSetter = targetProperty->getSetter();
+	const FunctionTypeOverload* targetSetterType = targetPropertyType->getSetterType();
 	const FunctionTypeOverload* thunkSetterType = thunkPropertyType->getSetterType();
 
 	size_t setterCount = thunkSetterType->getOverloadCount();
@@ -48,22 +51,15 @@ ThunkProperty::create(
 
 	for (size_t i = 0; i < setterCount; i++) {
 		FunctionType* thunkFunctionType = thunkSetterType->getOverload(i);
-
-		Function* overload;
-
-		if (targetSetter->getItemKind() == ModuleItemKind_Function) {
-			overload = targetSetter.getFunction();
-			FunctionTypeOverload targetSetterType(overload->getType());
-			if (targetSetterType.chooseSetterOverload(thunkFunctionType) == -1)
-				return false;
-		} else {
-			overload = targetSetter.getFunctionOverload()->chooseSetterOverload(thunkFunctionType);
-			if (!overload)
-				return false;
-		}
+		size_t j = targetSetterType->chooseSetterOverload(thunkFunctionType);
+		if (j == -1)
+			return false;
 
 		Function* thunkFunction = m_module->m_functionMgr.getDirectThunkFunction(
-			overload,
+			targetSetter->getItemKind() == ModuleItemKind_Function ?
+				targetSetter.getFunction() :
+				targetSetter.getFunctionOverload()->getOverload(j),
+			targetSetterType->getOverload(j),
 			thunkFunctionType,
 			hasUnusedClosure
 		);

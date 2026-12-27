@@ -23,11 +23,13 @@ class ThunkFunction: public CompilableFunction {
 
 protected:
 	Function* m_targetFunction;
+	FunctionType* m_targetFunctionType; // folded
 
 public:
 	ThunkFunction() {
 		m_functionKind = FunctionKind_Thunk;
 		m_targetFunction = NULL;
+		m_targetFunctionType = NULL;
 	}
 
 	virtual

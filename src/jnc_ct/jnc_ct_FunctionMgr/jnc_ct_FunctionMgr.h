@@ -313,6 +313,7 @@ public:
 	Function*
 	getDirectThunkFunction(
 		Function* targetFunction,
+		FunctionType* targetFunctionType, // folded
 		FunctionType* thunkFunctionType,
 		bool hasUnusedClosure = false
 	);
@@ -320,6 +321,7 @@ public:
 	Property*
 	getDirectThunkProperty(
 		Property* targetProperty,
+		PropertyType* targetPropertyType, // folded
 		PropertyType* thunkPropertyType,
 		bool hasUnusedClosure = false
 	);

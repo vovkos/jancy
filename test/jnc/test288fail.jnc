@@ -1,0 +1,23 @@
+//..............................................................................
+//
+// autoconst returns of virtual const? methods called on const objects are const
+//
+
+//..............................................................................
+
+class C {
+	int m_v;
+
+	virtual int autoconst* f() const? {
+		return &m_v;
+	}
+}
+
+int main() {
+	C c;
+	C const* cc = &c;
+	int* p = cc.f();
+	return 0;
+}
+
+//..............................................................................

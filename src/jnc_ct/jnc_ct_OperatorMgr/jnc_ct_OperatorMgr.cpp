@@ -509,7 +509,12 @@ OperatorMgr::castOperator(
 
 		if (opValue.getValueKind() == ValueKind_Function && opValue.getFunction()->isVirtual()) {
 			ASSERT(type->getTypeKindFlags() & TypeKindFlag_FunctionPtr);
-			if (!getVirtualMethod(opValue.getFunction(), opValue.getClosure(), resultValue))
+			if (!getVirtualMethod(
+				opValue.getFunction(),
+				((FunctionPtrType*)opType)->getTargetType(),
+				opValue.getClosure(),
+				resultValue
+			))
 				return false;
 
 			resultValue->overrideType(type);

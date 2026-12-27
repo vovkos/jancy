@@ -1,0 +1,76 @@
+//..............................................................................
+//
+// thunks and virtual methods/properties use the folded types of their targets
+//
+
+//..............................................................................
+
+class C {
+	int m_v;
+	static int s_v;
+
+	virtual int autoconst* f() const? {
+		return &m_v;
+	}
+
+	void g(int autoconst* p, int x) const? {
+	}
+
+	virtual void h(int autoconst* p, int x) const? {
+	}
+
+	virtual int autoconst* const property m_p;
+
+	int autoconst* m_p.get() const? {
+		return &m_v;
+	}
+
+	int readonly* const property m_rp;
+
+	int readonly* m_rp.get() {
+		return &m_v;
+	}
+
+	static int readonly* const property s_rp;
+
+	static int readonly* s_rp.get() {
+		return &s_v;
+	}
+
+	void touch() { // insiders see readonly as mutable, also through thunks
+		int* const property* rp = &m_rp;
+		*(*rp) += 1;
+
+		int const* const thin property* tp = &s_rp;
+		int* const thin property* sp = &s_rp;
+		*(*sp) += 1;
+	}
+}
+
+class D: C {
+	override int autoconst* f() const? {
+		return &m_v;
+	}
+}
+
+int main() {
+	D d;
+	*d.f() = 1; // virtual autoconst follows the (mutable) object
+	*d.m_p += 1;
+	d.touch();
+
+	C const* cc = &d;
+	int const* p = cc.f();
+	int const* q = cc.m_p;
+
+	int v;
+	function* gp(int*, short) = d.g; // thunks to targets with autoconst args
+	function* hp(int*, short) = d.h;
+	gp(&v, 1);
+	hp(&v, 1);
+
+	assert(*p == 3 && *q == 3 && C.s_v == 1);
+	return 0;
+}
+
+//..............................................................................

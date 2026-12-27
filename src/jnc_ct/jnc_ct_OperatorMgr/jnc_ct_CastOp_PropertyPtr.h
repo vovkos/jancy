@@ -102,6 +102,7 @@ protected:
 	bool
 	llvmCast_DirectThunkNoClosure(
 		Property* prop,
+		PropertyType* srcPropertyType,
 		PropertyPtrType* dstPtrType,
 		Value* resultValue
 	);
@@ -110,6 +111,7 @@ protected:
 	llvmCast_DirectThunkSimpleClosure(
 		Property* prop,
 		const Value& simpleClosureObjValue,
+		PropertyType* srcPropertyType,
 		PropertyPtrType* dstPtrType,
 		Value* resultValue
 	);
@@ -125,6 +127,7 @@ protected:
 	bool
 	createClosurePropertyPtr(
 		Property* prop,
+		PropertyType* propertyType, // folded
 		const Value& closureValue,
 		PropertyPtrType* ptrType,
 		Value* resultValue

@@ -20,7 +20,7 @@ namespace ct {
 
 bool
 ThunkFunction::compile() {
-	ASSERT(m_targetFunction);
+	ASSERT(m_targetFunction && m_targetFunctionType);
 
 	bool result;
 
@@ -32,7 +32,7 @@ ThunkFunction::compile() {
 
 	m_module->m_functionMgr.internalPrologue(this, thunkArgValueArray.p(), argCount);
 
-	const sl::RcArray<FunctionArg*>& targetArgArray = m_targetFunction->getType()->getArgArray();
+	const sl::RcArray<FunctionArg*>& targetArgArray = m_targetFunctionType->getArgArray();
 	size_t targetArgCount = targetArgArray.getCount();
 
 	// skip the fat -> thin thunk 1st (closure-this) argument
@@ -58,9 +58,12 @@ ThunkFunction::compile() {
 			return false;
 	}
 
+	Value targetValue;
+	targetValue.setFunction(m_targetFunction, m_targetFunctionType);
+
 	Value returnValue;
 	result = m_module->m_operatorMgr.callOperator(
-		m_targetFunction,
+		targetValue,
 		&targetArgValueList,
 		&returnValue
 	);

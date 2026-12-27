@@ -33,6 +33,7 @@ public:
 	bool
 	create(
 		Property* targetProperty,
+		PropertyType* targetPropertyType, // folded
 		PropertyType* thunkPropertyType,
 		bool hasUnusedClosure
 	);

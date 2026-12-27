@@ -206,16 +206,18 @@ Cast_PropertyPtr_Thin2Fat::llvmCast(
 		if (!closure)
 			return llvmCast_DirectThunkNoClosure(
 				prop,
+				srcPropertyType,
 				dstPtrType,
 				resultValue
 			);
 
 		// case 2.2: same as above, but simple closure is passed as closure arg
 
-		if (isSimpleClosure && prop->getType()->isMemberPropertyType())
+		if (isSimpleClosure && srcPropertyType->isMemberPropertyType())
 			return llvmCast_DirectThunkSimpleClosure(
 				prop,
 				simpleClosureObjValue,
+				srcPropertyType,
 				dstPtrType,
 				resultValue
 			);
@@ -247,7 +249,7 @@ Cast_PropertyPtr_Thin2Fat::llvmCast_NoThunkSimpleClosure(
 		return false;
 
 	if (opValue.getValueKind() == ValueKind_Property)
-		return createClosurePropertyPtr(opValue.getProperty(), thisArgValue, dstPtrType, resultValue);
+		return createClosurePropertyPtr(opValue.getProperty(), srcPropertyType, thisArgValue, dstPtrType, resultValue);
 
 	m_module->m_llvmIrBuilder.createClosurePropertyPtr(opValue, thisArgValue, dstPtrType, resultValue);
 	return true;
@@ -256,29 +258,32 @@ Cast_PropertyPtr_Thin2Fat::llvmCast_NoThunkSimpleClosure(
 bool
 Cast_PropertyPtr_Thin2Fat::llvmCast_DirectThunkNoClosure(
 	Property* prop,
+	PropertyType* srcPropertyType,
 	PropertyPtrType* dstPtrType,
 	Value* resultValue
 ) {
 	Property* thunkProperty = m_module->m_functionMgr.getDirectThunkProperty(
 		prop,
-		((PropertyPtrType*)dstPtrType)->getTargetType(),
+		srcPropertyType,
+		dstPtrType->getTargetType(),
 		true
 	);
 
 	Value nullValue = m_module->m_typeMgr.getStdType(StdType_AbstractClassPtr)->getZeroValue();
 
-	return createClosurePropertyPtr(thunkProperty, nullValue, dstPtrType, resultValue);
+	return createClosurePropertyPtr(thunkProperty, thunkProperty->getType(), nullValue, dstPtrType, resultValue);
 }
 
 bool
 Cast_PropertyPtr_Thin2Fat::llvmCast_DirectThunkSimpleClosure(
 	Property* prop,
 	const Value& simpleClosureObjValue,
+	PropertyType* srcPropertyType,
 	PropertyPtrType* dstPtrType,
 	Value* resultValue
 ) {
-	Type* thisArgType = prop->getType()->getThisArgType();
-	DerivableType* thisTargetType = prop->getType()->getThisTargetType();
+	Type* thisArgType = srcPropertyType->getThisArgType();
+	DerivableType* thisTargetType = srcPropertyType->getThisTargetType();
 
 	Value thisArgValue;
 	bool result = m_module->m_operatorMgr.castOperator(simpleClosureObjValue, thisArgType, &thisArgValue);
@@ -287,10 +292,11 @@ Cast_PropertyPtr_Thin2Fat::llvmCast_DirectThunkSimpleClosure(
 
 	Property* thunkProperty = m_module->m_functionMgr.getDirectThunkProperty(
 		prop,
+		srcPropertyType,
 		m_module->m_typeMgr.getMemberPropertyType(thisTargetType, dstPtrType->getTargetType())
 	);
 
-	return createClosurePropertyPtr(thunkProperty, thisArgValue, dstPtrType, resultValue);
+	return createClosurePropertyPtr(thunkProperty, thunkProperty->getType(), thisArgValue, dstPtrType, resultValue);
 }
 
 bool
@@ -314,18 +320,25 @@ Cast_PropertyPtr_Thin2Fat::llvmCast_FullClosure(
 	ASSERT(isClassPtrType(closureValue.getType(), ClassTypeKind_PropertyClosure));
 
 	PropertyClosureClassType* closureType = (PropertyClosureClassType*)((ClassPtrType*)closureValue.getType())->getTargetType();
-	return createClosurePropertyPtr(closureType->getThunkProperty(), closureValue, dstPtrType, resultValue);
+	Property* thunkProperty = closureType->getThunkProperty();
+	return createClosurePropertyPtr(thunkProperty, thunkProperty->getType(), closureValue, dstPtrType, resultValue);
 }
 
 bool
 Cast_PropertyPtr_Thin2Fat::createClosurePropertyPtr(
 	Property* prop,
+	PropertyType* propertyType,
 	const Value& closureValue,
 	PropertyPtrType* ptrType,
 	Value* resultValue
 ) {
 	Value thinPtrValue;
-	bool result = m_module->m_operatorMgr.getPropertyThinPtr(prop, NULL, &thinPtrValue);
+	bool result = m_module->m_operatorMgr.getPropertyThinPtr(
+		prop,
+		NULL,
+		propertyType->getPropertyPtrType(PropertyPtrKind_Thin),
+		&thinPtrValue
+	);
 	if (!result)
 		return false;
 
@@ -413,17 +426,18 @@ Cast_PropertyPtr_Thin2Thin::llvmCast(
 	if (opValue.getValueKind() != ValueKind_Property)
 		return err::fail("can only create thin pointer thunk to a property, not a property pointer");
 
+	PropertyType* srcType = ((PropertyPtrType*)opValue.getType())->getTargetType();
 	PropertyPtrType* ptrType = (PropertyPtrType*)type;
 	PropertyType* targetType = ptrType->getTargetType();
 	Property* prop = opValue.getProperty();
 
-	if (prop->getType()->isEqual(targetType))
+	if (srcType->isEqual(targetType))
 		return m_module->m_operatorMgr.getPropertyThinPtr(prop, NULL, ptrType, resultValue);
 
 	if (prop->getFlags() & PropertyTypeFlag_Bindable)
 		return err::fail("bindable properties are not supported yet");
 
-	Property* thunkProperty = m_module->m_functionMgr.getDirectThunkProperty(prop, targetType);
+	Property* thunkProperty = m_module->m_functionMgr.getDirectThunkProperty(prop, srcType, targetType);
 	return m_module->m_operatorMgr.getPropertyThinPtr(thunkProperty, NULL, ptrType, resultValue);
 }
 

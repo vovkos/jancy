@@ -38,6 +38,7 @@ OperatorMgr::getClassVtable(
 bool
 OperatorMgr::getVirtualMethod(
 	Function* function,
+	FunctionType* type,
 	Closure* closure,
 	Value* resultValue
 ) {
@@ -78,7 +79,7 @@ OperatorMgr::getVirtualMethod(
 
 	m_module->m_llvmIrBuilder.createLoad(
 		ptrValue,
-		function->getType()->getFunctionPtrType(FunctionPtrKind_Thin),
+		type->getFunctionPtrType(FunctionPtrKind_Thin),
 		resultValue
 	);
 
@@ -89,6 +90,7 @@ OperatorMgr::getVirtualMethod(
 bool
 OperatorMgr::getVirtualProperty(
 	Property* prop,
+	PropertyType* type,
 	Closure* closure,
 	Value* resultValue
 ) {
@@ -122,11 +124,11 @@ OperatorMgr::getVirtualProperty(
 
 	m_module->m_llvmIrBuilder.createBitCast(
 		ptrValue,
-		prop->getType()->getVtableStructType()->getDataPtrType(DataPtrKind_Thin),
+		type->getVtableStructType()->getDataPtrType(DataPtrKind_Thin),
 		&ptrValue
 	);
 
-	resultValue->overrideType(ptrValue, prop->getType()->getPropertyPtrType(PropertyPtrKind_Thin));
+	resultValue->overrideType(ptrValue, type->getPropertyPtrType(PropertyPtrKind_Thin));
 	resultValue->setClosure(closure);
 	return true;
 }

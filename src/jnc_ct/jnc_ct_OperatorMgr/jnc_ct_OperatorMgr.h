@@ -1285,22 +1285,9 @@ public:
 	);
 
 	bool
-	getPropertyThinPtr(
-		Property* prop,
-		Closure* closure,
-		Value* resultValue
-	) {
-		return getPropertyThinPtr(
-			prop,
-			closure,
-			prop->getType()->getPropertyPtrType(PropertyPtrKind_Thin),
-			resultValue
-		);
-	}
-
-	bool
 	getPropertyVtable(
 		Property* prop,
+		PropertyType* type, // folded
 		Closure* closure,
 		Value* resultValue
 	);
@@ -1491,6 +1478,7 @@ public:
 	bool
 	getVirtualMethod(
 		Function* function,
+		FunctionType* type, // folded
 		Closure* closure,
 		Value* resultValue
 	);
@@ -1498,6 +1486,7 @@ public:
 	bool
 	getVirtualProperty(
 		Property* prop,
+		PropertyType* type, // folded
 		Closure* closure,
 		Value* resultValue
 	);
