@@ -715,16 +715,24 @@ unary_operator_expr<Value* $value>
 	|	resolver ('(' type_name_rslv) // vs epsilon
 		'(' type_name $t ')' unary_expr<$value>
 			{
-				return m_module->m_operatorMgr.castOperator(OperatorDynamism_Static, $value, $t.m_type);
+				return m_module->m_operatorMgr.castOperator(
+					OperatorDynamism_Static,
+					$value,
+					$t.m_type->getFoldedTypeIfDual()
+				);
 			}
 	|	TokenKind_DynamicCast '(' type_name $t ')' unary_expr<$value>
 			{
-				return m_module->m_operatorMgr.castOperator(OperatorDynamism_Dynamic, $value, $t.m_type);
+				return m_module->m_operatorMgr.castOperator(
+					OperatorDynamism_Dynamic,
+					$value,
+					$t.m_type->getFoldedTypeIfDual()
+				);
 			}
 	|	TokenKind_New new_operator_type $t
 			{
 				return m_module->m_operatorMgr.newOperator(
-					$t.m_type,
+					$t.m_type->getFoldedTypeIfDual(),
 					$t.m_elementCountValue,
 					&$t.m_argList,
 					$value
@@ -1010,7 +1018,7 @@ struct {
 type_name_or_expr
 	:	type_name
 			{
-				$.m_value = $1.m_type;
+				$.m_value = $1.m_type->getFoldedTypeIfDual();
 			}
 	|	expression_0
 			{

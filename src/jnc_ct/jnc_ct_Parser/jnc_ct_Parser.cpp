@@ -2437,24 +2437,14 @@ Parser::declareData(
 
 		uint_t typeFlags = type->getFlags();
 		if (typeFlags & TypeFlag_Dual) {
-			if (typeFlags & TypeFlag_DualByConst) {
-				Type* thisType = m_module->m_operatorMgr.getThisValueType();
-				if (!thisType)
-					return false;
-
-				ASSERT(thisType->getTypeKindFlags() & TypeKindFlag_Ptr);
-				ConstKind constKind = getConstKindFromFlags(thisType->getFlags());
-				if (constKind != ConstKind_AutoConstX) // const? methods have __autoconst 'this' inside
-					return err::fail("'this' pointer is not 'const?'");
-			}
-
-			if ((typeFlags & (TypeFlag_DualByAccess | PtrTypeFlag_AutoEvent)) == TypeFlag_DualByAccess &&
+			if (namespaceKind == NamespaceKind_Scope) // locals are seen by an insider
+				type = type->getFoldedTypeIfDual();
+			else if (
+				(typeFlags & (TypeFlag_DualByAccess | PtrTypeFlag_AutoEvent)) == TypeFlag_DualByAccess &&
 				namespaceKind != NamespaceKind_Type
 			) {
 				return err::fail("not an access-controlled namespace");
-			}
-
-			type = m_module->m_typeMgr.foldDualType(type, AccessKind_Protected, ConstKind_AutoConstX);
+			} // else globals & statics stay dual: folded on access
 		}
 
 		Variable* variable = m_module->m_variableMgr.createVariable(

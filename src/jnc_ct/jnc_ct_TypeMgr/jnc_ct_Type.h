@@ -295,6 +295,9 @@ public:
 	Type*
 	getActualTypeIfImport();
 
+	Type*
+	getFoldedTypeIfDual(); // inside a function body: as seen by an insider through 'this'
+
 	ArrayType*
 	getArrayType(size_t elementCount);
 

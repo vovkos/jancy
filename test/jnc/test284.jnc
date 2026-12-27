@@ -1,0 +1,69 @@
+//..............................................................................
+//
+// types used inside function bodies are seen by an insider through 'this':
+// locals, casts, new, sizeof and typedefs follow the body's 'this'; globals & statics stay dual
+//
+
+//..............................................................................
+
+typedef int autoconst* AcPtr;
+
+int g_v;
+int autoconst* g_p = &g_v; // no object: mutable
+
+class C {
+	int m_v;
+	static int autoconst* s_p; // no object: mutable
+
+	void plain() {
+		int autoconst* p = &m_v; // mutable 'this'
+		*p = 1;
+
+		int readonly* rp = &m_v; // insider
+		*rp += 1;
+
+		*(int autoconst*)&m_v += 1;
+		*(AcPtr)&m_v += 1;
+
+		int autoconst** pp = new int autoconst*;
+		*pp = &m_v;
+		**pp += 1;
+
+		function* f() = [] () {
+			int autoconst* p = &m_v; // the outer (mutable) 'this'
+			*p += 1;
+		};
+
+		f();
+	}
+
+	int autoconst* peek() const? {
+		int autoconst* p = &m_v; // __autoconst inside
+		return p;
+	}
+
+	static void poke() {
+		int autoconst* p = &g_v; // no 'this'
+		*p += 1;
+	}
+}
+
+int main() {
+	*g_p = 1;
+
+	C.s_p = &g_v;
+	*C.s_p += 1;
+	C.poke();
+
+	int autoconst* p = &g_v;
+	*p += 1;
+
+	C c;
+	c.plain();
+	*c.peek() += 1;
+
+	assert(g_v == 4 && c.m_v == 7 && sizeof(int autoconst*) == sizeof(int*));
+	return 0;
+}
+
+//..............................................................................

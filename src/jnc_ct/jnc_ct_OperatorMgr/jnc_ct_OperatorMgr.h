@@ -74,6 +74,7 @@ enum OperatorDynamism {
 
 class OperatorMgr {
 	friend class Module;
+	friend class Type;
 	friend class VariableMgr;
 	friend class FunctionMgr;
 	friend class Parser;
@@ -1580,6 +1581,9 @@ public:
 	);
 
 protected:
+	Type*
+	foldDualType(Type* type); // inside a function body: as seen by an insider through 'this'
+
 	Type*
 	foldDualType(
 		Type* type,

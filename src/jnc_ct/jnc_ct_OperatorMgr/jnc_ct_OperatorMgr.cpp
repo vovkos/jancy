@@ -1227,7 +1227,7 @@ OperatorMgr::prepareOperand_typedef(
 	Value* value,
 	uint_t opFlags
 ) {
-	value->overrideType(((TypedefShadowType*)value->getType())->getTypedef()->getType());
+	value->overrideType(((TypedefShadowType*)value->getType())->getTypedef()->getType()->getFoldedTypeIfDual());
 	return true;
 }
 
@@ -1236,7 +1236,7 @@ OperatorMgr::prepareOperand_import(
 	Value* value,
 	uint_t opFlags
 ) {
-	value->overrideType(((ImportType*)value->getType())->getActualType());
+	value->overrideType(((ImportType*)value->getType())->getActualType()->getFoldedTypeIfDual());
 	return true;
 }
 

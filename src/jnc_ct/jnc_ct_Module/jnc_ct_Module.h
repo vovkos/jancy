@@ -591,6 +591,12 @@ Type::getDataPtrType(
 }
 
 inline
+Type*
+Type::getFoldedTypeIfDual() {
+	return (m_flags & TypeFlag_Dual) ? m_module->m_operatorMgr.foldDualType(this) : this;
+}
+
+inline
 FunctionArg*
 Type::getSimpleFunctionArg(uint_t ptrTypeFlags) {
 	return m_module->m_typeMgr.getSimpleFunctionArg(this, ptrTypeFlags);

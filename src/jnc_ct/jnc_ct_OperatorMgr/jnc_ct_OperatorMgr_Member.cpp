@@ -302,6 +302,21 @@ OperatorMgr::getMemberAccessKind(
 }
 
 Type*
+OperatorMgr::foldDualType(Type* type) {
+	ASSERT(type->getFlags() & TypeFlag_Dual);
+
+	Function* function = m_module->m_functionMgr.getCurrentFunction();
+	Type* thisType =
+		!function ? NULL :
+		function->getFunctionKind() == FunctionKind_Lambda ? ((LambdaFunction*)function)->getOuterThisType() :
+		function->getThisType();
+
+	ConstKind constKind = getMemberConstKind(thisType);
+	ASSERT(constKind != ConstKind_MaybeConst); // inside const? bodies, 'this' is __autoconst
+	return m_module->m_typeMgr.foldDualType(type, AccessKind_Protected, constKind);
+}
+
+Type*
 OperatorMgr::foldDualType(
 	Type* type,
 	Type* objectType,
