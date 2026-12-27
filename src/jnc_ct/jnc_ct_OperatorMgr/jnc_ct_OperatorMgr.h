@@ -1349,12 +1349,15 @@ public:
 
 	// fields
 
+	// viaNamespace: the namespace the field is accessed through (the overloads without coord use the current one)
+
 	bool
 	getField(
 		const Value& opValue,
 		Type* type,
 		Field* field,
 		MemberCoord* coord, // can be NULL
+		Namespace* viaNamespace,
 		Value* resultValue
 	);
 
@@ -1363,6 +1366,7 @@ public:
 		const Value& opValue,
 		Field* field,
 		MemberCoord* coord,
+		Namespace* viaNamespace,
 		Value* resultValue
 	);
 
@@ -1372,18 +1376,14 @@ public:
 		Type* type,
 		Field* field,
 		Value* resultValue
-	) {
-		return getField(opValue, type, field, NULL, resultValue);
-	}
+	);
 
 	bool
 	getField(
 		const Value& opValue,
 		Field* field,
 		Value* resultValue
-	) {
-		return getField(opValue, field, NULL, resultValue);
-	}
+	);
 
 	bool
 	getField(
@@ -1391,7 +1391,7 @@ public:
 		Type* type,
 		Field* field
 	) {
-		return getField(*value, type, field, NULL, value);
+		return getField(*value, type, field, value);
 	}
 
 	bool
@@ -1399,7 +1399,7 @@ public:
 		Value* value,
 		Field* field
 	) {
-		return getField(*value, field, NULL, value);
+		return getField(*value, field, value);
 	}
 
 	bool
@@ -1426,6 +1426,7 @@ public:
 		DerivableType* containerType,
 		Field* field,
 		MemberCoord* coord,
+		Namespace* viaNamespace,
 		Value* resultValue
 	);
 
@@ -1440,6 +1441,7 @@ public:
 	getUnionField(
 		const Value& opValue,
 		Field* field,
+		Namespace* viaNamespace,
 		Value* resultValue
 	);
 
@@ -1449,6 +1451,15 @@ public:
 		ClassType* classType,
 		Field* field,
 		MemberCoord* coord,
+		Namespace* viaNamespace,
+		Value* resultValue
+	);
+
+	bool
+	getClassField(
+		const Value& opValue,
+		ClassType* classType,
+		Field* field,
 		Value* resultValue
 	);
 
@@ -1519,6 +1530,32 @@ public:
 	bool
 	checkAccess(
 		ModuleItemDecl* decl,
+		Namespace* viaNamespace
+	);
+
+	// dual types never enter values: fold a declared type as seen from the current context
+	// (objectType is NULL when there is no object, e.g., globals and statics)
+
+	AccessKind
+	getMemberAccessKind(
+		ModuleItemDecl* decl,
+		Namespace* viaNamespace
+	);
+
+	Type*
+	foldMemberType(
+		Type* type,
+		Type* objectType,
+		ModuleItemDecl* decl,
+		Namespace* viaNamespace
+	);
+
+	template <typename T>
+	T*
+	foldFieldType( // a field's type as seen through its parent object
+		T* type,
+		const Value& parentValue,
+		Field* field,
 		Namespace* viaNamespace
 	);
 
@@ -1856,6 +1893,24 @@ OperatorMgr::checkCastKind(
 	}
 
 	return true;
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+template <typename T>
+T*
+OperatorMgr::foldFieldType(
+	T* type,
+	const Value& parentValue,
+	Field* field,
+	Namespace* viaNamespace
+) {
+	return (T*)foldMemberType( // mutable fields ignore the object's const-ness
+		type,
+		field->getStorageKind() == StorageKind_Mutable ? NULL : parentValue.getType(),
+		field,
+		viaNamespace
+	);
 }
 
 //..............................................................................

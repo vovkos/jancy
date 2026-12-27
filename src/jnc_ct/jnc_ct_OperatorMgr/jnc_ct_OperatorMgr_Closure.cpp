@@ -128,7 +128,7 @@ OperatorMgr::createClosureObject(
 
 	Value fieldValue;
 	result =
-		getClassField(closureValue, closureType, fieldArray[fieldIdx], NULL, &fieldValue) &&
+		getClassField(closureValue, closureType, fieldArray[fieldIdx], &fieldValue) &&
 		binaryOperator(BinOpKind_Assign, fieldValue, pfnValue);
 
 	if (!result)
@@ -146,7 +146,7 @@ OperatorMgr::createClosureObject(
 
 			Value fieldValue;
 			result =
-				getClassField(closureValue, closureType, fieldArray[fieldIdx], NULL, &fieldValue) &&
+				getClassField(closureValue, closureType, fieldArray[fieldIdx], &fieldValue) &&
 				binaryOperator(BinOpKind_Assign, fieldValue, *closureArgValue);
 
 			if (!result)
@@ -191,7 +191,7 @@ OperatorMgr::createDataClosureObject(
 
 	Value fieldValue;
 	result =
-		getClassField(closureValue, closureType, fieldArray[0], NULL, &fieldValue) &&
+		getClassField(closureValue, closureType, fieldArray[0], &fieldValue) &&
 		binaryOperator(BinOpKind_Assign, fieldValue, opValue);
 
 	if (!result)

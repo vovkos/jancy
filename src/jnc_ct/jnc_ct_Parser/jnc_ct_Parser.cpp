@@ -2997,7 +2997,7 @@ Parser::callFieldConstructor(
 
 	Value fieldValue;
 	result =
-		m_module->m_operatorMgr.getField(thisValue, field, NULL, &fieldValue) &&
+		m_module->m_operatorMgr.getField(thisValue, field, &fieldValue) &&
 		m_module->m_operatorMgr.unaryOperator(UnOpKind_Addr, &fieldValue);
 
 	if (!result)
@@ -3201,16 +3201,16 @@ Parser::lookupIdentifier(
 				return false;
 
 			size_t baseOffset = coord.m_offset;
-			result = m_module->m_operatorMgr.getField(thisValue, field, &coord, value);
-			if (!result)
-				return false;
-
-			m_module->m_operatorMgr.finalizeDualType(
+			result = m_module->m_operatorMgr.getField(
 				thisValue,
 				field,
+				&coord,
 				m_module->m_namespaceMgr.getCurrentNamespace(),
 				value
 			);
+
+			if (!result)
+				return false;
 
 			if (field->isBitArray()) {
 				if (m_module->m_controlFlowMgr.isEmissionLocked()) { // sizeof/countof/offsetof/typeof

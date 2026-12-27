@@ -666,6 +666,7 @@ VariableMgr::createArgVariable(
 	);
 
 	variable->m_parentUnit = arg->getParentUnit();
+	variable->m_parentNamespace = m_module->m_namespaceMgr.getCurrentScope(); // the function scope (args are its locals)
 	variable->m_pos = arg->getPos();
 	variable->m_flags |= ModuleItemFlag_User | VariableFlag_Arg;
 

@@ -1,0 +1,62 @@
+//..............................................................................
+//
+// readonly fields & variables: insiders write, outsiders read; mutable readonly fields ignore the object's const-ness
+//
+
+//..............................................................................
+
+namespace N {
+
+int readonly g_x;
+
+void init() {
+	g_x = 7; // insider of the namespace
+}
+
+} // namespace N
+
+struct S {
+	int readonly m_x;
+
+	void init(int x) {
+		m_x = x; // insider of the struct
+	}
+}
+
+class C {
+	static int readonly s_x;
+	int readonly m_a[4];
+	mutable int readonly m_m;
+	S m_s;
+
+	static void initStatic() {
+		s_x = 3;
+	}
+
+	void init() {
+		m_a[1] = 9;
+		m_s.init(4);
+	}
+
+	void touch() const {
+		m_m = 5; // mutable: not affected by the const object
+	}
+}
+
+int main() {
+	N.init();
+	assert(N.g_x == 7);
+
+	C.initStatic();
+	assert(C.s_x == 3);
+
+	C c;
+	c.init();
+	assert(c.m_a[1] == 9 && c.m_s.m_x == 4);
+
+	c.touch();
+	assert(c.m_m == 5);
+	return 0;
+}
+
+//..............................................................................

@@ -63,7 +63,7 @@ ClosureClassType::buildArgValueList(
 		Value argValue;
 
 		if (i == m_closureMap[iClosure]) {
-			m_module->m_operatorMgr.getClassField(closureValue, this, m_fieldArray[fieldIdx], NULL, &argValue);
+			m_module->m_operatorMgr.getClassField(closureValue, this, m_fieldArray[fieldIdx], &argValue);
 			fieldIdx++;
 			iClosure++;
 		} else {
@@ -110,7 +110,7 @@ FunctionClosureClassType::compileThunkFunction(Function* function) {
 	ASSERT(thisValue);
 
 	Value pfnValue;
-	m_module->m_operatorMgr.getClassField(thisValue, this, m_fieldArray[0], NULL, &pfnValue);
+	m_module->m_operatorMgr.getClassField(thisValue, this, m_fieldArray[0], &pfnValue);
 
 	// trim unused arguments (bound args come from fields; +1 for the thunk 'this')
 
@@ -168,7 +168,7 @@ PropertyClosureClassType::compileAccessor(Function* accessor) {
 	ASSERT(thisValue);
 
 	Value propertyPtrValue;
-	result = m_module->m_operatorMgr.getClassField(thisValue, this, m_fieldArray[0], NULL, &propertyPtrValue);
+	result = m_module->m_operatorMgr.getClassField(thisValue, this, m_fieldArray[0], &propertyPtrValue);
 	ASSERT(result);
 
 	Value pfnValue;
@@ -261,7 +261,7 @@ DataClosureClassType::compileGetter(Function* function) {
 	Value ptrValue;
 
 	bool result =
-		m_module->m_operatorMgr.getClassField(thisValue, this, m_fieldArray[0], NULL, &ptrValue) &&
+		m_module->m_operatorMgr.getClassField(thisValue, this, m_fieldArray[0], &ptrValue) &&
 		m_module->m_operatorMgr.unaryOperator(UnOpKind_Indir, &ptrValue) &&
 		m_module->m_controlFlowMgr.ret(ptrValue);
 
@@ -283,7 +283,7 @@ DataClosureClassType::compileSetter(Function* function) {
 	Value ptrValue;
 
 	bool result =
-		m_module->m_operatorMgr.getClassField(thisValue, this, m_fieldArray[0], NULL, &ptrValue) &&
+		m_module->m_operatorMgr.getClassField(thisValue, this, m_fieldArray[0], &ptrValue) &&
 		m_module->m_operatorMgr.unaryOperator(UnOpKind_Indir, &ptrValue) &&
 		m_module->m_operatorMgr.storeDataRef(ptrValue, argValue);
 

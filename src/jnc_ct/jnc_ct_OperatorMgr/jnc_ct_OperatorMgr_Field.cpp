@@ -76,6 +76,7 @@ OperatorMgr::getField(
 	Type* type,
 	Field* field,
 	MemberCoord* coord,
+	Namespace* viaNamespace,
 	Value* resultValue
 ) {
 	bool result = type->ensureLayout();
@@ -85,15 +86,15 @@ OperatorMgr::getField(
 	TypeKind typeKind = type->getTypeKind();
 	switch (typeKind) {
 	case TypeKind_Struct:
-		return getStructField(opValue, (StructType*)type, field, coord, resultValue);
+		return getStructField(opValue, (StructType*)type, field, coord, viaNamespace, resultValue);
 
 	case TypeKind_Union:
 		return coord ?
-			getStructField(opValue, (UnionType*)type, field, coord, resultValue) :
-			getUnionField(opValue, field, resultValue);
+			getStructField(opValue, (UnionType*)type, field, coord, viaNamespace, resultValue) :
+			getUnionField(opValue, field, viaNamespace, resultValue);
 
 	case TypeKind_Class:
-		return getClassField(opValue, (ClassType*)type, field, coord, resultValue);
+		return getClassField(opValue, (ClassType*)type, field, coord, viaNamespace, resultValue);
 
 	default:
 		return err::fail("cannot get a field '%s' of '%s'", field->getName().sz(), type->getTypeString().sz());
@@ -105,6 +106,7 @@ OperatorMgr::getField(
 	const Value& opValue,
 	Field* field,
 	MemberCoord* coord,
+	Namespace* viaNamespace,
 	Value* resultValue
 ) {
 	Type* type = opValue.getType();
@@ -113,7 +115,7 @@ OperatorMgr::getField(
 	else if (type->getTypeKindFlags() & TypeKindFlag_ClassPtr)
 		type = ((ClassPtrType*)type)->getTargetType();
 
-	return getField(opValue, type, field, coord, resultValue);
+	return getField(opValue, type, field, coord, viaNamespace, resultValue);
 }
 
 bool
@@ -132,7 +134,7 @@ OperatorMgr::getPromiseField(
 
 	MemberCoord coord;
 	coord.m_llvmIndexArray.append(0); // account for base type jnc.Promise
-	return getField(promiseValue, promiseType, stateField, &coord, resultValue);
+	return getField(promiseValue, promiseType, stateField, &coord, m_module->m_namespaceMgr.getCurrentNamespace(), resultValue);
 }
 
 bool
@@ -220,6 +222,7 @@ OperatorMgr::getStructField(
 	DerivableType* containerType,
 	Field* field,
 	MemberCoord* coord,
+	Namespace* viaNamespace,
 	Value* resultValue
 ) {
 	MemberCoord dummyCoord;
@@ -234,12 +237,17 @@ OperatorMgr::getStructField(
 		Type* type = opValue.getType();
 		if (!(type->getTypeKindFlags() & TypeKindFlag_Ptr)) {
 			char* p = (char*)opValue.getConstData() + coord->m_offset;
-			resultValue->createConst(p, field->getType());
+			resultValue->createConst(p, foldFieldType(field->getType(), opValue, field, viaNamespace));
 		} else {
 			ASSERT(type->getTypeKindFlags() & TypeKindFlag_DataPtr);
 			DataPtrType* ptrType = (DataPtrType*)type;
 			DataPtrKind ptrKind = ptrType->getPtrKind();
-			DataPtrType* resultType = field->getDataPtrType(TypeKind_DataRef, type->getFlags() & PtrTypeFlag_All);
+			DataPtrType* resultType = foldFieldType(
+				field->getDataPtrType(TypeKind_DataRef, type->getFlags() & PtrTypeFlag_All),
+				opValue,
+				field,
+				viaNamespace
+			);
 
 			if (ptrKind == DataPtrKind_Normal) {
 				DataPtr ptr = *(DataPtr*)opValue.getConstData();
@@ -263,8 +271,9 @@ OperatorMgr::getStructField(
 		if (!coord->m_unionCoordArray.isEmpty())
 			return err::fail("union member operator on registers is not implemented yet");
 
+		Type* fieldType = foldFieldType(field->getType(), opValue, field, viaNamespace);
 		if (!m_module->hasCodeGen()) {
-			resultValue->setType(field->getType());
+			resultValue->setType(fieldType);
 			return true;
 		}
 
@@ -279,7 +288,7 @@ OperatorMgr::getStructField(
 			structValue,
 			coord->m_llvmIndexArray,
 			coord->m_llvmIndexArray.getCount(),
-			field->getType(),
+			fieldType,
 			resultValue
 		);
 
@@ -292,7 +301,13 @@ OperatorMgr::getStructField(
 	DataPtrType* resultType;
 
 	if (!m_module->hasCodeGen()) {
-		resultType = field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags);
+		resultType = foldFieldType(
+			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags),
+			opValue,
+			field,
+			viaNamespace
+		);
+
 		resultValue->setType(resultType);
 		return true;
 	}
@@ -307,7 +322,13 @@ OperatorMgr::getStructField(
 		m_module->m_llvmIrBuilder.createBitCast(ptrValue, containerType->getDataPtrType(DataPtrKind_Thin), &ptrValue);
 
 	if (ptrKind == DataPtrKind_Thin) {
-		resultType = field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags);
+		resultType = foldFieldType(
+			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags),
+			opValue,
+			field,
+			viaNamespace
+		);
+
 		getFieldPtrImpl(ptrValue, containerType, coord, resultType, resultValue);
 		return true;
 	}
@@ -315,9 +336,11 @@ OperatorMgr::getStructField(
 	getFieldPtrImpl(ptrValue, containerType, coord, NULL, &ptrValue);
 
 	if (opType->getTargetType()->getFlags() & TypeFlag_Pod) {
-		resultType = field->getDataPtrType(
-			TypeKind_DataRef,
-			ptrTypeFlags & ~PtrTypeFlag_PtrKindMask | DataPtrKind_Lean
+		resultType = foldFieldType(
+			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags & ~PtrTypeFlag_PtrKindMask | DataPtrKind_Lean),
+			opValue,
+			field,
+			viaNamespace
 		);
 
 		resultValue->setLeanDataPtr(ptrValue.getLlvmValue(), resultType, opValue);
@@ -327,9 +350,11 @@ OperatorMgr::getStructField(
 			return false;
 
 		ptrTypeFlags |= PtrTypeFlag_Safe;
-		resultType = field->getDataPtrType(
-			TypeKind_DataRef,
-			ptrTypeFlags & ~PtrTypeFlag_PtrKindMask | DataPtrKind_Lean
+		resultType = foldFieldType(
+			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags & ~PtrTypeFlag_PtrKindMask | DataPtrKind_Lean),
+			opValue,
+			field,
+			viaNamespace
 		);
 
 		resultValue->setLeanDataPtr(
@@ -401,11 +426,13 @@ bool
 OperatorMgr::getUnionField(
 	const Value& opValue,
 	Field* field,
+	Namespace* viaNamespace,
 	Value* resultValue
 ) {
 	ValueKind opValueKind = opValue.getValueKind();
 	if (opValueKind == ValueKind_Const) {
-		resultValue->createConst(opValue.getConstData(), field->getType());
+		Type* fieldType = foldFieldType(field->getType(), opValue, field, viaNamespace);
+		resultValue->createConst(opValue.getConstData(), fieldType);
 		return true;
 	}
 
@@ -420,12 +447,24 @@ OperatorMgr::getUnionField(
 		DataPtrType* ptrType;
 
 	case DataPtrKind_Thin:
-		ptrType = field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags);
+		ptrType = foldFieldType(
+			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags),
+			opValue,
+			field,
+			viaNamespace
+		);
+
 		m_module->m_llvmIrBuilder.createBitCast(opValue, ptrType, resultValue);
 		break;
 
 	case DataPtrKind_Lean:
-		ptrType = field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags);
+		ptrType = foldFieldType(
+			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags),
+			opValue,
+			field,
+			viaNamespace
+		);
+
 		m_module->m_llvmIrBuilder.createBitCast(opValue, ptrType, resultValue);
 
 		if (opValue.getValueKind() == ValueKind_Variable)
@@ -437,7 +476,13 @@ OperatorMgr::getUnionField(
 	default:
 		ASSERT(ptrKind == DataPtrKind_Normal);
 		Value ptrValue;
-		ptrType = field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags & ~PtrTypeFlag_PtrKindMask | DataPtrKind_Lean);
+		ptrType = foldFieldType(
+			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags & ~PtrTypeFlag_PtrKindMask | DataPtrKind_Lean),
+			opValue,
+			field,
+			viaNamespace
+		);
+
 		m_module->m_llvmIrBuilder.createExtractValue(opValue, 0, NULL, &ptrValue);
 		m_module->m_llvmIrBuilder.createBitCast(opValue, ptrType, &ptrValue);
 		resultValue->setLeanDataPtr(ptrValue.getLlvmValue(), ptrType, opValue);
@@ -452,6 +497,7 @@ OperatorMgr::getClassField(
 	ClassType* classType,
 	Field* field,
 	MemberCoord* coord,
+	Namespace* viaNamespace,
 	Value* resultValue
 ) {
 	if (field->getFlags() & FieldFlag_SpillDynamicLayoutStructSection) { // spill on access to specific dylayout fields (jnc.DynamicLayout.m_size)
@@ -480,7 +526,7 @@ OperatorMgr::getClassField(
 				ptrTypeFlags & ~PtrTypeFlag_PtrKindMask | DataPtrKind_Lean
 			);
 
-		resultValue->setType(resultType);
+		resultValue->setType(foldFieldType(resultType, opValue, field, viaNamespace));
 		return true;
 	}
 
@@ -502,16 +548,20 @@ OperatorMgr::getClassField(
 		return false;
 
 	if (field->getType()->getTypeKind() == TypeKind_Class) {
-		ClassPtrType* ptrType = ((ClassType*)field->getType())->getClassPtrType(
-			TypeKind_ClassRef,
-			ptrTypeFlags
+		ClassPtrType* ptrType = foldFieldType(
+			((ClassType*)field->getType())->getClassPtrType(TypeKind_ClassRef, ptrTypeFlags),
+			opValue,
+			field,
+			viaNamespace
 		);
 
 		resultValue->setLlvmValue(ptrValue.getLlvmValue(), ptrType);
 	} else {
-		DataPtrType* ptrType = field->getDataPtrType(
-			TypeKind_DataRef,
-			ptrTypeFlags & ~PtrTypeFlag_PtrKindMask | DataPtrKind_Lean
+		DataPtrType* ptrType = foldFieldType(
+			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags & ~PtrTypeFlag_PtrKindMask | DataPtrKind_Lean),
+			opValue,
+			field,
+			viaNamespace
 		);
 
 		resultValue->setLeanDataPtr(

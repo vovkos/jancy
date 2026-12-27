@@ -46,7 +46,6 @@ LambdaCapture::finalize(const Value& closurePtrValue) {
 		closurePtrValue,
 		closureType,
 		m_field,
-		NULL,
 		&fieldPtrValue
 	);
 
@@ -269,7 +268,7 @@ LambdaFunction::createFunctionPtrValue(Value* resultValue) {
 			Value fieldValue;
 			result =
 				m_module->m_operatorMgr.getThisValue(&thisValue) &&
-				m_module->m_operatorMgr.getClassField(closureValue, m_closureType, m_outerThisCapture.m_field, NULL, &fieldValue) &&
+				m_module->m_operatorMgr.getClassField(closureValue, m_closureType, m_outerThisCapture.m_field, &fieldValue) &&
 				m_module->m_operatorMgr.binaryOperator(BinOpKind_Assign, fieldValue, thisValue);
 
 			if (!result)
@@ -280,7 +279,7 @@ LambdaFunction::createFunctionPtrValue(Value* resultValue) {
 		for (; it; it++) {
 			Value fieldValue;
 			result =
-				m_module->m_operatorMgr.getClassField(closureValue, m_closureType, it->m_value.m_field, NULL, &fieldValue) &&
+				m_module->m_operatorMgr.getClassField(closureValue, m_closureType, it->m_value.m_field, &fieldValue) &&
 				m_module->m_operatorMgr.binaryOperator(BinOpKind_Assign, fieldValue, it->m_value.m_value);
 
 			if (!result)
@@ -299,7 +298,7 @@ LambdaFunction::createFunctionPtrValue(Value* resultValue) {
 					m_module->m_operatorMgr.prepareOperand(&value, OpFlag_LoadArrayRef) :
 					m_module->m_operatorMgr.unaryOperator(UnOpKind_Addr, &value)
 				) &&
-				m_module->m_operatorMgr.getClassField(closureValue, m_closureType, capture->m_field, NULL, &fieldValue) &&
+				m_module->m_operatorMgr.getClassField(closureValue, m_closureType, capture->m_field, &fieldValue) &&
 				m_module->m_operatorMgr.binaryOperator(BinOpKind_Assign, fieldValue, value);
 
 			if (!result)

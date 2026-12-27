@@ -438,7 +438,10 @@ Value::integerCast64() const {
 }
 
 bool
-Value::trySetVariable(Variable* variable) {
+Value::trySetVariable(
+	Variable* variable,
+	Namespace* viaNamespace
+) {
 	// async args are promise fields; lambda captures are closure fields
 
 	enum {
@@ -482,6 +485,8 @@ Value::trySetVariable(Variable* variable) {
 		variable->getType(),
 		variable->getPtrTypeFlags() | PtrTypeFlag_Safe
 	);
+
+	resultType = module->m_operatorMgr.foldMemberType(resultType, NULL, variable, viaNamespace); // no object
 
 	if (!module->hasCodeGen()) {
 		setType(resultType);

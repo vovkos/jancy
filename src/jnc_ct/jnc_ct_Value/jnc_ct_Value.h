@@ -423,7 +423,13 @@ public:
 	}
 
 	bool
-	trySetVariable(Variable* variable);
+	trySetVariable(Variable* variable); // accessed via the current namespace
+
+	bool
+	trySetVariable( // folds the variable's dual type (variables have no object)
+		Variable* variable,
+		Namespace* viaNamespace
+	);
 
 	void
 	setFunction(Function* function) {

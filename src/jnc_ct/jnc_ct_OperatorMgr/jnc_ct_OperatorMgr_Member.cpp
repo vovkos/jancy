@@ -283,28 +283,50 @@ OperatorMgr::foldDualType(
 	Namespace* viaNamespace,
 	Value* resultValue
 ) {
-	uint_t flags = resultValue->getType()->getFlags();
-	ASSERT(flags & TypeFlag_Dual);
+	ASSERT(resultValue->getType()->getFlags() & TypeFlag_Dual);
+	resultValue->overrideType(foldMemberType(resultValue->getType(), opValue.getType(), decl, viaNamespace));
+}
 
-	AccessKind accessKind;
-	ConstKind constKind;
+static
+ConstKind
+getObjectConstKind(Type* objectType) { // NULL or non-pointer (no object or an rvalue object): none
+	return objectType && (objectType->getTypeKindFlags() & (TypeKindFlag_DataPtr | TypeKindFlag_ClassPtr)) ?
+		getConstKindFromFlags(objectType->getFlags()) :
+		ConstKind_None;
+}
 
-	if (!(flags & TypeFlag_DualByAccess))
-		accessKind = AccessKind_Protected;
-	else {
-		Namespace* parentNamespace = decl->getParentNamespace();
-		accessKind = m_module->m_namespaceMgr.getAccessKind(parentNamespace);
-		if (accessKind == AccessKind_Public && viaNamespace != parentNamespace)
-			accessKind = m_module->m_namespaceMgr.getAccessKind(viaNamespace);
-	}
+AccessKind
+OperatorMgr::getMemberAccessKind(
+	ModuleItemDecl* decl,
+	Namespace* viaNamespace
+) {
+	Namespace* parentNamespace = decl->getParentNamespace();
+	ASSERT(parentNamespace && viaNamespace);
 
-	if (!(flags & TypeFlag_DualByConst))
-		constKind = ConstKind_None;
-	else
-		constKind = getConstKindFromFlags(opValue.getType()->getFlags());
+	AccessKind accessKind = m_module->m_namespaceMgr.getAccessKind(parentNamespace);
+	if (accessKind == AccessKind_Public && viaNamespace != parentNamespace)
+		accessKind = m_module->m_namespaceMgr.getAccessKind(viaNamespace);
 
-	Type* resultType = m_module->m_typeMgr.foldDualType(resultValue->getType(), accessKind, constKind);
-	resultValue->overrideType(resultType);
+	return accessKind;
+}
+
+Type*
+OperatorMgr::foldMemberType(
+	Type* type,
+	Type* objectType,
+	ModuleItemDecl* decl,
+	Namespace* viaNamespace
+) {
+	uint_t flags = type->getFlags();
+	if (!(flags & TypeFlag_Dual))
+		return type;
+
+	AccessKind accessKind = (flags & TypeFlag_DualByAccess) ?
+		getMemberAccessKind(decl, viaNamespace) :
+		AccessKind_Protected;
+
+	ConstKind constKind = (flags & TypeFlag_DualByConst) ? getObjectConstKind(objectType) : ConstKind_None;
+	return m_module->m_typeMgr.foldDualType(type, accessKind, constKind);
 }
 
 bool
@@ -351,7 +373,7 @@ OperatorMgr::getNamespaceMember(
 		break;
 
 	case ModuleItemKind_Variable:
-		result = resultValue->trySetVariable((Variable*)item);
+		result = resultValue->trySetVariable((Variable*)item, nspace);
 		if (!result)
 			return false;
 
@@ -510,14 +532,14 @@ OperatorMgr::getNamedTypeMember(
 		}
 
 		return
-			getField(opValue, namedType, (Field*)member, &coord, resultValue) &&
-			finalizeMemberOperator(opValue, (Field*)member, namedType, resultValue) && (
+			getField(opValue, namedType, (Field*)member, &coord, namedType, resultValue) &&
+			checkAccess((Field*)member, namedType) && (
 				!((Field*)member)->isBitArray() ||
 				getBitArrayProperty(*resultValue, (Field*)member, resultValue)
 			);
 
 	case ModuleItemKind_Variable:
-		result = resultValue->trySetVariable((Variable*)member);
+		result = resultValue->trySetVariable((Variable*)member, namedType);
 		if (!result)
 			return false;
 
@@ -736,7 +758,7 @@ OperatorMgr::memberOperator(
 
 	return
 		field &&
-		getField(opValue, type, field, NULL, resultValue) && (
+		getField(opValue, type, field, resultValue) && (
 			!field->isBitArray() ||
 			getBitArrayProperty(*resultValue, field, resultValue)
 		);

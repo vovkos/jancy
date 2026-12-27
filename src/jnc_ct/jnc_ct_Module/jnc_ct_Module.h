@@ -895,6 +895,38 @@ OperatorMgr::checkAccess(
 	return err::fail("'%s' is protected", decl->getDeclItem()->getItemName().sz());
 }
 
+inline
+bool
+OperatorMgr::getField(
+	const Value& opValue,
+	Type* type,
+	Field* field,
+	Value* resultValue
+) {
+	return getField(opValue, type, field, NULL, m_module->m_namespaceMgr.getCurrentNamespace(), resultValue);
+}
+
+inline
+bool
+OperatorMgr::getField(
+	const Value& opValue,
+	Field* field,
+	Value* resultValue
+) {
+	return getField(opValue, field, NULL, m_module->m_namespaceMgr.getCurrentNamespace(), resultValue);
+}
+
+inline
+bool
+OperatorMgr::getClassField(
+	const Value& opValue,
+	ClassType* classType,
+	Field* field,
+	Value* resultValue
+) {
+	return getClassField(opValue, classType, field, NULL, m_module->m_namespaceMgr.getCurrentNamespace(), resultValue);
+}
+
 //..............................................................................
 
 inline
@@ -1005,6 +1037,12 @@ Value::setTemplate(Template* templ) {
 	m_valueKind = ValueKind_Template;
 	m_template = templ;
 	m_type = templ->getModule()->m_typeMgr.getPrimitiveType(TypeKind_Void);
+}
+
+inline
+bool
+Value::trySetVariable(Variable* variable) {
+	return trySetVariable(variable, variable->getModule()->m_namespaceMgr.getCurrentNamespace());
 }
 
 inline
