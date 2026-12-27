@@ -281,7 +281,7 @@ ControlFlowMgr::getReturnBlock() {
 	BasicBlock* prevBlock = setCurrentBlock(m_returnBlock);
 
 	Function* function = m_module->m_functionMgr.getCurrentFunction();
-	FunctionType* functionType = function->getInnerType();
+	FunctionType* functionType = m_module->m_functionMgr.getCurrentFunctionType();
 
 	if (function->getFunctionKind() == FunctionKind_AsyncSequencer) {
 		Type* returnType = function->getAsyncLauncher()->getType()->getAsyncReturnType();
@@ -321,7 +321,7 @@ ControlFlowMgr::getReturnValueVariable() {
 	Function* function = m_module->m_functionMgr.getCurrentFunction();
 	Type* returnType = function->getFunctionKind() == FunctionKind_AsyncSequencer ?
 		function->getAsyncLauncher()->getType()->getAsyncReturnType() :
-		function->getInnerType()->getReturnType();
+		m_module->m_functionMgr.getCurrentFunctionType()->getReturnType();
 
 	ASSERT(returnType->getTypeKind() != TypeKind_Void);
 
@@ -604,7 +604,7 @@ ControlFlowMgr::ret(
 	ASSERT(function);
 
 	bool isAsync = function->getFunctionKind() == FunctionKind_AsyncSequencer;
-	FunctionType* functionType = function->getInnerType();
+	FunctionType* functionType = m_module->m_functionMgr.getCurrentFunctionType();
 
 	Type* returnType = isAsync ?
 		function->getAsyncLauncher()->getType()->getAsyncReturnType() :
@@ -684,7 +684,7 @@ ControlFlowMgr::checkReturn() {
 		function = function->getAsyncLauncher();
 		returnType = function->getType()->getAsyncReturnType();
 	} else {
-		returnType = function->getInnerType()->getReturnType();
+		returnType = m_module->m_functionMgr.getCurrentFunctionType()->getReturnType();
 	}
 
 	if (!(m_currentBlock->m_flags & BasicBlockFlag_Reachable))

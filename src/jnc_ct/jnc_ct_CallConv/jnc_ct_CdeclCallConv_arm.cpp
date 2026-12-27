@@ -245,6 +245,8 @@ CdeclCallConv_arm::getArgValue(
 	FunctionType* functionType,
 	size_t argIdx
 ) {
+	functionType->getLlvmType(); // the arg ABI flags below are computed along with the LLVM type
+
 	Type* type = getInnerArgType(functionType->m_argArray[argIdx]->getType());
 	uint_t flags = functionType->m_argFlagArray[argIdx];
 
@@ -279,7 +281,9 @@ CdeclCallConv_arm::getArgValueArray(
 
 void
 CdeclCallConv_arm::createArgVariables(Function* function) {
-	FunctionType* functionType = function->getInnerType();
+	ASSERT(function == m_module->m_functionMgr.getCurrentFunction());
+
+	FunctionType* functionType = m_module->m_functionMgr.getCurrentFunctionType();
 	Type* returnType = functionType->getReturnType();
 
 	llvm::Function::arg_iterator llvmArg = function->getLlvmFunction()->arg_begin();

@@ -93,26 +93,6 @@ Function::convertToMemberMethod(DerivableType* parentType) {
 	m_thisType = getInnerArgType(m_thisArgType); // const? -> __autoconst inside the body
 }
 
-void
-Function::prepareInnerType() {
-	ASSERT(!m_innerType);
-
-	if (!(m_type->getFlags() & TypeFlag_Dual)) {
-		m_innerType = m_type;
-		return;
-	}
-
-	// inside the body, we are insiders; the object is 'this' (already __autoconst if const?)
-
-	ConstKind constKind = m_thisType ? getConstKindFromFlags(m_thisType->getFlags()) : ConstKind_None;
-	m_innerType = (FunctionType*)m_module->m_typeMgr.foldDualType(m_type, AccessKind_Protected, constKind);
-	bool result = m_innerType->ensureLayout();
-	ASSERT(result); // the declared type is laid out, so is its fold
-
-	if (m_module->hasCodeGen())
-		m_innerType->getLlvmType(); // call conventions fill arg ABI flags when preparing the (identical) LLVM type
-}
-
 bool
 Function::require() {
 	if (canCompile())

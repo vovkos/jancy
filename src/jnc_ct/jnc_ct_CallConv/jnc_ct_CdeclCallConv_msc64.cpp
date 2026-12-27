@@ -224,6 +224,8 @@ CdeclCallConv_msc64::getArgValueArray(
 
 void
 CdeclCallConv_msc64::createArgVariables(Function* function) {
+	ASSERT(function == m_module->m_functionMgr.getCurrentFunction());
+
 	Type* returnType = function->getType()->getReturnType();
 
 	llvm::Function::arg_iterator llvmArg = function->getLlvmFunction()->arg_begin();
@@ -237,7 +239,7 @@ CdeclCallConv_msc64::createArgVariables(Function* function) {
 		llvmArg++;
 	}
 
-	const sl::RcArray<FunctionArg*>& argArray = function->getInnerType()->getArgArray();
+	const sl::RcArray<FunctionArg*>& argArray = m_module->m_functionMgr.getCurrentFunctionType()->getArgArray();
 	size_t argCount = argArray.getCount();
 	for (; i < argCount; i++, llvmArg++) {
 		FunctionArg* arg = argArray[i];

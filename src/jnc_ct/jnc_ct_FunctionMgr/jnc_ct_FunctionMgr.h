@@ -42,6 +42,7 @@ struct FunctionCompileContext {
 	// FunctionMgr
 
 	Function* m_currentFunction;
+	FunctionType* m_currentFunctionType;
 	Value m_thisValue;
 	Value m_promiseValue;
 
@@ -116,6 +117,7 @@ protected:
 	Property* m_stdPropertyArray[StdProp__Count];
 
 	Function* m_currentFunction;
+	FunctionType* m_currentFunctionType; // folded
 	Value m_thisValue;
 	Value m_promiseValue;
 
@@ -130,6 +132,12 @@ public:
 	Function*
 	getCurrentFunction() {
 		return m_currentFunction;
+	}
+
+	FunctionType*
+	getCurrentFunctionType() {
+		ASSERT(m_currentFunctionType);
+		return m_currentFunctionType;
 	}
 
 	Function*

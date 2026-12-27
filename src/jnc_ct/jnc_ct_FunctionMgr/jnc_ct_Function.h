@@ -65,8 +65,6 @@ protected:
 	Type* m_thisType;
 	intptr_t m_thisArgDelta;
 
-	FunctionType* m_innerType; // the type as seen from inside the body (dual types folded); lazy
-
 	// for virtual member methods
 
 	ClassType* m_virtualOriginClassType;
@@ -160,9 +158,6 @@ public:
 	getThisType() {
 		return m_thisType;
 	}
-
-	FunctionType*
-	getInnerType(); // the type as seen from inside the body (dual types folded)
 
 	intptr_t
 	getThisArgDelta() {
@@ -270,9 +265,6 @@ public:
 	);
 
 protected:
-	void
-	prepareInnerType();
-
 	virtual
 	sl::StringRef
 	createLinkId();
@@ -298,7 +290,6 @@ Function::Function() {
 	m_thisArgType = NULL;
 	m_thisType = NULL;
 	m_thisArgDelta = 0;
-	m_innerType = NULL;
 	m_virtualOriginClassType = NULL;
 	m_property = NULL;
 	m_extensionNamespace = NULL;
@@ -309,15 +300,6 @@ Function::Function() {
 	m_declVariable = NULL;
 	m_llvmFunction = NULL;
 	m_machineCode = NULL;
-}
-
-inline
-FunctionType*
-Function::getInnerType() {
-	if (!m_innerType)
-		prepareInnerType();
-
-	return m_innerType;
 }
 
 inline

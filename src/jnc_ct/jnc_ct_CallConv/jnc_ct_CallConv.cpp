@@ -111,11 +111,13 @@ CallConv::getArgValueArrayImpl(
 	size_t argCount,
 	size_t baseLlvmArgIdx
 ) {
+	ASSERT(function == m_module->m_functionMgr.getCurrentFunction());
+
 	llvm::Function::arg_iterator llvmArg = function->getLlvmFunction()->arg_begin();
 	for (size_t i = 0; i < baseLlvmArgIdx; i++)
 		llvmArg++;
 
-	FunctionType* functionType = function->getInnerType();
+	FunctionType* functionType = m_module->m_functionMgr.getCurrentFunctionType();
 	for (size_t i = 0; i < argCount; i++, llvmArg++) {
 		Value argValue = getArgValue(&*llvmArg, functionType, i);
 		argValueArray[i] = argValue;
@@ -127,6 +129,8 @@ CallConv::createArgVariablesImpl(
 	Function* function,
 	size_t baseLlvmArgIdx
 ) {
+	ASSERT(function == m_module->m_functionMgr.getCurrentFunction());
+
 	llvm::Function::arg_iterator llvmArg = function->getLlvmFunction()->arg_begin();
 	for (size_t i = 0; i < baseLlvmArgIdx; i++)
 		llvmArg++;
@@ -137,7 +141,7 @@ CallConv::createArgVariablesImpl(
 		llvmArg++;
 	}
 
-	const sl::RcArray<FunctionArg*>& argArray = function->getInnerType()->getArgArray();
+	const sl::RcArray<FunctionArg*>& argArray = m_module->m_functionMgr.getCurrentFunctionType()->getArgArray();
 	size_t argCount = argArray.getCount();
 	for (; i < argCount; i++, llvmArg++) {
 		FunctionArg* arg = argArray[i];

@@ -39,6 +39,7 @@ FunctionMgr::FunctionMgr() {
 	memset(m_stdPropertyArray, 0, sizeof(m_stdPropertyArray));
 
 	m_currentFunction = NULL;
+	m_currentFunctionType = NULL;
 }
 
 void
@@ -60,7 +61,7 @@ FunctionMgr::clear() {
 
 	m_thisValue.clear();
 	m_promiseValue.clear();
-	m_currentFunction = NULL;
+	setCurrentFunction(NULL);
 }
 
 Value
@@ -154,7 +155,16 @@ FunctionMgr::fireOnChanged() {
 Function*
 FunctionMgr::setCurrentFunction(Function* function) {
 	Function* prevFunction = m_currentFunction;
-	m_currentFunction = function;
+	m_currentFunction = function; // first: the body fold depends on the current function
+
+	if (!function) {
+		m_currentFunctionType = NULL;
+		return prevFunction;
+	}
+
+	m_currentFunctionType = (FunctionType*)function->getType()->getFoldedTypeIfDual();
+	bool result = m_currentFunctionType->ensureLayout();
+	ASSERT(result); // the declared type is laid out, so is its fold
 	return prevFunction;
 }
 
@@ -163,7 +173,7 @@ FunctionMgr::prologue(
 	Function* function,
 	const lex::LineCol& pos
 ) {
-	m_currentFunction = function;
+	setCurrentFunction(function);
 
 	// create entry blocks
 
@@ -343,7 +353,7 @@ FunctionMgr::finalizeFunction(
 
 	m_thisValue.clear();
 	m_promiseValue.clear();
-	m_currentFunction = NULL;
+	setCurrentFunction(NULL);
 }
 
 void
@@ -354,10 +364,11 @@ FunctionMgr::captureFunctionCompileContext(FunctionCompileContext* context) {
 	m_module->m_controlFlowMgr.captureFunctionCompileContext(context);
 
 	context->m_currentFunction = m_currentFunction;
+	context->m_currentFunctionType = m_currentFunctionType;
 	context->m_thisValue = m_thisValue;
 	context->m_promiseValue = m_promiseValue;
 
-	m_currentFunction = NULL;
+	setCurrentFunction(NULL);
 	m_thisValue.clear();
 	m_promiseValue.clear();
 }
@@ -365,6 +376,7 @@ FunctionMgr::captureFunctionCompileContext(FunctionCompileContext* context) {
 void
 FunctionMgr::restoreFunctionCompileContext(FunctionCompileContext* context) {
 	m_currentFunction = context->m_currentFunction;
+	m_currentFunctionType = context->m_currentFunctionType;
 	m_thisValue = context->m_thisValue;
 	m_promiseValue = context->m_promiseValue;
 
@@ -384,7 +396,7 @@ FunctionMgr::internalPrologue(
 	size_t argCount,
 	const lex::LineCol* pos
 ) {
-	m_currentFunction = function;
+	setCurrentFunction(function);
 
 	if (m_module->hasCodeGen())
 		m_module->m_llvmIrBuilder.setCurrentDebugLoc(llvm::DebugLoc());
@@ -431,7 +443,7 @@ FunctionMgr::internalEpilogue() {
 
 	BasicBlock* currentBlock = m_module->m_controlFlowMgr.getCurrentBlock();
 	if (m_module->hasCodeGen() && !currentBlock->hasTerminator()) {
-		Type* returnType = function->getInnerType()->getReturnType();
+		Type* returnType = m_currentFunctionType->getReturnType();
 
 		Value returnValue;
 		if (returnType->getTypeKind() != TypeKind_Void)
