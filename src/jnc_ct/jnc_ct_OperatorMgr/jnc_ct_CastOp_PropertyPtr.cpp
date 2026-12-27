@@ -290,13 +290,9 @@ Cast_PropertyPtr_Thin2Fat::llvmCast_DirectThunkSimpleClosure(
 	if (!result)
 		return false;
 
-	Property* thunkProperty = m_module->m_functionMgr.getDirectThunkProperty(
-		prop,
-		srcPropertyType,
-		m_module->m_typeMgr.getMemberPropertyType(thisTargetType, dstPtrType->getTargetType())
-	);
-
-	return createClosurePropertyPtr(thunkProperty, thunkProperty->getType(), thisArgValue, dstPtrType, resultValue);
+	PropertyType* thunkPropertyType = m_module->m_typeMgr.getMemberPropertyType(thisTargetType, dstPtrType->getTargetType());
+	Property* thunkProperty = m_module->m_functionMgr.getDirectThunkProperty(prop, srcPropertyType, thunkPropertyType);
+	return createClosurePropertyPtr(thunkProperty, thunkPropertyType, thisArgValue, dstPtrType, resultValue);
 }
 
 bool
