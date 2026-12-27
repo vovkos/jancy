@@ -494,6 +494,9 @@ Value::trySetVariable(
 	);
 
 	resultType = module->m_operatorMgr.getFoldedTypeIfDual(resultType, NULL, variable, viaNamespace); // no object
+	result = resultType->ensureLayout();
+	if (!result)
+		return false;
 
 	if (!module->hasCodeGen()) {
 		setType(resultType);

@@ -1,0 +1,27 @@
+//..............................................................................
+//
+// autoconst returns of dual function pointer locals in const? methods are __autoconst
+//
+
+//..............................................................................
+
+int g_v;
+
+int autoconst* h() {
+	return &g_v;
+}
+
+class C {
+	void f() const? {
+		int autoconst* function* p() = h;
+		*p() = 1;
+	}
+}
+
+int main() {
+	C c;
+	c.f();
+	return 0;
+}
+
+//..............................................................................

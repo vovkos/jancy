@@ -1,0 +1,46 @@
+//..............................................................................
+//
+// function pointers with dual signatures: locals and lambdas fold as seen
+// through the body's 'this', globals & statics fold on access (no object)
+//
+
+//..............................................................................
+
+int g_v;
+
+int autoconst* h() {
+	return &g_v;
+}
+
+int autoconst* function* g_p() = h;
+
+class C {
+	int m_v;
+	static int autoconst* function* s_p();
+
+	void f() {
+		int autoconst* function* p() = h;
+		*p() += 1;
+
+		int autoconst* function* q() = [] int autoconst* () {
+			return &m_v;
+		};
+
+		*q() += 1;
+	}
+}
+
+int main() {
+	*g_p() += 1;
+
+	C.s_p = h;
+	*C.s_p() += 1;
+
+	C c;
+	c.f();
+
+	assert(g_v == 3 && c.m_v == 1);
+	return 0;
+}
+
+//..............................................................................

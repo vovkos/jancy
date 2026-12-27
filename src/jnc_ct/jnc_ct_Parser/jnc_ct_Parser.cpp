@@ -2435,17 +2435,18 @@ Parser::declareData(
 		if (namespaceKind == NamespaceKind_Scope && getConstKindFromFlags(ptrTypeFlags) == ConstKind_ReadOnly)
 			return err::fail("unused modifier(s) 'readonly'"); // locals have no outsiders
 
-		uint_t typeFlags = type->getFlags();
-		if (typeFlags & TypeFlag_Dual) {
-			if (namespaceKind == NamespaceKind_Scope) // locals are seen by an insider
-				type = type->getFoldedTypeIfDual();
-			else if (
-				(typeFlags & (TypeFlag_DualByAccess | PtrTypeFlag_AutoEvent)) == TypeFlag_DualByAccess &&
-				namespaceKind != NamespaceKind_Type
-			) {
-				return err::fail("not an access-controlled namespace");
-			} // else globals & statics stay dual: folded on access
-		}
+		if (namespaceKind == NamespaceKind_Scope) { // locals are seen by an insider
+			result = type->ensureLayout(); // folding needs the dual flags
+			if (!result)
+				return false;
+
+			type = type->getFoldedTypeIfDual();
+		} else if (
+			(type->getFlags() & (TypeFlag_DualByAccess | PtrTypeFlag_AutoEvent)) == TypeFlag_DualByAccess &&
+			namespaceKind != NamespaceKind_Type
+		)
+			return err::fail("not an access-controlled namespace");
+		// else globals & statics stay dual: folded on access
 
 		Variable* variable = m_module->m_variableMgr.createVariable(
 			storageKind,
@@ -4072,7 +4073,11 @@ Parser::lambdaExpression(
 	if (declFlags) // this-arg modifiers; the lambda's 'this' arg is the closure
 		return err::fail("unused modifier(s) '%s'", getPtrTypeFlagString(declFlags).sz());
 
-	FunctionType* functionType = (FunctionType*)type;
+	bool result = type->ensureLayout(); // folding needs the dual flags
+	if (!result)
+		return false;
+
+	FunctionType* functionType = (FunctionType*)type->getFoldedTypeIfDual(); // the signature is written inside a body
 	if (!m_module->hasCodeGen()) {
 		resultValue->setType(functionType->getFunctionPtrType());
 		return true;
@@ -4108,8 +4113,6 @@ Parser::lambdaExpression(
 	}
 
 	assignDeclarationAttributes(function, function, declarator);
-
-	bool result;
 
 	if (captureTokenList) {
 		// [] entries are snapshots evaluated right here, in the outer function;
