@@ -3157,23 +3157,23 @@ Parser::lookupIdentifier(
 
 	case ModuleItemKind_Property: {
 		Property* prop = (Property*)item;
-		result = value->trySetProperty(prop);
-		if (!result)
-			return false;
+		if (!prop->isMember()) {
+			result = value->trySetProperty(prop);
+			if (!result)
+				return false;
 
-		if (!prop->isMember())
 			break;
+		}
 
-		result = m_module->m_operatorMgr.createMemberClosure(value);
+		Value thisValue;
+		result =
+			m_module->m_operatorMgr.getPropertyThisValue(prop, &thisValue) &&
+			value->trySetProperty(prop, thisValue.getType());
+
 		if (!result)
 			return false;
 
-		m_module->m_operatorMgr.finalizeDualType(
-			value->getClosure()->getThisArgValue(),
-			prop,
-			m_module->m_namespaceMgr.getCurrentNamespace(),
-			value
-		);
+		m_module->m_operatorMgr.createMemberClosure(value, thisValue);
 		break;
 		}
 

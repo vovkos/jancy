@@ -198,13 +198,11 @@ OperatorMgr::createMemberClosure(Value* value) {
 		}
 
 	case ValueKind_Property:
-		if (value->getProperty()->getStorageKind() == StorageKind_Reactor) {
-			thisValue = m_module->m_functionMgr.getThisValue();
-			ASSERT(thisValue); // we are inside a reactor function
-			break;
-		}
+		result = getPropertyThisValue(value->getProperty(), &thisValue);
+		if (!result)
+			return false;
 
-		// else fall through
+		break;
 
 	default:
 		result = getThisValue(&thisValue);
@@ -213,6 +211,19 @@ OperatorMgr::createMemberClosure(Value* value) {
 	}
 
 	createMemberClosure(value, thisValue);
+	return true;
+}
+
+bool
+OperatorMgr::getPropertyThisValue(
+	Property* prop,
+	Value* thisValue
+) {
+	if (prop->getStorageKind() != StorageKind_Reactor)
+		return getThisValue(thisValue);
+
+	*thisValue = m_module->m_functionMgr.getThisValue();
+	ASSERT(*thisValue); // we are inside a reactor function
 	return true;
 }
 
@@ -273,17 +284,6 @@ OperatorMgr::getThisValueType() {
 	}
 
 	return thisType;
-}
-
-void
-OperatorMgr::foldDualType(
-	const Value& opValue,
-	ModuleItemDecl* decl,
-	Namespace* viaNamespace,
-	Value* resultValue
-) {
-	ASSERT(resultValue->getType()->getFlags() & TypeFlag_Dual);
-	resultValue->overrideType(foldMemberType(resultValue->getType(), opValue.getType(), decl, viaNamespace));
 }
 
 AccessKind
@@ -436,19 +436,27 @@ OperatorMgr::getNamespaceMember(
 		decl = (FunctionOverload*)item;
 		break;
 
-	case ModuleItemKind_Property:
-		result = resultValue->trySetProperty((Property*)item);
-		if (!result)
-			return false;
-
-		if (((Property*)item)->isMember()) {
-			result = createMemberClosure(resultValue);
+	case ModuleItemKind_Property: {
+		Property* prop = (Property*)item;
+		if (!prop->isMember()) {
+			result = resultValue->trySetProperty(prop, NULL, nspace);
 			if (!result)
 				return false;
+		} else {
+			Value thisValue;
+			result =
+				getPropertyThisValue(prop, &thisValue) &&
+				resultValue->trySetProperty(prop, thisValue.getType(), nspace);
+
+			if (!result)
+				return false;
+
+			createMemberClosure(resultValue, thisValue);
 		}
 
-		decl = (Property*)item;
+		decl = prop;
 		break;
+		}
 
 	case ModuleItemKind_EnumConst:
 		result = resultValue->trySetEnumConst((EnumConst*)item);
@@ -493,7 +501,7 @@ OperatorMgr::getNamespaceMember(
 		);
 	};
 
-	return finalizeMemberOperator(Value(), decl, nspace, resultValue);
+	return checkAccess(decl, nspace);
 }
 
 bool
@@ -568,7 +576,7 @@ OperatorMgr::getNamedTypeMember(
 		break;
 
 	case ModuleItemKind_Property:
-		result = resultValue->trySetProperty((Property*)member);
+		result = resultValue->trySetProperty((Property*)member, opValue.getType(), namedType);
 		if (!result)
 			return false;
 
@@ -579,7 +587,7 @@ OperatorMgr::getNamedTypeMember(
 		return err::fail("invalid member '%s'", member->getItemName().sz());
 	}
 
-	result = finalizeMemberOperator(opValue, decl, namedType, resultValue);
+	result = checkAccess(decl, namedType);
 	if (!result)
 		return false;
 

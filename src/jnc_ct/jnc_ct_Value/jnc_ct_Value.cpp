@@ -570,23 +570,23 @@ Value::trySetFunctionOverload(FunctionOverload* functionOverload) {
 	return true;
 }
 
-bool
-Value::trySetProperty(Property* prop) {
-	bool result = prop->getType()->ensureLayout();
-	if (!result)
-		return false;
+void
+Value::setProperty(
+	Property* prop,
+	PropertyType* propertyType
+) {
+	ASSERT(propertyType->getLayoutState() == LayoutState_Ready);
 
 	clear();
 
 	m_valueKind = ValueKind_Property;
 	m_property = prop;
-	m_type = prop->getType()->getPropertyPtrType(
+	m_type = propertyType->getPropertyPtrType(
 		TypeKind_PropertyRef,
 		PropertyPtrKind_Thin | PtrTypeFlag_Safe
 	);
 
 	// don't assign LlvmValue (property LlvmValue is only needed for pointers)
-	return true;
 }
 
 bool

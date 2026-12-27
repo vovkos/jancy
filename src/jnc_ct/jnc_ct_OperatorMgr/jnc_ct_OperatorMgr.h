@@ -915,6 +915,12 @@ public:
 		value->createClosure()->insertThisArgValue(thisValue);
 	}
 
+	bool
+	getPropertyThisValue( // reactor properties belong to the reactor itself
+		Property* prop,
+		Value* thisValue
+	);
+
 
 	Type*
 	getThisValueType();
@@ -1568,17 +1574,6 @@ public:
 		Namespace* viaNamespace
 	);
 
-	void
-	finalizeDualType(
-		const Value& opValue,
-		ModuleItemDecl* decl,
-		Namespace* viaNamespace,
-		Value* resultValue
-	) {
-		if (resultValue->getType()->getFlags() & TypeFlag_Dual)
-			foldDualType(opValue, decl, viaNamespace, resultValue);
-	}
-
 protected:
 	// operand pre-processing
 
@@ -1799,17 +1794,6 @@ protected:
 	);
 
 	bool
-	finalizeMemberOperator(
-		const Value& opValue,
-		ModuleItemDecl* decl,
-		Namespace* viaNamespace,
-		Value* resultValue
-	) {
-		finalizeDualType(opValue, decl, viaNamespace, resultValue);
-		return checkAccess(decl, viaNamespace);
-	}
-
-	bool
 	getClassVtable(
 		const Value& opValue,
 		ClassType* classType,
@@ -1875,14 +1859,6 @@ protected:
 	dynamicCastClassPtr(
 		const Value& opValue,
 		ClassPtrType* type,
-		Value* resultValue
-	);
-
-	void
-	foldDualType(
-		const Value& opValue,
-		ModuleItemDecl* decl,
-		Namespace* viaNamespace,
 		Value* resultValue
 	);
 };

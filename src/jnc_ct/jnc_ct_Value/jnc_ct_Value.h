@@ -490,8 +490,24 @@ public:
 		ASSERT(result);
 	}
 
+	void
+	setProperty(
+		Property* prop,
+		PropertyType* propertyType
+	);
+
 	bool
-	trySetProperty(Property* prop);
+	trySetProperty( // accessed via the current namespace
+		Property* prop,
+		Type* objectType = NULL // NULL: no object
+	);
+
+	bool
+	trySetProperty( // folds the property's dual type as seen through the object (NULL if none)
+		Property* prop,
+		Type* objectType,
+		Namespace* viaNamespace
+	);
 
 	void
 	setEnumConst(EnumConst* enumConst) {

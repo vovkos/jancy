@@ -1081,6 +1081,41 @@ Value::trySetFunction(
 }
 
 inline
+bool
+Value::trySetProperty(
+	Property* prop,
+	Type* objectType
+) {
+	return trySetProperty(prop, objectType, prop->getModule()->m_namespaceMgr.getCurrentNamespace());
+}
+
+inline
+bool
+Value::trySetProperty(
+	Property* prop,
+	Type* objectType,
+	Namespace* viaNamespace
+) {
+	bool result = prop->getType()->ensureLayout(); // folding needs the dual flags
+	if (!result)
+		return false;
+
+	PropertyType* type = (PropertyType*)prop->getModule()->m_operatorMgr.foldMemberType(
+		prop->getType(),
+		objectType,
+		prop,
+		viaNamespace
+	);
+
+	result = type->ensureLayout();
+	if (!result)
+		return false;
+
+	setProperty(prop, type);
+	return true;
+}
+
+inline
 void
 Value::setOverloadableFunction(
 	OverloadableFunction function,

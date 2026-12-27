@@ -1169,21 +1169,20 @@ OperatorMgr::templateInstantiateOperator(
 	if (!item)
 		return false;
 
-	ModuleItemDecl* decl;
+	Type* thisType = closure->isMemberClosure() ? closure->getThisArgValue().getType() : NULL;
+
 	ModuleItemKind itemKind = item->getItemKind();
 	switch (itemKind) {
 	case ModuleItemKind_Function:
-		if (!resultValue->trySetFunction((Function*)item))
+		if (!resultValue->trySetFunction((Function*)item, thisType))
 			return false;
 
-		decl = (Function*)item;
 		break;
 
 	case ModuleItemKind_Property:
-		if (!resultValue->trySetProperty((Property*)item))
+		if (!resultValue->trySetProperty((Property*)item, thisType))
 			return false;
 
-		decl = (Property*)item;
 		break;
 
 	case ModuleItemKind_Typedef:
@@ -1203,15 +1202,8 @@ OperatorMgr::templateInstantiateOperator(
 		return err::fail("'%s' cannot be used as expression", ((Type*)item)->getTypeString().sz());
 	}
 
-	if (closure->isMemberClosure()) {
+	if (closure->isMemberClosure())
 		resultValue->setClosure(closure);
-		finalizeDualType(
-			closure->getThisArgValue(),
-			decl,
-			m_module->m_namespaceMgr.getCurrentNamespace(),
-			resultValue
-		);
-	}
 
 	return true;
 }
