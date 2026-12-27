@@ -82,6 +82,8 @@ ArrayType::calcLayout() {
 	m_stringCache.reset();
 	m_rootType = NULL;
 
+	m_flags |= m_elementType->getFlags() & TypeFlag_Dual;
+
 	uint_t rootTypeFlags = getRootType()->getFlags();
 	if (rootTypeFlags & TypeFlag_Pod)
 		m_flags |= TypeFlag_Pod;
@@ -95,6 +97,17 @@ ArrayType::calcLayout() {
 		m_flags |= TypeFlag_NoStack;
 
 	return true;
+}
+
+Type*
+ArrayType::calcFoldedDualType(
+	AccessKind accessKind,
+	ConstKind constKind
+) {
+	ASSERT(m_flags & TypeFlag_Dual);
+
+	Type* elementType = m_module->m_typeMgr.foldDualType(m_elementType, accessKind, constKind);
+	return elementType->getArrayType(m_elementCount);
 }
 
 sl::StringRef

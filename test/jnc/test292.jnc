@@ -1,0 +1,49 @@
+//..............................................................................
+//
+// arrays of dual types are dual: folded as a whole, elements follow the object/access
+//
+
+//..............................................................................
+
+int g_v;
+
+int autoconst* h() {
+	return &g_v;
+}
+
+class C {
+	int m_v;
+	int autoconst* m_a[2][3];
+	int readonly* m_r[2];
+	int autoconst* function* m_f[2]();
+
+	construct() {
+		m_a[1][2] = &m_v;
+		m_r[0] = &m_v;
+		m_f[0] = h;
+	}
+
+	void touch() {
+		*m_r[0] += 1; // insiders see readonly as mutable
+
+		int autoconst* a[3]; // locals follow the body's (mutable) 'this'
+		a[2] = &m_v;
+		*a[2] += 1;
+	}
+}
+
+int main() {
+	C c;
+	*c.m_a[1][2] = 1; // autoconst follows the (mutable) object
+	c.touch();
+	*c.m_f[0]() = 1;
+
+	C const* cc = &c;
+	int const* p = cc.m_a[1][2];
+	int const* q = c.m_r[0]; // outsiders see readonly as const
+
+	assert(*p == 3 && *q == 3 && g_v == 1 && sizeof(c.m_a) == 6 * sizeof(int*));
+	return 0;
+}
+
+//..............................................................................

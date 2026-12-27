@@ -85,6 +85,13 @@ protected:
 
 	virtual
 	Type*
+	calcFoldedDualType(
+		AccessKind accessKind,
+		ConstKind constKind
+	);
+
+	virtual
+	Type*
 	calcDualConstType(
 		Type* ctype,
 		ConstKind constKind
