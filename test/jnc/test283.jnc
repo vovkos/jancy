@@ -1,0 +1,51 @@
+//..............................................................................
+//
+// template instances are folded as seen through the object:
+// autoconst returns follow the object, readonly returns are mutable for insiders
+//
+
+//..............................................................................
+
+int g_v;
+
+int* g<T>(T x) {
+	return &g_v;
+}
+
+class C {
+	int m_v;
+
+	int readonly* f<T>() {
+		return &m_v;
+	}
+
+	int readonly* f2<T>(T x) {
+		return &m_v;
+	}
+
+	int autoconst* h<T>(T x) const? {
+		return &m_v;
+	}
+
+	void touch() {
+		*f<int>() = 1;
+		*f2(1) = 2;
+		*this.f2(1) = 3;
+	}
+}
+
+int main() {
+	*g(1) = 1;
+	*g<int>(2) = 2;
+
+	C c;
+	c.touch();
+	*c.h(1) = 4;
+
+	C const* cc = &c;
+	int const* p = cc.h(1);
+	assert(*p == 4 && *c.f<int>() == 4 && g_v == 2);
+	return 0;
+}
+
+//..............................................................................

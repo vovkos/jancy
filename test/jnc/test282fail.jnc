@@ -1,0 +1,23 @@
+//..............................................................................
+//
+// autoconst returns of const? template methods with deduced args called on const objects are const
+//
+
+//..............................................................................
+
+class C {
+	int m_v;
+
+	int autoconst* f<T>(T x) const? {
+		return &m_v;
+	}
+}
+
+int main() {
+	C c;
+	C const* cc = &c;
+	int* p = cc.f(1);
+	return 0;
+}
+
+//..............................................................................

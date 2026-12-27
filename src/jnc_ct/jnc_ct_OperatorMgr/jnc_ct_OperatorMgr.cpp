@@ -1173,17 +1173,21 @@ OperatorMgr::templateInstantiateOperator(
 
 	ModuleItemKind itemKind = item->getItemKind();
 	switch (itemKind) {
-	case ModuleItemKind_Function:
-		if (!resultValue->trySetFunction((Function*)item, thisType))
+	case ModuleItemKind_Function: {
+		Function* function = (Function*)item;
+		if (!resultValue->trySetFunction(function, thisType, function->getParentNamespace()))
 			return false;
 
 		break;
+		}
 
-	case ModuleItemKind_Property:
-		if (!resultValue->trySetProperty((Property*)item, thisType))
+	case ModuleItemKind_Property: {
+		Property* prop = (Property*)item;
+		if (!resultValue->trySetProperty(prop, thisType, prop->getParentNamespace()))
 			return false;
 
 		break;
+		}
 
 	case ModuleItemKind_Typedef:
 		item = ((Typedef*)item)->getType();

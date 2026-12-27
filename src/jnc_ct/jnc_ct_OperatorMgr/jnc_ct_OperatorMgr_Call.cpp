@@ -226,9 +226,19 @@ OperatorMgr::callOperator(
 
 		ModuleItemKind itemKind = item->getItemKind();
 		switch (itemKind) {
-		case ModuleItemKind_Function:
-			opValue = Value((Function*)item);
+		case ModuleItemKind_Function: {
+			Function* function = (Function*)item;
+			result = opValue.trySetFunction(
+				function,
+				closure && closure->isMemberClosure() ? closure->getThisArgValue().getType() : NULL,
+				function->getParentNamespace()
+			);
+
+			if (!result)
+				return false;
+
 			break;
+			}
 
 		default:
 			return err::fail("cannot call '%s'", item->getItemName().sz());
