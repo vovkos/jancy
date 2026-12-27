@@ -292,14 +292,18 @@ FunctionTypeOverload::prepareLayout() const {
 	if (!result)
 		return false;
 
+	uint_t dualFlags = m_type->getFlags() & TypeFlag_Dual;
 	size_t count = m_overloadArray.getCount();
 	for (size_t i = 0; i < count; i++) {
-		result = m_overloadArray[i]->ensureLayout();
+		FunctionType* type = m_overloadArray[i];
+		result = type->ensureLayout();
 		if (!result)
 			return false;
+
+		dualFlags |= type->getFlags() & TypeFlag_Dual;
 	}
 
-	m_flags |= LayoutState_Ready;
+	m_flags |= LayoutState_Ready | dualFlags;
 	return true;
 }
 

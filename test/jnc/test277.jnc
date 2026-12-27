@@ -1,0 +1,55 @@
+//..............................................................................
+//
+// overloads & call operators are folded as seen through the object:
+// autoconst returns follow the object, readonly returns are mutable for insiders
+//
+
+//..............................................................................
+
+class C {
+	int m_v;
+
+	int autoconst* f() const? {
+		return &m_v;
+	}
+
+	int autoconst* f(int x) const? {
+		return &m_v;
+	}
+
+	int readonly* g() {
+		return &m_v;
+	}
+
+	int readonly* g(int x) {
+		return &m_v;
+	}
+
+	int autoconst* operator () (int x) const? {
+		return &m_v;
+	}
+
+	void touch() {
+		*g() = 1;
+		*g(0) = 2;
+	}
+}
+
+int main() {
+	C c;
+	c.touch();
+	*c.f() = 1;
+	*c.f(0) = 2;
+	*c(0) = 3;
+
+	int* function* fp(int) = c.f;
+	*fp(0) = 4;
+
+	C const* cc = &c;
+	int const* p = cc.f();
+	int const* function* cfp(int) = cc.f;
+	assert(*p == 4 && *cc.f(0) == 4 && *cfp(0) == 4 && *cc(0) == 4 && *c.g(0) == 4);
+	return 0;
+}
+
+//..............................................................................

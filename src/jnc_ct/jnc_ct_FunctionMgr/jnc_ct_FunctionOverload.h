@@ -64,58 +64,11 @@ public:
 
 	Function*
 	chooseOverload(
-		Closure* closure,
-		FunctionArg* const* argArray,
-		size_t argCount,
-		CastKind* castKind = NULL
-	) {
-		size_t i = m_typeOverload.chooseOverload(closure, argArray, argCount, castKind);
-		return i != -1 ? getOverload(i) : NULL;
-	}
-
-	Function*
-	chooseOverload(
-		FunctionArg* const* argArray,
-		size_t argCount,
-		CastKind* castKind = NULL
-	) {
-		size_t i = m_typeOverload.chooseOverload(argArray, argCount, castKind);
-		return i != -1 ? getOverload(i) : NULL;
-	}
-
-	Function*
-	chooseOverload(
-		Closure* closure,
-		const sl::ArrayRef<FunctionArg*>& argArray,
-		CastKind* castKind = NULL
-	) {
-		return chooseOverload(closure, argArray, argArray.getCount(), castKind);
-	}
-
-	Function*
-	chooseOverload(
-		const sl::ArrayRef<FunctionArg*>& argArray,
-		CastKind* castKind = NULL
-	) {
-		return chooseOverload(argArray, argArray.getCount(), castKind);
-	}
-
-	Function*
-	chooseOverload(
 		const Value* argValueArray,
 		size_t argCount,
 		CastKind* castKind = NULL
 	) {
 		size_t i = m_typeOverload.chooseOverload(argValueArray, argCount, castKind);
-		return i != -1 ? getOverload(i) : NULL;
-	}
-
-	Function*
-	chooseOverload(
-		const sl::ConstBoxList<Value>& argList,
-		CastKind* castKind = NULL
-	) {
-		size_t i = m_typeOverload.chooseOverload(argList, castKind);
 		return i != -1 ? getOverload(i) : NULL;
 	}
 

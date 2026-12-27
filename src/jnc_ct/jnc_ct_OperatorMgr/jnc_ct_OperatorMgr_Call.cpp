@@ -174,10 +174,14 @@ OperatorMgr::callOperator(
 		Value thisValue;
 
 		if (opFunc->getItemKind() == ModuleItemKind_Function) {
-			if (opFunc.getFunction()->isMember())
+			Function* function = opFunc.getFunction();
+			Type* objectType = NULL;
+			if (function->isMember()) {
 				thisValue = opValue;
+				objectType = opValue.getType();
+			}
 
-			result = opValue.trySetFunction(opFunc.getFunction());
+			result = opValue.trySetFunction(function, objectType, function->getParentNamespace());
 			if (!result)
 				return false;
 		} else {
@@ -236,14 +240,25 @@ OperatorMgr::callOperator(
 	switch (valueKind) {
 	case ValueKind_FunctionOverload: {
 		AXL_TODO("somehow record via-namespace in Value::FunctionOverload")
-		Function* function = opValue.getFunctionOverload()->chooseOverload(*argValueList);
-		if (!function || !checkAccess(function, function->getParentNamespace()))
+		FunctionOverload* functionOverload = opValue.getFunctionOverload();
+		FunctionTypeOverload typeOverloadBuffer;
+		const FunctionTypeOverload* typeOverload = foldFunctionTypeOverload(
+			functionOverload->getTypeOverload(),
+			closure && closure->isMemberClosure() ? closure->getThisArgValue().getType() : NULL,
+			functionOverload,
+			functionOverload->getParentNamespace(),
+			&typeOverloadBuffer
+		);
+
+		size_t i = typeOverload->chooseOverload(*argValueList);
+		if (i == -1)
 			return false;
 
-		result = opValue.trySetFunction(function);
-		if (!result)
+		Function* function = functionOverload->getOverload(i);
+		if (!checkAccess(function, function->getParentNamespace()))
 			return false;
 
+		opValue.setFunction(function, typeOverload->getOverload(i));
 		opValue.setClosure(closure);
 		break;
 		}

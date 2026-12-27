@@ -81,11 +81,9 @@ Cast_FunctionPtr_FromOverload::getCastKind(
 	ASSERT(opValue.getValueKind() == ValueKind_FunctionOverload);
 	ASSERT(type->getTypeKind() == TypeKind_FunctionPtr);
 
-	const FunctionTypeOverload* typeOverload = &opValue.getFunctionOverload()->getTypeOverload();
-	FunctionType* functionType = ((FunctionPtrType*)type)->getTargetType();
-	CastKind castKind;
-	size_t index = typeOverload->chooseOverload(opValue.getClosure(), functionType->getArgArray(), &castKind);
-	return index == -1 ? CastKind_None : castKind;
+	Value functionValue;
+	bool result = chooseOverload(opValue, (FunctionPtrType*)type, &functionValue);
+	return result ? m_module->m_operatorMgr.getCastKind(functionValue, type) : CastKind_None;
 }
 
 bool
@@ -97,16 +95,36 @@ Cast_FunctionPtr_FromOverload::llvmCast(
 	ASSERT(opValue.getValueKind() == ValueKind_FunctionOverload);
 	ASSERT(type->getTypeKind() == TypeKind_FunctionPtr);
 
-	FunctionOverload* function = opValue.getFunctionOverload();
-	FunctionType* functionType = ((FunctionPtrType*)type)->getTargetType();
+	Value functionValue;
+	return
+		chooseOverload(opValue, (FunctionPtrType*)type, &functionValue) &&
+		m_module->m_operatorMgr.castOperator(functionValue, type, resultValue);
+}
+
+bool
+Cast_FunctionPtr_FromOverload::chooseOverload(
+	const Value& opValue,
+	FunctionPtrType* type,
+	Value* functionValue
+) {
+	FunctionOverload* functionOverload = opValue.getFunctionOverload();
 	Closure* closure = opValue.getClosure();
-	Function* overload = function->chooseOverload(closure, functionType->getArgArray());
-	if (!overload)
+	FunctionTypeOverload typeOverloadBuffer;
+	const FunctionTypeOverload* typeOverload = m_module->m_operatorMgr.foldFunctionTypeOverload(
+		functionOverload->getTypeOverload(),
+		closure && closure->isMemberClosure() ? closure->getThisArgValue().getType() : NULL,
+		functionOverload,
+		functionOverload->getParentNamespace(),
+		&typeOverloadBuffer
+	);
+
+	size_t i = typeOverload->chooseOverload(closure, type->getTargetType()->getArgArray());
+	if (i == -1)
 		return false;
 
-	Value functionValue(overload); // should already be laid out
-	functionValue.setClosure(closure);
-	return m_module->m_operatorMgr.castOperator(functionValue, type, resultValue);
+	functionValue->setFunction(functionOverload->getOverload(i), typeOverload->getOverload(i));
+	functionValue->setClosure(closure);
+	return true;
 }
 
 //..............................................................................

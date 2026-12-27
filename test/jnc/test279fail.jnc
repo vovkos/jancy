@@ -1,0 +1,23 @@
+//..............................................................................
+//
+// autoconst returns of a const? call operator called on const objects are const
+//
+
+//..............................................................................
+
+class C {
+	int m_v;
+
+	int autoconst* operator () (int x) const? {
+		return &m_v;
+	}
+}
+
+int main() {
+	C c;
+	C const* cc = &c;
+	int* p = cc(1);
+	return 0;
+}
+
+//..............................................................................

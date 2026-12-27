@@ -1557,12 +1557,25 @@ public:
 		Namespace* viaNamespace
 	);
 
+	static
+	ConstKind
+	getMemberConstKind(Type* objectType); // no object (globals, statics) or an rvalue object -> none
+
 	Type*
 	foldMemberType(
 		Type* type,
 		Type* objectType,
 		ModuleItemDecl* decl,
 		Namespace* viaNamespace
+	);
+
+	const FunctionTypeOverload*
+	foldFunctionTypeOverload( // the type overload must be laid out (all FunctionOverload values are)
+		const FunctionTypeOverload& typeOverload,
+		Type* objectType,
+		ModuleItemDecl* decl,
+		Namespace* viaNamespace,
+		FunctionTypeOverload* typeOverloadBuffer
 	);
 
 	template <typename T>
@@ -1878,6 +1891,16 @@ OperatorMgr::checkCastKind(
 	}
 
 	return true;
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+inline
+ConstKind
+OperatorMgr::getMemberConstKind(Type* objectType) {
+	return objectType && (objectType->getTypeKindFlags() & (TypeKindFlag_DataPtr | TypeKindFlag_ClassPtr)) ?
+		getConstKindFromFlags(objectType->getFlags()) :
+		ConstKind_None;
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .

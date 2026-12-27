@@ -312,18 +312,36 @@ OperatorMgr::foldMemberType(
 	if (!(flags & TypeFlag_Dual))
 		return type;
 
-	AccessKind accessKind = (flags & TypeFlag_DualByAccess) ?
-		getMemberAccessKind(decl, viaNamespace) :
-		AccessKind_Protected;
+	return m_module->m_typeMgr.foldDualType(
+		type,
+		(flags & TypeFlag_DualByAccess) ? getMemberAccessKind(decl, viaNamespace) : AccessKind_Protected,
+		(flags & TypeFlag_DualByConst) ? getMemberConstKind(objectType) : ConstKind_None
+	);
+}
 
-	ConstKind constKind = ConstKind_None; // no object (globals, statics) or an rvalue object
-	if ((flags & TypeFlag_DualByConst) &&
-		objectType &&
-		(objectType->getTypeKindFlags() & (TypeKindFlag_DataPtr | TypeKindFlag_ClassPtr))
-	)
-		constKind = getConstKindFromFlags(objectType->getFlags());
+const FunctionTypeOverload*
+OperatorMgr::foldFunctionTypeOverload(
+	const FunctionTypeOverload& typeOverload,
+	Type* objectType,
+	ModuleItemDecl* decl,
+	Namespace* viaNamespace,
+	FunctionTypeOverload* typeOverloadBuffer
+) {
+	ASSERT(typeOverload.getLayoutState() == LayoutState_Ready); // folding needs the dual flags
+	ASSERT(typeOverloadBuffer->isEmpty());
 
-	return m_module->m_typeMgr.foldDualType(type, accessKind, constKind);
+	uint_t flags = typeOverload.getFlags();
+	if (!(flags & TypeFlag_Dual))
+		return &typeOverload;
+
+	AccessKind accessKind = (flags & TypeFlag_DualByAccess) ? getMemberAccessKind(decl, viaNamespace) : AccessKind_Protected;
+	ConstKind constKind = (flags & TypeFlag_DualByConst) ? getMemberConstKind(objectType) : ConstKind_None;
+
+	size_t count = typeOverload.getOverloadCount();
+	for (size_t i = 0; i < count; i++)
+		typeOverloadBuffer->forceAddOverload((FunctionType*)typeOverload.getOverload(i)->getActualTypeIfDual(accessKind, constKind));
+
+	return typeOverloadBuffer;
 }
 
 bool

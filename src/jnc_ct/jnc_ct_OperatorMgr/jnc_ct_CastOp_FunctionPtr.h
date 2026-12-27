@@ -35,6 +35,14 @@ public:
 		Type* type,
 		Value* resultValue
 	);
+
+protected:
+	bool
+	chooseOverload( // the overload matching the target args, as seen through the closure's 'this'
+		const Value& opValue,
+		FunctionPtrType* type,
+		Value* functionValue
+	);
 };
 
 //..............................................................................

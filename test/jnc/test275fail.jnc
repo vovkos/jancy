@@ -1,0 +1,27 @@
+//..............................................................................
+//
+// overloaded autoconst methods of const objects return const
+//
+
+//..............................................................................
+
+class C {
+	int m_v;
+
+	int autoconst* f() const? {
+		return &m_v;
+	}
+
+	int autoconst* f(int x) const? {
+		return &m_v;
+	}
+}
+
+int main() {
+	C c;
+	C const* cc = &c;
+	int* p = cc.f(1);
+	return 0;
+}
+
+//..............................................................................
