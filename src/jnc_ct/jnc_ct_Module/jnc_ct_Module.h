@@ -1010,6 +1010,7 @@ Value::setNull(Module* module) {
 inline
 void
 Value::setType(Type* type) {
+	ASSERT(isValidValueType(type));
 	clear();
 	m_valueKind = type->getTypeKind() != TypeKind_Void ? ValueKind_Type : ValueKind_Void;
 	m_type = type;
@@ -1147,6 +1148,7 @@ Value::setLlvmValue(
 	Type* type,
 	ValueKind valueKind
 ) {
+	ASSERT(isValidValueType(type));
 	clear();
 	m_valueKind = valueKind;
 	m_type = type;

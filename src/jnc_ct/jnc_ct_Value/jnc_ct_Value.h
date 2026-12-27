@@ -55,6 +55,11 @@ enum ValueKind {
 const char*
 getValueKindString(ValueKind valueKind);
 
+// dual types never enter values
+
+bool
+isValidValueType(Type* type);
+
 //..............................................................................
 
 class Value {
@@ -365,6 +370,7 @@ public:
 
 	void
 	overrideType(Type* type) {
+		ASSERT(isValidValueType(type));
 		m_type = type;
 	}
 

@@ -357,7 +357,7 @@ VariableMgr::createLlvmGlobalVariable(
 ) {
 	llvm::Constant* llvmInitConstant = initValue ?
 		(llvm::Constant*)initValue.getLlvmValue() :
-		(llvm::Constant*)type->getZeroValue().getLlvmValue();
+		llvm::Constant::getNullValue(type->getLlvmType()); // can't use Type::getZeroValue(): the type may be dual (globals & statics are folded on access)
 
 	sl::SmallString llvmName;
 	llvmName.copyCu('?'); // as to avoid linking conflicts

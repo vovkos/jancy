@@ -182,6 +182,13 @@ getValueKindString(ValueKind valueKind) {
 		"undefined-value-kind";
 }
 
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+bool
+isValidValueType(Type* type) {
+	return !type || !(type->getFlags() & TypeFlag_Dual); // no type: raw LLVM values
+}
+
 //..............................................................................
 
 llvm::Constant*
@@ -519,6 +526,7 @@ Value::trySetVariable(
 
 	clear();
 
+	ASSERT(isValidValueType(resultType));
 	m_valueKind = ValueKind_Variable;
 	m_variable = variable;
 	m_type = resultType;
@@ -546,6 +554,7 @@ Value::setFunction(
 
 	clear();
 
+	ASSERT(isValidValueType(resultType));
 	m_valueKind = ValueKind_Function;
 	m_function = function;
 	m_type = resultType;
@@ -585,6 +594,8 @@ Value::setProperty(
 		TypeKind_PropertyRef,
 		PropertyPtrKind_Thin | PtrTypeFlag_Safe
 	);
+
+	ASSERT(isValidValueType(m_type));
 
 	// don't assign LlvmValue (property LlvmValue is only needed for pointers)
 }
@@ -633,6 +644,7 @@ Value::createConst(
 	if (!m_constData.createBuffer(allocSize))
 		return false;
 
+	ASSERT(isValidValueType(type));
 	m_valueKind = ValueKind_Const;
 	m_type = type;
 
