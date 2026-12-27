@@ -252,7 +252,7 @@ OperatorMgr::callOperator(
 		AXL_TODO("somehow record via-namespace in Value::FunctionOverload")
 		FunctionOverload* functionOverload = opValue.getFunctionOverload();
 		FunctionTypeOverload typeOverloadBuffer;
-		const FunctionTypeOverload* typeOverload = foldFunctionTypeOverload(
+		const FunctionTypeOverload* typeOverload = getFoldedFunctionTypeOverloadIfDual(
 			functionOverload->getTypeOverload(),
 			closure && closure->isMemberClosure() ? closure->getThisArgValue().getType() : NULL,
 			functionOverload,

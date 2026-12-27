@@ -105,7 +105,7 @@ Function::prepareInnerType() {
 	// inside the body, we are insiders; the object is 'this' (already __autoconst if const?)
 
 	ConstKind constKind = m_thisType ? getConstKindFromFlags(m_thisType->getFlags()) : ConstKind_None;
-	m_innerType = (FunctionType*)m_type->foldDualType(AccessKind_Protected, constKind);
+	m_innerType = (FunctionType*)m_module->m_typeMgr.foldDualType(m_type, AccessKind_Protected, constKind);
 	bool result = m_innerType->ensureLayout();
 	ASSERT(result); // the declared type is laid out, so is its fold
 

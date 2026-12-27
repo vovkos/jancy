@@ -1561,16 +1561,17 @@ public:
 	ConstKind
 	getMemberConstKind(Type* objectType); // no object (globals, statics) or an rvalue object -> none
 
-	Type*
-	foldMemberType(
-		Type* type,
+	template <typename T>
+	T*
+	getFoldedTypeIfDual( // a member's type as seen through the object (if any)
+		T* type,
 		Type* objectType,
 		ModuleItemDecl* decl,
 		Namespace* viaNamespace
 	);
 
 	const FunctionTypeOverload*
-	foldFunctionTypeOverload( // the type overload must be laid out (all FunctionOverload values are)
+	getFoldedFunctionTypeOverloadIfDual( // must be laid out (all FunctionOverload values are)
 		const FunctionTypeOverload& typeOverload,
 		Type* objectType,
 		ModuleItemDecl* decl,
@@ -1578,13 +1579,22 @@ public:
 		FunctionTypeOverload* typeOverloadBuffer
 	);
 
-	template <typename T>
-	T*
-	foldFieldType( // a field's type as seen through its parent object
-		T* type,
-		const Value& parentValue,
-		Field* field,
+protected:
+	Type*
+	foldDualType(
+		Type* type,
+		Type* objectType,
+		ModuleItemDecl* decl,
 		Namespace* viaNamespace
+	);
+
+	const FunctionTypeOverload*
+	foldDualFunctionTypeOverload(
+		const FunctionTypeOverload& typeOverload,
+		Type* objectType,
+		ModuleItemDecl* decl,
+		Namespace* viaNamespace,
+		FunctionTypeOverload* typeOverloadBuffer
 	);
 
 protected:
@@ -1907,18 +1917,28 @@ OperatorMgr::getMemberConstKind(Type* objectType) {
 
 template <typename T>
 T*
-OperatorMgr::foldFieldType(
+OperatorMgr::getFoldedTypeIfDual(
 	T* type,
-	const Value& parentValue,
-	Field* field,
+	Type* objectType,
+	ModuleItemDecl* decl,
 	Namespace* viaNamespace
 ) {
-	return (T*)foldMemberType( // mutable fields ignore the object's const-ness
-		type,
-		field->getStorageKind() == StorageKind_Mutable ? NULL : parentValue.getType(),
-		field,
-		viaNamespace
-	);
+	return (type->getFlags() & TypeFlag_Dual) ? (T*)foldDualType(type, objectType, decl, viaNamespace) : type;
+}
+
+inline
+const FunctionTypeOverload*
+OperatorMgr::getFoldedFunctionTypeOverloadIfDual(
+	const FunctionTypeOverload& typeOverload,
+	Type* objectType,
+	ModuleItemDecl* decl,
+	Namespace* viaNamespace,
+	FunctionTypeOverload* typeOverloadBuffer
+) {
+	ASSERT(typeOverload.getLayoutState() == LayoutState_Ready); // the dual flags are collected on layout
+	return (typeOverload.getFlags() & TypeFlag_Dual) ?
+		foldDualFunctionTypeOverload(typeOverload, objectType, decl, viaNamespace, typeOverloadBuffer) :
+		&typeOverload;
 }
 
 //..............................................................................

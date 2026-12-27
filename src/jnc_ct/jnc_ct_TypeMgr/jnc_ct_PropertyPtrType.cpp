@@ -124,6 +124,15 @@ PropertyPtrType::markGcRoots(
 		gcHeap->weakMark(box);
 }
 
+Type*
+PropertyPtrType::calcFoldedDualType(
+	AccessKind accessKind,
+	ConstKind constKind
+) {
+	PropertyType* targetType = (PropertyType*)m_module->m_typeMgr.foldDualType(m_targetType, accessKind, constKind);
+	return targetType->getPropertyPtrType(m_typeKind, m_flags & PtrTypeFlag_All);
+}
+
 bool
 PropertyPtrType::calcLayout() {
 	bool result = m_targetType->ensureLayout();

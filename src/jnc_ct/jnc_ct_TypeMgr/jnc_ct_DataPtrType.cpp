@@ -151,7 +151,7 @@ DataPtrType::calcFoldedDualType(
 	if (accessKind == AccessKind_Public && (m_targetType->getFlags() & TypeFlag_DualByAccess))
 		flags = flags & ~PtrTypeFlag_ConstKindMask | ConstKind_Const;
 
-	Type* targetType = m_targetType->getActualTypeIfDual(accessKind, constKind);
+	Type* targetType = m_module->m_typeMgr.getFoldedTypeIfDual(m_targetType, accessKind, constKind);
 	return targetType->getDataPtrType(m_typeKind, flags);
 }
 

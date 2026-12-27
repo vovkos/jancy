@@ -716,6 +716,14 @@ public:
 	TemplateDeclType*
 	createTemplateDeclType(Declarator* declarator);
 
+	template <typename T>
+	T*
+	getFoldedTypeIfDual(
+		T* type,
+		AccessKind accessKind,
+		ConstKind constKind
+	);
+
 	Type*
 	foldDualType(
 		Type* type,
@@ -951,6 +959,18 @@ TypeMgr::getModType(
 	m_typeList.insertTail(type);
 	it->m_value = type;
 	return type;
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+template <typename T>
+T*
+TypeMgr::getFoldedTypeIfDual(
+	T* type,
+	AccessKind accessKind,
+	ConstKind constKind
+) {
+	return (type->getFlags() & TypeFlag_Dual) ? (T*)foldDualType(type, accessKind, constKind) : type;
 }
 
 //..............................................................................

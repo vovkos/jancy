@@ -2454,7 +2454,7 @@ Parser::declareData(
 				return err::fail("not an access-controlled namespace");
 			}
 
-			type = type->foldDualType(AccessKind_Protected, ConstKind_AutoConstX);
+			type = m_module->m_typeMgr.foldDualType(type, AccessKind_Protected, ConstKind_AutoConstX);
 		}
 
 		Variable* variable = m_module->m_variableMgr.createVariable(

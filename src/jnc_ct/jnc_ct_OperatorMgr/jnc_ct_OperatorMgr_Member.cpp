@@ -302,44 +302,41 @@ OperatorMgr::getMemberAccessKind(
 }
 
 Type*
-OperatorMgr::foldMemberType(
+OperatorMgr::foldDualType(
 	Type* type,
 	Type* objectType,
 	ModuleItemDecl* decl,
 	Namespace* viaNamespace
 ) {
 	uint_t flags = type->getFlags();
-	if (!(flags & TypeFlag_Dual))
-		return type;
+	ASSERT(flags & TypeFlag_Dual);
 
 	return m_module->m_typeMgr.foldDualType(
 		type,
 		(flags & TypeFlag_DualByAccess) ? getMemberAccessKind(decl, viaNamespace) : AccessKind_Protected,
-		(flags & TypeFlag_DualByConst) ? getMemberConstKind(objectType) : ConstKind_None
+		(flags & TypeFlag_DualByConst) && decl->getStorageKind() != StorageKind_Mutable ? // mutable members ignore the object's const-ness
+			getMemberConstKind(objectType) :
+			ConstKind_None
 	);
 }
 
 const FunctionTypeOverload*
-OperatorMgr::foldFunctionTypeOverload(
+OperatorMgr::foldDualFunctionTypeOverload(
 	const FunctionTypeOverload& typeOverload,
 	Type* objectType,
 	ModuleItemDecl* decl,
 	Namespace* viaNamespace,
 	FunctionTypeOverload* typeOverloadBuffer
 ) {
-	ASSERT(typeOverload.getLayoutState() == LayoutState_Ready); // folding needs the dual flags
-	ASSERT(typeOverloadBuffer->isEmpty());
-
 	uint_t flags = typeOverload.getFlags();
-	if (!(flags & TypeFlag_Dual))
-		return &typeOverload;
+	ASSERT((flags & TypeFlag_Dual) && typeOverloadBuffer->isEmpty());
 
 	AccessKind accessKind = (flags & TypeFlag_DualByAccess) ? getMemberAccessKind(decl, viaNamespace) : AccessKind_Protected;
 	ConstKind constKind = (flags & TypeFlag_DualByConst) ? getMemberConstKind(objectType) : ConstKind_None;
 
 	size_t count = typeOverload.getOverloadCount();
 	for (size_t i = 0; i < count; i++)
-		typeOverloadBuffer->forceAddOverload((FunctionType*)typeOverload.getOverload(i)->getActualTypeIfDual(accessKind, constKind));
+		typeOverloadBuffer->forceAddOverload(m_module->m_typeMgr.getFoldedTypeIfDual(typeOverload.getOverload(i), accessKind, constKind));
 
 	return typeOverloadBuffer;
 }
@@ -411,7 +408,7 @@ OperatorMgr::getNamespaceMember(
 			if (!result)
 				return false;
 
-			FunctionType* functionType = (FunctionType*)foldMemberType(function->getType(), thisValue.getType(), function, nspace);
+			FunctionType* functionType = getFoldedTypeIfDual(function->getType(), thisValue.getType(), function, nspace);
 			FunctionPtrType* resultType = functionType->getFunctionPtrType(
 				TypeKind_FunctionRef,
 				FunctionPtrKind_Thin | PtrTypeFlag_Safe

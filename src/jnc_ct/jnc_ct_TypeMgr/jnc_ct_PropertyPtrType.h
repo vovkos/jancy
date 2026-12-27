@@ -116,10 +116,7 @@ protected:
 	calcFoldedDualType(
 		AccessKind accessKind,
 		ConstKind constKind
-	) {
-		PropertyType* targetType = (PropertyType*)m_targetType->foldDualType(accessKind, constKind);
-		return targetType->getPropertyPtrType(m_typeKind, m_flags & PtrTypeFlag_All);
-	}
+	);
 
 	virtual
 	void

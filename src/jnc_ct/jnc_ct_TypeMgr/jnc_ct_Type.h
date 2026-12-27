@@ -295,20 +295,6 @@ public:
 	Type*
 	getActualTypeIfImport();
 
-	Type*
-	getActualTypeIfDual(
-		AccessKind accessKind,
-		ConstKind constKind
-	) {
-		return (m_flags & TypeFlag_Dual) ? foldDualType(accessKind, constKind) : this;
-	}
-
-	Type*
-	foldDualType(
-		AccessKind accessKind,
-		ConstKind constKind
-	);
-
 	ArrayType*
 	getArrayType(size_t elementCount);
 

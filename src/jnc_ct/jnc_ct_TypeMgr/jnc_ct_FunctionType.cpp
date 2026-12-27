@@ -147,7 +147,7 @@ FunctionType::calcFoldedDualType(
 ) {
 	ASSERT(m_flags & TypeFlag_Dual);
 
-	Type* returnType = m_returnType->getActualTypeIfDual(accessKind, constKind);
+	Type* returnType = m_module->m_typeMgr.getFoldedTypeIfDual(m_returnType, accessKind, constKind);
 	size_t count = m_argArray.getCount();
 	sl::Array<FunctionArg*> argArray;
 	argArray.setCount(count);
@@ -156,7 +156,7 @@ FunctionType::calcFoldedDualType(
 		FunctionArg* arg = m_argArray[i];
 		Type* argType = arg->getType();
 		argArray[i] = (argType->getFlags() & TypeFlag_Dual) ?
-			m_module->m_typeMgr.cloneFunctionArgOverrideType(arg, argType->foldDualType(accessKind, constKind)) :
+			m_module->m_typeMgr.cloneFunctionArgOverrideType(arg, m_module->m_typeMgr.foldDualType(argType, accessKind, constKind)) :
 			arg;
 	}
 

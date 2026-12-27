@@ -110,7 +110,7 @@ Cast_FunctionPtr_FromOverload::chooseOverload(
 	FunctionOverload* functionOverload = opValue.getFunctionOverload();
 	Closure* closure = opValue.getClosure();
 	FunctionTypeOverload typeOverloadBuffer;
-	const FunctionTypeOverload* typeOverload = m_module->m_operatorMgr.foldFunctionTypeOverload(
+	const FunctionTypeOverload* typeOverload = m_module->m_operatorMgr.getFoldedFunctionTypeOverloadIfDual(
 		functionOverload->getTypeOverload(),
 		closure && closure->isMemberClosure() ? closure->getThisArgValue().getType() : NULL,
 		functionOverload,

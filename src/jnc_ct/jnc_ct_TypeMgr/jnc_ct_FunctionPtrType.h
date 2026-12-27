@@ -133,10 +133,7 @@ protected:
 	calcFoldedDualType(
 		AccessKind accessKind,
 		ConstKind constKind
-	) {
-		FunctionType* targetType = (FunctionType*)m_targetType->foldDualType(accessKind, constKind);
-		return targetType->getFunctionPtrType(m_typeKind, m_flags & PtrTypeFlag_All);
-	}
+	);
 
 	virtual
 	void

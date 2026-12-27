@@ -237,14 +237,14 @@ OperatorMgr::getStructField(
 		Type* type = opValue.getType();
 		if (!(type->getTypeKindFlags() & TypeKindFlag_Ptr)) {
 			char* p = (char*)opValue.getConstData() + coord->m_offset;
-			resultValue->createConst(p, foldFieldType(field->getType(), opValue, field, viaNamespace));
+			resultValue->createConst(p, getFoldedTypeIfDual(field->getType(), opValue.getType(), field, viaNamespace));
 		} else {
 			ASSERT(type->getTypeKindFlags() & TypeKindFlag_DataPtr);
 			DataPtrType* ptrType = (DataPtrType*)type;
 			DataPtrKind ptrKind = ptrType->getPtrKind();
-			DataPtrType* resultType = foldFieldType(
+			DataPtrType* resultType = getFoldedTypeIfDual(
 				field->getDataPtrType(TypeKind_DataRef, type->getFlags() & PtrTypeFlag_All),
-				opValue,
+				opValue.getType(),
 				field,
 				viaNamespace
 			);
@@ -271,7 +271,7 @@ OperatorMgr::getStructField(
 		if (!coord->m_unionCoordArray.isEmpty())
 			return err::fail("union member operator on registers is not implemented yet");
 
-		Type* fieldType = foldFieldType(field->getType(), opValue, field, viaNamespace);
+		Type* fieldType = getFoldedTypeIfDual(field->getType(), opValue.getType(), field, viaNamespace);
 		if (!m_module->hasCodeGen()) {
 			resultValue->setType(fieldType);
 			return true;
@@ -301,9 +301,9 @@ OperatorMgr::getStructField(
 	DataPtrType* resultType;
 
 	if (!m_module->hasCodeGen()) {
-		resultType = foldFieldType(
+		resultType = getFoldedTypeIfDual(
 			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags),
-			opValue,
+			opValue.getType(),
 			field,
 			viaNamespace
 		);
@@ -322,9 +322,9 @@ OperatorMgr::getStructField(
 		m_module->m_llvmIrBuilder.createBitCast(ptrValue, containerType->getDataPtrType(DataPtrKind_Thin), &ptrValue);
 
 	if (ptrKind == DataPtrKind_Thin) {
-		resultType = foldFieldType(
+		resultType = getFoldedTypeIfDual(
 			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags),
-			opValue,
+			opValue.getType(),
 			field,
 			viaNamespace
 		);
@@ -336,9 +336,9 @@ OperatorMgr::getStructField(
 	getFieldPtrImpl(ptrValue, containerType, coord, NULL, &ptrValue);
 
 	if (opType->getTargetType()->getFlags() & TypeFlag_Pod) {
-		resultType = foldFieldType(
+		resultType = getFoldedTypeIfDual(
 			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags & ~PtrTypeFlag_PtrKindMask | DataPtrKind_Lean),
-			opValue,
+			opValue.getType(),
 			field,
 			viaNamespace
 		);
@@ -350,9 +350,9 @@ OperatorMgr::getStructField(
 			return false;
 
 		ptrTypeFlags |= PtrTypeFlag_Safe;
-		resultType = foldFieldType(
+		resultType = getFoldedTypeIfDual(
 			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags & ~PtrTypeFlag_PtrKindMask | DataPtrKind_Lean),
-			opValue,
+			opValue.getType(),
 			field,
 			viaNamespace
 		);
@@ -431,7 +431,7 @@ OperatorMgr::getUnionField(
 ) {
 	ValueKind opValueKind = opValue.getValueKind();
 	if (opValueKind == ValueKind_Const) {
-		Type* fieldType = foldFieldType(field->getType(), opValue, field, viaNamespace);
+		Type* fieldType = getFoldedTypeIfDual(field->getType(), opValue.getType(), field, viaNamespace);
 		resultValue->createConst(opValue.getConstData(), fieldType);
 		return true;
 	}
@@ -447,9 +447,9 @@ OperatorMgr::getUnionField(
 		DataPtrType* ptrType;
 
 	case DataPtrKind_Thin:
-		ptrType = foldFieldType(
+		ptrType = getFoldedTypeIfDual(
 			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags),
-			opValue,
+			opValue.getType(),
 			field,
 			viaNamespace
 		);
@@ -458,9 +458,9 @@ OperatorMgr::getUnionField(
 		break;
 
 	case DataPtrKind_Lean:
-		ptrType = foldFieldType(
+		ptrType = getFoldedTypeIfDual(
 			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags),
-			opValue,
+			opValue.getType(),
 			field,
 			viaNamespace
 		);
@@ -476,9 +476,9 @@ OperatorMgr::getUnionField(
 	default:
 		ASSERT(ptrKind == DataPtrKind_Normal);
 		Value ptrValue;
-		ptrType = foldFieldType(
+		ptrType = getFoldedTypeIfDual(
 			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags & ~PtrTypeFlag_PtrKindMask | DataPtrKind_Lean),
-			opValue,
+			opValue.getType(),
 			field,
 			viaNamespace
 		);
@@ -526,7 +526,7 @@ OperatorMgr::getClassField(
 				ptrTypeFlags & ~PtrTypeFlag_PtrKindMask | DataPtrKind_Lean
 			);
 
-		resultValue->setType(foldFieldType(resultType, opValue, field, viaNamespace));
+		resultValue->setType(getFoldedTypeIfDual(resultType, opValue.getType(), field, viaNamespace));
 		return true;
 	}
 
@@ -548,18 +548,18 @@ OperatorMgr::getClassField(
 		return false;
 
 	if (field->getType()->getTypeKind() == TypeKind_Class) {
-		ClassPtrType* ptrType = foldFieldType(
+		ClassPtrType* ptrType = getFoldedTypeIfDual(
 			((ClassType*)field->getType())->getClassPtrType(TypeKind_ClassRef, ptrTypeFlags),
-			opValue,
+			opValue.getType(),
 			field,
 			viaNamespace
 		);
 
 		resultValue->setLlvmValue(ptrValue.getLlvmValue(), ptrType);
 	} else {
-		DataPtrType* ptrType = foldFieldType(
+		DataPtrType* ptrType = getFoldedTypeIfDual(
 			field->getDataPtrType(TypeKind_DataRef, ptrTypeFlags & ~PtrTypeFlag_PtrKindMask | DataPtrKind_Lean),
-			opValue,
+			opValue.getType(),
 			field,
 			viaNamespace
 		);

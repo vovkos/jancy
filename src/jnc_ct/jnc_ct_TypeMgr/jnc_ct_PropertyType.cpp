@@ -142,12 +142,12 @@ PropertyType::calcFoldedDualType(
 ) {
 	ASSERT(m_flags & TypeFlag_Dual);
 
-	FunctionType* getterType = (FunctionType*)m_getterType->getActualTypeIfDual(accessKind, constKind);
+	FunctionType* getterType = m_module->m_typeMgr.getFoldedTypeIfDual(m_getterType, accessKind, constKind);
 	FunctionTypeOverload setterType;
 
 	size_t count = m_setterType.getOverloadCount();
 	for (size_t i = 0; i < count; i++) {
-		FunctionType* overloadType = (FunctionType*)m_setterType.getOverload(i)->getActualTypeIfDual(accessKind, constKind);
+		FunctionType* overloadType = m_module->m_typeMgr.getFoldedTypeIfDual(m_setterType.getOverload(i), accessKind, constKind);
 		setterType.forceAddOverload(overloadType);
 	}
 

@@ -151,6 +151,15 @@ FunctionPtrType::markGcRoots(
 		gcHeap->weakMark(box);
 }
 
+Type*
+FunctionPtrType::calcFoldedDualType(
+	AccessKind accessKind,
+	ConstKind constKind
+) {
+	FunctionType* targetType = (FunctionType*)m_module->m_typeMgr.foldDualType(m_targetType, accessKind, constKind);
+	return targetType->getFunctionPtrType(m_typeKind, m_flags & PtrTypeFlag_All);
+}
+
 bool
 FunctionPtrType::calcLayout() {
 	bool result = m_targetType->ensureLayout();

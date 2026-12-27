@@ -486,7 +486,7 @@ Value::trySetVariable(
 		variable->getPtrTypeFlags() | PtrTypeFlag_Safe
 	);
 
-	resultType = module->m_operatorMgr.foldMemberType(resultType, NULL, variable, viaNamespace); // no object
+	resultType = module->m_operatorMgr.getFoldedTypeIfDual(resultType, NULL, variable, viaNamespace); // no object
 
 	if (!module->hasCodeGen()) {
 		setType(resultType);

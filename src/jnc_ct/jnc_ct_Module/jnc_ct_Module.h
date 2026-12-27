@@ -591,15 +591,6 @@ Type::getDataPtrType(
 }
 
 inline
-Type*
-Type::foldDualType(
-	AccessKind accessKind,
-	ConstKind constKind
-) {
-	return m_module->m_typeMgr.foldDualType(this, accessKind, constKind);
-}
-
-inline
 FunctionArg*
 Type::getSimpleFunctionArg(uint_t ptrTypeFlags) {
 	return m_module->m_typeMgr.getSimpleFunctionArg(this, ptrTypeFlags);
@@ -1065,7 +1056,7 @@ Value::trySetFunction(
 	if (!result)
 		return false;
 
-	FunctionType* type = (FunctionType*)function->getModule()->m_operatorMgr.foldMemberType(
+	FunctionType* type = function->getModule()->m_operatorMgr.getFoldedTypeIfDual(
 		function->getType(),
 		objectType,
 		function,
@@ -1100,7 +1091,7 @@ Value::trySetProperty(
 	if (!result)
 		return false;
 
-	PropertyType* type = (PropertyType*)prop->getModule()->m_operatorMgr.foldMemberType(
+	PropertyType* type = prop->getModule()->m_operatorMgr.getFoldedTypeIfDual(
 		prop->getType(),
 		objectType,
 		prop,
