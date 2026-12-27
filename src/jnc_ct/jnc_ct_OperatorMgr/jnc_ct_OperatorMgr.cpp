@@ -1698,9 +1698,11 @@ OperatorMgr::prepareOperandType(
 		*resultValue = opValue;
 		return true;
 
-	case ValueKind_Field:
-		resultValue->overrideType(opValue.getField()->getType());
+	case ValueKind_Field: {
+		Field* field = opValue.getField();
+		resultValue->overrideType(getFoldedTypeIfDual(field->getType(), NULL, field, m_module->m_namespaceMgr.getCurrentNamespace())); // no object
 		return true;
+		}
 	}
 
 	Value value = opValue;
