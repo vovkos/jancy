@@ -539,14 +539,13 @@ NamespaceMgr::getAccessKind(Namespace* targetNamespace) {
 		NULL;
 
 	if (targetNamespace->m_namespaceKind != NamespaceKind_Type) {
-		if (friendSet)
-			for (; nspace; nspace = nspace->m_parentNamespace) {
-				if (!nspace->isNamed())
-					continue;
+		for (; nspace; nspace = nspace->m_parentNamespace) {
+			if (!nspace->isNamed())
+				continue;
 
-				if (targetNamespace == nspace || friendSet->isFriend(nspace))
-					return AccessKind_Protected;
-			}
+			if (targetNamespace == nspace || friendSet && friendSet->isFriend(nspace))
+				return AccessKind_Protected;
+		}
 
 		return AccessKind_Public;
 	}
