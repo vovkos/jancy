@@ -1,0 +1,27 @@
+//..............................................................................
+//
+// a const? method can only be overridden by a const? method
+//
+
+//..............................................................................
+
+class B {
+	int m_x;
+
+	virtual int autoconst* f() const? {
+		return &m_x;
+	}
+}
+
+class D: B {
+	override int autoconst* f() const {
+		return &m_x;
+	}
+}
+
+int main() {
+	D d;
+	return 0;
+}
+
+//..............................................................................
