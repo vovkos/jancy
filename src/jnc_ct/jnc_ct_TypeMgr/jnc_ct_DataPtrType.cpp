@@ -51,13 +51,18 @@ DataPtrType::createSignature(
 }
 
 bool
-DataPtrType::calcLayout() {
-	bool result = m_targetType->ensureNoImports(); // only resolve imports (calc layout could cause loops)
+DataPtrType::resolveImports() {
+	bool result = m_targetType->ensureNoImports();
 	if (!result)
 		return false;
 
 	m_flags |= m_targetType->getFlags() & TypeFlag_Dual;
 	return true;
+}
+
+bool
+DataPtrType::calcLayout() {
+	return ensureNoImports(); // only resolve imports (calc layout of the target could cause loops)
 }
 
 sl::StringRef

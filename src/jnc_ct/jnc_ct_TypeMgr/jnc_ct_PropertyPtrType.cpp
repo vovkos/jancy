@@ -134,13 +134,18 @@ PropertyPtrType::calcFoldedDualType(
 }
 
 bool
-PropertyPtrType::calcLayout() {
-	bool result = m_targetType->ensureLayout();
+PropertyPtrType::resolveImports() {
+	bool result = m_targetType->ensureNoImports();
 	if (!result)
 		return false;
 
 	m_flags |= m_targetType->getFlags() & TypeFlag_Dual;
 	return true;
+}
+
+bool
+PropertyPtrType::calcLayout() {
+	return ensureNoImports() && m_targetType->ensureLayout();
 }
 
 bool

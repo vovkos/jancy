@@ -75,9 +75,7 @@ public:
 protected:
 	virtual
 	bool
-	resolveImports() {
-		return m_elementType->ensureNoImports();
-	}
+	resolveImports();
 
 	virtual
 	bool
@@ -169,6 +167,13 @@ protected:
 	virtual
 	bool
 	calcLayout();
+
+	virtual
+	Type*
+	calcFoldedDualType(
+		AccessKind accessKind,
+		ConstKind constKind
+	);
 };
 
 //..............................................................................

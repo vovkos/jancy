@@ -2878,11 +2878,11 @@ Parser::findBaseType(size_t baseTypeIdx) {
 	ASSERT(function); // should not be called during Mode_Parse
 
 	DerivableType* parentType = function->getParentType();
-	if (!parentType || !parentType->ensureNoImports())
+	if (!parentType)
 		return NULL;
 
 	BaseTypeSlot* slot = parentType->getBaseTypeByIndex(baseTypeIdx);
-	if (!slot)
+	if (!slot || !slot->getType()->ensureNoImports())
 		return NULL;
 
 	return slot->getType();

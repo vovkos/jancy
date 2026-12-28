@@ -198,7 +198,7 @@ enum jnc_TypeFlag {
 	jnc_TypeFlag_GcRoot          = 0x0200, // is or contains gc-traceable pointers
 	jnc_TypeFlag_StructRet       = 0x0400, // return through hidden 1st arg (gcc32 callconv)
 	jnc_TypeFlag_NoStack         = 0x1000, // try to avoid allocation on stack
-	jnc_TypeFlag_NoImports       = 0x2000, // all imports resolved (when generating documentation)
+	jnc_TypeFlag_NoImports       = 0x2000, // all imports resolved down to named types (named types resolve their own members)
 	jnc_TypeFlag_DualByAccess    = 0x4000, // readonly/event
 	jnc_TypeFlag_DualByConst     = 0x8000, // autoconst
 	jnc_TypeFlag_Dual            = 0xc000, // must be folded in member operator

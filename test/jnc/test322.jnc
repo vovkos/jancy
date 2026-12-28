@@ -1,0 +1,142 @@
+//..............................................................................
+//
+// pointers to arrays of dual values fold together with the array
+//
+
+//..............................................................................
+
+typedef int autoconst* P;
+typedef int autoconst* A[2];
+typedef P B[2];
+typedef B BB[3];
+
+struct Ptr<T> {
+	T m_p;
+}
+
+typedef jnc.AutoConst<Ptr<int*>, Ptr<int const*> > D;
+typedef D DA[2];
+
+struct S {
+	A* m_a;
+	B* m_b;
+	BB* m_bb;
+	DA* m_d;
+}
+
+void store(S* s) {
+	*(*s.m_a)[0] = 1;
+	*(*s.m_b)[1] = 2;
+	*(*s.m_bb)[2][1] = 3;
+	*(*s.m_d)[1].m_p = 4;
+}
+
+// pointers to arrays of the struct being laid out
+
+typedef R autoconst* RP;
+typedef R RA[2];
+typedef RP RPA[2];
+
+struct R {
+	RA* m_a;
+	RPA* m_p;
+	int m_x;
+}
+
+typedef V VA[2];
+
+struct U {
+	VA* m_a;
+	int m_x;
+}
+
+struct V {
+	U m_u;
+}
+
+// function types taking the struct being laid out
+
+typedef P function* F(W w);
+typedef F FA[2];
+
+struct W {
+	F* m_f;
+	FA* m_fa;
+	int m_x;
+}
+
+// array sizes are calculated in their own namespace
+
+namespace ns {
+	enum {
+		N = 2,
+	}
+
+	typedef P NA[N];
+	typedef NA NAA[N + 1];
+}
+
+struct X {
+	ns.NAA* m_p;
+}
+
+int main() {
+	int x;
+	int y;
+	int z;
+	int w;
+
+	A a;
+	B b;
+	BB bb;
+	DA d;
+
+	a[0] = &x;
+	b[1] = &y;
+	bb[2][1] = &z;
+	d[1].m_p = &w;
+
+	S s;
+	s.m_a = &a;
+	s.m_b = &b;
+	s.m_bb = &bb;
+	s.m_d = &d;
+	store(&s);
+	assert(x == 1 && y == 2 && z == 3 && w == 4);
+
+	R r;
+	RA ra;
+	RPA rpa;
+
+	r.m_a = &ra;
+	r.m_p = &rpa;
+	(*r.m_a)[1].m_x = 4;
+	(*r.m_p)[0] = &r;
+	(*r.m_p)[0].m_x = 5;
+	assert(ra[1].m_x == 4 && r.m_x == 5);
+
+	U u;
+	VA va;
+
+	u.m_a = &va;
+	(*u.m_a)[1].m_u.m_x = 6;
+	assert(va[1].m_u.m_x == 6);
+
+	W ww;
+	ww.m_x = 7;
+	assert(!ww.m_f && !ww.m_fa && ww.m_x == 7);
+
+	assert(sizeof(ns.NAA) == 6 * sizeof(P) && typeof(ns.NA) != null);
+
+	X xx;
+	ns.NAA naa;
+	int v;
+
+	naa[2][1] = &v;
+	xx.m_p = &naa;
+	*(*xx.m_p)[2][1] = 8;
+	assert(v == 8);
+	return 0;
+}
+
+//..............................................................................

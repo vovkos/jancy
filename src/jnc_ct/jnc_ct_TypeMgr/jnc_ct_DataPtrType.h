@@ -131,9 +131,7 @@ protected:
 
 	virtual
 	bool
-	resolveImports() {
-		return m_targetType->ensureNoImports();
-	}
+	resolveImports();
 
 	virtual
 	bool

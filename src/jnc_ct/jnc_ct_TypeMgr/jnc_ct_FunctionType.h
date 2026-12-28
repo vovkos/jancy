@@ -222,6 +222,9 @@ protected:
 	bool
 	calcLayout();
 
+	void
+	updateDualFlags();
+
 	virtual
 	void
 	prepareSignature();

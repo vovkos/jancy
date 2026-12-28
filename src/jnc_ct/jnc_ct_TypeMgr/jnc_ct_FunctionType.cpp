@@ -116,7 +116,18 @@ FunctionType::resolveImports() {
 			return false;
 	}
 
+	updateDualFlags();
 	return true;
+}
+
+void
+FunctionType::updateDualFlags() {
+	uint_t flags = m_returnType->getFlags();
+	size_t count = m_argArray.getCount();
+	for (size_t i = 0; i < count; i++)
+		flags |= m_argArray[i]->getType()->getFlags();
+
+	m_flags |= flags & TypeFlag_Dual;
 }
 
 FunctionType*
@@ -165,11 +176,9 @@ FunctionType::calcFoldedDualType(
 
 bool
 FunctionType::calcLayout() {
-	bool result = m_returnType->ensureLayout();
+	bool result = ensureNoImports() && m_returnType->ensureLayout();
 	if (!result)
 		return false;
-
-	m_flags |= m_returnType->getFlags() & TypeFlag_Dual;
 
 	if (m_flags & FunctionTypeFlag_Async) {
 		result = m_asyncReturnType->ensureLayout();
@@ -187,11 +196,8 @@ FunctionType::calcLayout() {
 		if (!result)
 			return false;
 
-		uint_t argTypeFlags = arg->getType()->getFlags();
-		if (argTypeFlags & TypeFlag_DualByAccess) // callers & the body would disagree on what may be passed in
+		if (arg->getType()->getFlags() & TypeFlag_DualByAccess) // callers & the body would disagree on what may be passed in
 			return err::fail("'readonly' is not applicable to argument type '%s'", arg->getType()->getTypeString().sz());
-
-		m_flags |= argTypeFlags & TypeFlag_Dual;
 	}
 
 	return m_shortType == this || m_shortType->ensureLayout();

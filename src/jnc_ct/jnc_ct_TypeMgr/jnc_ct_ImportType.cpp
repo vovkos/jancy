@@ -72,11 +72,9 @@ ImportTypeName::resolveImports() {
 	if (!type)
 		return false;
 
-	if (!(type->getTypeKindFlags() & TypeKindFlag_Named)) { // stop at named types (their members could refer back here)
-		bool result = type->ensureNoImports();
-		if (!result)
-			return false;
-	}
+	bool result = type->ensureNoImports();
+	if (!result)
+		return false;
 
 	m_actualType = type;
 	applyFixups();

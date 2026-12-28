@@ -624,6 +624,7 @@ TypeMgr::getFunctionType(
 	type->m_signature = signature;
 	type->m_argSignature = argSignature;
 	type->m_flags = flags;
+	type->updateDualFlags();
 	m_typeList.insertTail(type);
 
 	if (returnType->getTypeKindFlags() & TypeKindFlag_Import)
@@ -666,6 +667,7 @@ TypeMgr::getFunctionType(
 	type->m_signature = signature;
 	type->m_argSignature = argSignature;
 	type->m_flags = flags;
+	type->updateDualFlags();
 	m_typeList.insertTail(type);
 
 	if (returnType->getTypeKindFlags() & TypeKindFlag_Import)
@@ -709,6 +711,7 @@ TypeMgr::createUserFunctionType(
 	type->m_returnType = returnType;
 	type->m_flags = flags | ModuleItemFlag_User;
 	type->m_argArray = argArray;
+	type->updateDualFlags();
 	m_typeList.insertTail(type);
 
 	if (returnType->getTypeKindFlags() & TypeKindFlag_Import)
@@ -788,6 +791,7 @@ TypeMgr::getPropertyType(
 	type->m_getterType = getterType;
 	type->m_setterType = setterType;
 	type->m_flags = flags;
+	type->updateDualFlags();
 
 	if (flags & PropertyTypeFlag_Bindable) {
 		FunctionType* binderType = (FunctionType*)getStdType(StdType_Binder);
@@ -1291,8 +1295,10 @@ TypeMgr::getDataPtrType(
 	ASSERT(i2 < DataPtrKind__Count);
 	ASSERT(i3 < ConstKind__Count);
 
-	if (tuple->m_ptrTypeArray[i1][i2][i3][i4][i5])
+	if (tuple->m_ptrTypeArray[i1][i2][i3][i4][i5]) {
+		tuple->m_ptrTypeArray[i1][i2][i3][i4][i5]->m_flags |= flags & TypeFlag_Dual; // the target could have been resolved since
 		return tuple->m_ptrTypeArray[i1][i2][i3][i4][i5];
+	}
 
 	if (constKind == ConstKind_ReadOnly)
 		flags |= TypeFlag_DualByAccess | TypeFlag_DualByConst; // readonly = autoconst + outsider check
@@ -1400,8 +1406,10 @@ TypeMgr::getFunctionPtrType(
 
 	ASSERT(i2 < FunctionPtrKind__Count);
 
-	if (tuple->m_ptrTypeArray[i1][i2][i3])
+	if (tuple->m_ptrTypeArray[i1][i2][i3]) {
+		tuple->m_ptrTypeArray[i1][i2][i3]->m_flags |= flags & TypeFlag_Dual; // the target could have been resolved since
 		return tuple->m_ptrTypeArray[i1][i2][i3];
+	}
 
 	FunctionPtrType* type = new FunctionPtrType;
 	type->m_module = m_module;
@@ -1444,8 +1452,10 @@ TypeMgr::getPropertyPtrType(
 	ASSERT(i2 < PropertyPtrKind__Count);
 	ASSERT(i3 < ConstKind__Count);
 
-	if (tuple->m_ptrTypeArray[i1][i2][i3][i4])
+	if (tuple->m_ptrTypeArray[i1][i2][i3][i4]) {
+		tuple->m_ptrTypeArray[i1][i2][i3][i4]->m_flags |= flags & TypeFlag_Dual; // the target could have been resolved since
 		return tuple->m_ptrTypeArray[i1][i2][i3][i4];
+	}
 
 	PropertyPtrType* type = new PropertyPtrType;
 	type->m_module = m_module;

@@ -382,7 +382,7 @@ EnumType::generateDocumentation(
 	sl::String* itemXml,
 	sl::String* indexXml
 ) {
-	bool result = ensureNoImports();
+	bool result = m_baseType->ensureNoImports();
 	if (!result)
 		return false;
 

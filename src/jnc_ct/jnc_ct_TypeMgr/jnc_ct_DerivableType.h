@@ -360,10 +360,6 @@ protected:
 	parseBody();
 
 	virtual
-	bool
-	resolveImports();
-
-	virtual
 	Type*
 	calcDualConstType(
 		Type* ctype0,

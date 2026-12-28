@@ -167,15 +167,14 @@ protected:
 
 	virtual
 	bool
-	resolveImports() {
-		return
-			m_getterType->ensureNoImports() &&
-			(m_setterType.isEmpty() || m_setterType.ensureNoImports());
-	}
+	resolveImports();
 
 	virtual
 	bool
 	calcLayout();
+
+	void
+	updateDualFlags();
 
 	virtual
 	Type*

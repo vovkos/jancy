@@ -161,13 +161,18 @@ FunctionPtrType::calcFoldedDualType(
 }
 
 bool
-FunctionPtrType::calcLayout() {
-	bool result = m_targetType->ensureLayout();
+FunctionPtrType::resolveImports() {
+	bool result = m_targetType->ensureNoImports();
 	if (!result)
 		return false;
 
 	m_flags |= m_targetType->getFlags() & TypeFlag_Dual;
 	return true;
+}
+
+bool
+FunctionPtrType::calcLayout() {
+	return ensureNoImports() && m_targetType->ensureLayout();
 }
 
 bool

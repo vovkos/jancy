@@ -542,6 +542,12 @@ public:
 
 protected:
 	virtual
+	bool
+	resolveImports() {
+		return true; // stop here: members resolve their own imports (and could refer back to this type)
+	}
+
+	virtual
 	sl::StringRef
 	createLinkId();
 

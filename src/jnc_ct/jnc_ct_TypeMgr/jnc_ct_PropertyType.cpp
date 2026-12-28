@@ -111,23 +111,34 @@ PropertyType::createItemString(size_t index) {
 }
 
 bool
-PropertyType::calcLayout() {
+PropertyType::resolveImports() {
 	bool result =
-		m_getterType->ensureLayout() &&
-		(m_setterType.isEmpty() || m_setterType.ensureLayout());
+		m_getterType->ensureNoImports() &&
+		(m_setterType.isEmpty() || m_setterType.ensureNoImports());
 
 	if (!result)
 		return false;
 
-	uint_t dualFlags = m_getterType->getFlags();
-	size_t count = m_setterType.getOverloadCount();
-	for (size_t i = 0; i < count; i++) {
-		FunctionType* overloadType = (FunctionType*)m_setterType.getOverload(i);
-		dualFlags |= m_getterType->getFlags();
-	}
-
-	m_flags |= dualFlags & TypeFlag_Dual;
+	updateDualFlags();
 	return true;
+}
+
+void
+PropertyType::updateDualFlags() {
+	uint_t flags = m_getterType->getFlags();
+	size_t count = m_setterType.getOverloadCount();
+	for (size_t i = 0; i < count; i++)
+		flags |= m_setterType.getOverload(i)->getFlags();
+
+	m_flags |= flags & TypeFlag_Dual;
+}
+
+bool
+PropertyType::calcLayout() {
+	return
+		ensureNoImports() &&
+		m_getterType->ensureLayout() &&
+		(m_setterType.isEmpty() || m_setterType.ensureLayout());
 }
 
 Type*

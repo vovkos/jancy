@@ -61,6 +61,12 @@ protected:
 
 	virtual
 	bool
+	resolveImports() {
+		return m_targetType->ensureNoImports(); // unlike other named types, multicasts are defined by their target type
+	}
+
+	virtual
+	bool
 	calcLayout();
 
 	bool

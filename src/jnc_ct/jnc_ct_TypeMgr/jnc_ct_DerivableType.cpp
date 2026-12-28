@@ -307,19 +307,6 @@ DerivableType::parseBody() {
 
 template <typename T>
 bool
-ensureArrayNoImports(const sl::ArrayRef<T*>& array) {
-	size_t count = array.getCount();
-	for (size_t i = 0; i < count; i++) {
-		bool result = array[i]->getType()->ensureNoImports();
-		if (!result)
-			return false;
-	}
-
-	return true;
-}
-
-template <typename T>
-bool
 ensureListNoImports(const sl::List<T>& list) {
 	sl::ConstIterator<T> it = list.getHead();
 	for (; it; it++) {
@@ -329,19 +316,6 @@ ensureListNoImports(const sl::List<T>& list) {
 	}
 
 	return true;
-}
-
-bool
-DerivableType::resolveImports() {
-	return
-		ensureListNoImports(m_baseTypeList) &&
-		ensureArrayNoImports(m_staticVariableArray) &&
-		ensureArrayNoImports(m_fieldArray) &&
-		ensureArrayNoImports(m_methodArray) &&
-		ensureArrayNoImports(m_propertyArray) &&
-		(!m_constructor || m_constructor.ensureNoImports()) &&
-		(!m_staticConstructor || m_staticConstructor->getType()->ensureNoImports()) &&
-		(!m_destructor || m_destructor->getType()->ensureNoImports());
 }
 
 bool
@@ -763,7 +737,7 @@ DerivableType::generateDocumentation(
 	sl::String* itemXml,
 	sl::String* indexXml
 ) {
-	bool result = ensureNoImports();
+	bool result = ensureListNoImports(m_baseTypeList);
 	if (!result)
 		return false;
 

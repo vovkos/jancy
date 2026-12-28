@@ -895,7 +895,7 @@ TypeMgr::createArrayType(
 	T* type = new T;
 	type->m_module = m_module;
 	type->m_elementType = elementType;
-	type->m_flags |= flags;
+	type->m_flags |= flags | (elementType->getFlags() & TypeFlag_Dual);
 	m_typeList.insertTail(type);
 
 	if (elementType->getTypeKindFlags() & TypeKindFlag_Import)

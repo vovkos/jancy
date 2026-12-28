@@ -67,10 +67,20 @@ ArrayType::createDimensionString() {
 }
 
 bool
+ArrayType::resolveImports() {
+	bool result = m_elementType->ensureNoImports();
+	if (!result)
+		return false;
+
+	m_flags |= m_elementType->getFlags() & TypeFlag_Dual;
+	return true;
+}
+
+bool
 ArrayType::calcLayout() {
 	ASSERT(m_elementCount != -1);
 
-	bool result = m_elementType->ensureLayout();
+	bool result = ensureNoImports() && m_elementType->ensureLayout();
 	if (!result)
 		return false;
 
@@ -81,8 +91,6 @@ ArrayType::calcLayout() {
 
 	m_stringCache.reset();
 	m_rootType = NULL;
-
-	m_flags |= m_elementType->getFlags() & TypeFlag_Dual;
 
 	uint_t rootTypeFlags = getRootType()->getFlags();
 	if (rootTypeFlags & TypeFlag_Pod)
@@ -207,6 +215,23 @@ UserArrayType::calcLayout() {
 
 	m_elementCount = (size_t)value;
 	return ArrayType::calcLayout();
+}
+
+Type*
+UserArrayType::calcFoldedDualType(
+	AccessKind accessKind,
+	ConstKind constKind
+) {
+	if (m_elementCount != -1)
+		return ArrayType::calcFoldedDualType(accessKind, constKind);
+
+	// the element count is not known yet -- the folded type will calculate it on its own layout
+
+	Type* elementType = m_module->m_typeMgr.foldDualType(m_elementType, accessKind, constKind);
+	UserArrayType* type = m_module->m_typeMgr.createArrayType<UserArrayType>(elementType, ModuleItemFlag_User);
+	type->setupContext(m_parentUnit, m_parentNamespace);
+	cloneTokenList(&type->m_initializer, m_initializer);
+	return type;
 }
 
 //..............................................................................
