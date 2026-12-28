@@ -2309,6 +2309,9 @@ Parser::declareData(
 
 			m_module->enableAccessChecks();
 
+			if (!result)
+				return false;
+
 			if (bitCount) {
 				Value bitOffsetValue;
 				Value shrValue(8, m_module->m_typeMgr.getPrimitiveType(TypeKind_Int_u));
