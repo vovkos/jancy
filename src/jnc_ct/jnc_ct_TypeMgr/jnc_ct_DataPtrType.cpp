@@ -181,20 +181,26 @@ DataPtrType::calcDualConstType(
 }
 
 uint64_t
-DataPtrType::loadBigEndianOrBitFieldValue(const void* p) {
-	ASSERT(m_flags & (PtrTypeFlag_BigEndian | PtrTypeFlag_BitField));
+DataPtrType::loadBigEndianOrBitFieldValue(
+	const void* p,
+	Type* targetType,
+	uint_t bitOffset,
+	uint_t bitCount,
+	uint_t flags
+) {
+	ASSERT(flags & (PtrTypeFlag_BigEndian | PtrTypeFlag_BitField));
 
 	uint64_t x = 0;
-	if (m_flags & PtrTypeFlag_BigEndian)
-		sl::swapByteOrder(&x, p, m_targetType->getSize());
+	if (flags & PtrTypeFlag_BigEndian)
+		sl::swapByteOrder(&x, p, targetType->getSize());
 	else
-		memcpy(&x, p, m_targetType->getSize());
+		memcpy(&x, p, targetType->getSize());
 
-	if (m_flags & PtrTypeFlag_BitField) {
-		x >>= m_bitOffset;
-		x &= -1ULL >> (64 - m_bitCount);
-		if (!(m_targetType->getTypeKindFlags() & TypeKindFlag_Unsigned)) // extend with sign bit
-			x |= ~((x & ((uint64_t)1 << (m_bitCount - 1))) - 1);
+	if (flags & PtrTypeFlag_BitField) {
+		x >>= bitOffset;
+		x &= -1ULL >> (64 - bitCount);
+		if (!(targetType->getTypeKindFlags() & TypeKindFlag_Unsigned)) // extend with sign bit
+			x |= ~((x & ((uint64_t)1 << (bitCount - 1))) - 1);
 	}
 
 	return x;

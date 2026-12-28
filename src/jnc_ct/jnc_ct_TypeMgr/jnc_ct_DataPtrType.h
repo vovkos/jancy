@@ -93,7 +93,19 @@ public:
 	);
 
 	uint64_t
-	loadBigEndianOrBitFieldValue(const void* p);
+	loadBigEndianOrBitFieldValue(const void* p) {
+		return loadBigEndianOrBitFieldValue(p, m_targetType, m_bitOffset, m_bitCount, m_flags);
+	}
+
+	static
+	uint64_t
+	loadBigEndianOrBitFieldValue(
+		const void* p,
+		Type* targetType,
+		uint_t bitOffset,
+		uint_t bitCount,
+		uint_t flags
+	);
 
 	sl::StringRef
 	getTargetValueString(
