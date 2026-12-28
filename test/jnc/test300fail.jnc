@@ -1,0 +1,26 @@
+//..............................................................................
+//
+// setters of readonly indexed properties are inaccessible to outsiders
+//
+
+//..............................................................................
+
+class C {
+	int m_a[2];
+	int readonly property m_p(size_t i);
+	int m_p.get(size_t i) {
+		return m_a[i];
+	}
+
+	void m_p.set(size_t i, int x) {
+		m_a[i] = x;
+	}
+}
+
+int main() {
+	C c;
+	c.m_p[0] = 1;
+	return 0;
+}
+
+//..............................................................................

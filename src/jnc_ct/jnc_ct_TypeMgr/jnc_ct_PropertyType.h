@@ -24,7 +24,7 @@ class ClassType;
 //..............................................................................
 
 struct PropertyPtrTypeTuple {
-	PropertyPtrType* m_ptrTypeArray[2][PropertyPtrKind__Count][2]; // ref x ptrkind x safe
+	PropertyPtrType* m_ptrTypeArray[2][PropertyPtrKind__Count][ConstKind__Count][2]; // ref x ptrkind x constkind x safe
 
 	PropertyPtrTypeTuple():
 		m_ptrTypeArray() {}

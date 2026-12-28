@@ -1,0 +1,42 @@
+//..............................................................................
+//
+// functions of a namespace are insiders of this namespace
+//
+
+//..............................................................................
+
+namespace N {
+
+protected int g_x;
+
+int readonly* getPtr<T>() {
+	return &g_x;
+}
+
+namespace Nested {
+
+void setOuter(int x) {
+	N.g_x = x;
+}
+
+} // namespace Nested
+
+void test() {
+	N.g_x = 1;
+	assert(g_x == 1);
+
+	*getPtr<int>() = 2;
+	assert(g_x == 2);
+
+	Nested.setOuter(3);
+	assert(g_x == 3);
+}
+
+} // namespace N
+
+int main() {
+	N.test();
+	return 0;
+}
+
+//..............................................................................

@@ -1588,6 +1588,8 @@ Parser::declareProperty(
 	m_lastPropertyTypeModifiers = declarator->getTypeModifiers();
 	if (m_lastPropertyTypeModifiers & TypeModifier_Const)
 		prop->m_flags |= PropertyFlag_Const;
+	else if (m_lastPropertyTypeModifiers & TypeModifier_ReadOnly)
+		prop->m_flags |= PropertyFlag_ReadOnly;
 
 	m_lastPropertyThisArgTypeFlags = 0;
 
@@ -1975,6 +1977,8 @@ Parser::parseTemplateProperty(
 	m_lastPropertyTypeModifiers = templ->getPropertyTypeModifiers();
 	if (m_lastPropertyTypeModifiers & TypeModifier_Const)
 		prop->m_flags |= PropertyFlag_Const;
+	else if (m_lastPropertyTypeModifiers & TypeModifier_ReadOnly)
+		prop->m_flags |= PropertyFlag_ReadOnly;
 
 	if (!templ->hasBody())
 		return finalizeLastProperty(false);

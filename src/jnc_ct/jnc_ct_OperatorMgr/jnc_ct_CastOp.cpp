@@ -176,7 +176,7 @@ CastOperator::checkConstCast(
 	Type* dstType
 ) {
 	uint_t typeKindFlags = srcType->getTypeKindFlags() & dstType->getTypeKindFlags();
-	ASSERT((typeKindFlags & TypeKindFlag_DataPtr) || (typeKindFlags & TypeKindFlag_ClassPtr));
+	ASSERT(typeKindFlags & (TypeKindFlag_DataPtr | TypeKindFlag_ClassPtr | TypeKindFlag_PropertyPtr));
 
 	ConstKind srcConstKind = getConstKindFromFlags(srcType->getFlags());
 	ConstKind dstConstKind = getConstKindFromFlags(dstType->getFlags());

@@ -29,7 +29,8 @@ enum PropertyKind {
 
 bitflag enum PropertyFlag {
 	Const     = 0x0100,
-	Bindable  = 0x0200,
+	ReadOnly  = 0x0200, // const for outsiders
+	Bindable  = 0x0400,
 	AutoGet   = 0x1000,
 	AutoSet   = 0x2000,
 	Finalized = 0x8000,

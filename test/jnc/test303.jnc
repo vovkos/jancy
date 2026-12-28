@@ -1,0 +1,105 @@
+//..............................................................................
+//
+// readonly properties are const for outsiders & regular for insiders
+//
+
+//..............................................................................
+
+class C {
+	int m_v;
+	int m_a[2];
+
+	int readonly property m_p;
+	int readonly property m_idx(size_t i);
+	int readonly autoget property m_auto;
+	static int readonly autoget property s_p;
+
+	int m_p.get() {
+		return m_v;
+	}
+
+	void m_p.set(int x) {
+		m_v = x;
+	}
+
+	int m_idx.get(size_t i) {
+		return m_a[i];
+	}
+
+	void m_idx.set(
+		size_t i,
+		int x
+	) {
+		m_a[i] = x;
+	}
+
+	void m_auto.set(int x) {
+		m_value = x;
+	}
+
+	static void s_p.set(int x) {
+		m_value = x;
+	}
+
+	void setAll(int x) {
+		m_p = x;
+		m_idx[1] = x + 1;
+		m_auto = x + 2;
+		s_p = x + 3;
+	}
+
+	void setViaPtr(int x) {
+		int property* p = &m_p;
+		*p = x;
+	}
+}
+
+class D: C {
+	void setFromDerived(int x) {
+		m_p = x;
+	}
+}
+
+namespace N {
+
+int g_v;
+
+readonly property g_p<T> {
+	T get() {
+		return g_v;
+	}
+
+	void set(T x) {
+		g_v = x;
+	}
+}
+
+void setP(int x) {
+	g_p<int> = x;
+}
+
+} // namespace N
+
+int main() {
+	D d;
+	d.setAll(10);
+	assert(d.m_p == 10 && d.m_idx[1] == 11 && d.m_auto == 12 && C.s_p == 13);
+
+	d.setViaPtr(20);
+	assert(d.m_p == 20);
+
+	d.setFromDerived(30);
+	assert(d.m_p == 30);
+
+	int const property* p = &d.m_p;
+	assert(*p == 30);
+
+	N.setP(40);
+	assert(N.g_p<int> == 40);
+
+	C const* c = &d;
+	assert(c.m_p == 30 && c.m_auto == 12);
+	return 0;
+}
+
+//..............................................................................

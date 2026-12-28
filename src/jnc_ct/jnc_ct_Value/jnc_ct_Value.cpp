@@ -585,7 +585,8 @@ Value::trySetFunctionOverload(FunctionOverload* functionOverload) {
 void
 Value::setProperty(
 	Property* prop,
-	PropertyType* propertyType
+	PropertyType* propertyType,
+	ConstKind constKind
 ) {
 	ASSERT(propertyType->getLayoutState() == LayoutState_Ready);
 
@@ -595,7 +596,7 @@ Value::setProperty(
 	m_property = prop;
 	m_type = propertyType->getPropertyPtrType(
 		TypeKind_PropertyRef,
-		PropertyPtrKind_Thin | PtrTypeFlag_Safe
+		PropertyPtrKind_Thin | PtrTypeFlag_Safe | constKind
 	);
 
 	ASSERT(isValidValueType(m_type));

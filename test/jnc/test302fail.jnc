@@ -1,0 +1,26 @@
+//..............................................................................
+//
+// setters of readonly virtual properties are inaccessible to outsiders
+//
+
+//..............................................................................
+
+class B {
+	int m_v;
+	virtual int readonly property m_p;
+	int m_p.get() {
+		return m_v;
+	}
+
+	void m_p.set(int x) {
+		m_v = x;
+	}
+}
+
+int main() {
+	B b;
+	b.m_p = 1;
+	return 0;
+}
+
+//..............................................................................

@@ -53,7 +53,8 @@ typedef enum jnc_PropertyKind jnc_PropertyKind;
 
 enum jnc_PropertyFlag {
 	jnc_PropertyFlag_Const     = 0x0100,
-	jnc_PropertyFlag_Bindable  = 0x0200,
+	jnc_PropertyFlag_ReadOnly  = 0x0200, // const for outsiders
+	jnc_PropertyFlag_Bindable  = 0x0400,
 	jnc_PropertyFlag_AutoGet   = 0x1000,
 	jnc_PropertyFlag_AutoSet   = 0x2000,
 	jnc_PropertyFlag_Finalized = 0x8000,
@@ -124,6 +125,7 @@ typedef enum jnc_PropertyFlag PropertyFlag;
 
 const PropertyFlag
 	PropertyFlag_Const     = jnc_PropertyFlag_Const,
+	PropertyFlag_ReadOnly  = jnc_PropertyFlag_ReadOnly,
 	PropertyFlag_Bindable  = jnc_PropertyFlag_Bindable,
 	PropertyFlag_AutoGet   = jnc_PropertyFlag_AutoGet,
 	PropertyFlag_AutoSet   = jnc_PropertyFlag_AutoSet,

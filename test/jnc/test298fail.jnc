@@ -1,0 +1,21 @@
+//..............................................................................
+//
+// setters of readonly autoget properties are inaccessible to outsiders
+//
+
+//..............................................................................
+
+class C {
+	int readonly autoget property m_p;
+	void m_p.set(int x) {
+		m_value = x;
+	}
+}
+
+int main() {
+	C c;
+	c.m_p = 1;
+	return 0;
+}
+
+//..............................................................................

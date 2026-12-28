@@ -1098,7 +1098,8 @@ Value::trySetProperty(
 	if (!result)
 		return false;
 
-	PropertyType* type = prop->getModule()->m_operatorMgr.getFoldedTypeIfDual(
+	OperatorMgr* operatorMgr = &prop->getModule()->m_operatorMgr;
+	PropertyType* type = operatorMgr->getFoldedTypeIfDual(
 		prop->getType(),
 		objectType,
 		prop,
@@ -1109,7 +1110,11 @@ Value::trySetProperty(
 	if (!result)
 		return false;
 
-	setProperty(prop, type);
+	bool isConst = // a readonly property is const for outsiders
+		(prop->getFlags() & PropertyFlag_ReadOnly) &&
+		operatorMgr->getMemberAccessKind(prop, viaNamespace) == AccessKind_Public;
+
+	setProperty(prop, type, isConst ? ConstKind_Const : ConstKind_None);
 	return true;
 }
 

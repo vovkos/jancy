@@ -1,0 +1,28 @@
+//..............................................................................
+//
+// readonly properties cannot be cast to mutable property pointers by outsiders
+//
+
+//..............................................................................
+
+class C {
+	int m_v;
+	int readonly property m_p;
+
+	int m_p.get() {
+		return m_v;
+	}
+
+	void m_p.set(int x) {
+		m_v = x;
+	}
+}
+
+int main() {
+	C c;
+	int property* p = (int property*)&c.m_p;
+	*p = 1;
+	return 0;
+}
+
+//..............................................................................

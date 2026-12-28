@@ -1441,16 +1441,18 @@ TypeMgr::getPropertyPtrType(
 
 	PropertyPtrTypeTuple* tuple = getPropertyPtrTypeTuple(propertyType);
 
-	// ref x kind x checked
+	// ref x kind x constkind x checked
 
 	size_t i1 = typeKind == TypeKind_PropertyRef;
 	size_t i2 = ptrKind >> PtrTypeFlag__PtrKindBit;
-	size_t i3 = (flags & PtrTypeFlag_Safe) ? 0 : 1;
+	size_t i3 = getConstKindFromFlags(flags) >> PtrTypeFlag__ConstKindBit;
+	size_t i4 = (flags & PtrTypeFlag_Safe) ? 0 : 1;
 
 	ASSERT(i2 < PropertyPtrKind__Count);
+	ASSERT(i3 < ConstKind__Count);
 
-	if (tuple->m_ptrTypeArray[i1][i2][i3])
-		return tuple->m_ptrTypeArray[i1][i2][i3];
+	if (tuple->m_ptrTypeArray[i1][i2][i3][i4])
+		return tuple->m_ptrTypeArray[i1][i2][i3][i4];
 
 	PropertyPtrType* type = new PropertyPtrType;
 	type->m_module = m_module;
@@ -1460,7 +1462,7 @@ TypeMgr::getPropertyPtrType(
 	type->m_flags = flags;
 
 	m_typeList.insertTail(type);
-	tuple->m_ptrTypeArray[i1][i2][i3] = type;
+	tuple->m_ptrTypeArray[i1][i2][i3][i4] = type;
 	return type;
 }
 

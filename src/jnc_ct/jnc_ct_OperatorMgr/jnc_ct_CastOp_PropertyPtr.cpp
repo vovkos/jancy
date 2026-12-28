@@ -122,10 +122,16 @@ Cast_PropertyPtr_Base::getCastKind(
 	if (!srcPtrType)
 		return CastKind_None;
 
-	return m_module->m_operatorMgr.getPropertyPtrCastKind(
-		srcPtrType->getTargetType(),
-		((PropertyPtrType*)type)->getTargetType()
-	);
+	PropertyType* dstPropertyType = ((PropertyPtrType*)type)->getTargetType();
+	ConstKind srcConstKind = getConstKindFromFlags(opValue.getType()->getFlags());
+	ConstKind dstConstKind = getConstKindFromFlags(type->getFlags());
+
+	// setters are inaccessible via const property pointers -- const can only be dropped if there is no setter
+
+	if (!dstPropertyType->isConst() && calcCastKindFromConstCast(srcConstKind, dstConstKind) == CastKind_None)
+		return CastKind_None;
+
+	return m_module->m_operatorMgr.getPropertyPtrCastKind(srcPtrType->getTargetType(), dstPropertyType);
 }
 
 //..............................................................................
@@ -487,6 +493,14 @@ Cast_PropertyPtr::cast(
 	Type* type,
 	Value* resultValue
 ) {
+	ASSERT(type->getTypeKind() == TypeKind_PropertyPtr);
+
+	if ((opValue.getType()->getTypeKindFlags() & TypeKindFlag_PropertyPtr) &&
+		!((PropertyPtrType*)type)->getTargetType()->isConst() && // no setter to protect
+		!checkConstCast(opValue.getType(), type)
+	)
+		return false;
+
 	if (opValue.getValueKind() == ValueKind_Const) { // e.g. from variants
 		if (constCastImpl(opValue, type, resultValue))
 			return true;

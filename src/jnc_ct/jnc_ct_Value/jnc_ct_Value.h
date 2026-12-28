@@ -499,7 +499,8 @@ public:
 	void
 	setProperty(
 		Property* prop,
-		PropertyType* propertyType
+		PropertyType* propertyType,
+		ConstKind constKind = ConstKind_None
 	);
 
 	bool

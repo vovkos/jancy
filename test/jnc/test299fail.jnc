@@ -1,0 +1,14 @@
+//..............................................................................
+//
+// setters of readonly global properties are inaccessible outside their namespace
+//
+
+//..............................................................................
+
+namespace N { int m_v; int readonly property g_p; int g_p.get() { return m_v; } void g_p.set(int x) { m_v = x; } }
+int main() {
+	N.g_p = 1;
+	return 0;
+}
+
+//..............................................................................
