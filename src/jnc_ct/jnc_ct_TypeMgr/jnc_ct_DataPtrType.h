@@ -57,21 +57,21 @@ public:
 	DataPtrType*
 	getSafePtrType() {
 		return !(m_flags & PtrTypeFlag_Safe) ?
-			m_targetType->getDataPtrType(m_typeKind, m_flags & PtrTypeFlag_All | PtrTypeFlag_Safe) :
+			overrideFlags(m_flags | PtrTypeFlag_Safe) :
 			this;
 	}
 
 	DataPtrType*
 	getUnsafePtrType() {
 		return (m_flags & PtrTypeFlag_Safe) ?
-			m_targetType->getDataPtrType(m_typeKind, m_flags & PtrTypeFlag_All & ~PtrTypeFlag_Safe) :
+			overrideFlags(m_flags & ~PtrTypeFlag_Safe) :
 			this;
 	}
 
 	DataPtrType*
 	getConstKindPtrType(ConstKind constKind) {
 		return getConstKindFromFlags(m_flags) != constKind ?
-			m_targetType->getDataPtrType(m_typeKind, m_flags & PtrTypeFlag_All & ~PtrTypeFlag_ConstKindMask | constKind) :
+			overrideFlags(m_flags & ~PtrTypeFlag_ConstKindMask | constKind) :
 			this;
 	}
 
@@ -109,6 +109,14 @@ public:
 	);
 
 protected:
+	DataPtrType*
+	overrideFlags(uint_t flags) { // keeps the bit offset & count of a bit field
+		flags &= PtrTypeFlag_All;
+		return (flags & PtrTypeFlag_BitField) ?
+			m_targetType->getDataPtrType(m_bitOffset, m_bitCount, m_typeKind, flags) :
+			m_targetType->getDataPtrType(m_typeKind, flags);
+	}
+
 	virtual
 	bool
 	resolveImports() {
