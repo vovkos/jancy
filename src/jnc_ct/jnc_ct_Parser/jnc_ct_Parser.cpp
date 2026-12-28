@@ -2159,9 +2159,6 @@ Parser::declareData(
 		if (!layoutScope)
 			return err::fail("dynamic fields are only allowed inside dynamic layouts");
 
-		if (isBitArray)
-			return err::fail("bit field arrays are not supported in dynamic layouts yet");
-
 		DynamicLayoutStmt* stmt = layoutScope->m_dynamicLayoutStmt;
 
 		if (!constructor->isEmpty() || !initializer->isEmpty())
@@ -2186,13 +2183,12 @@ Parser::declareData(
 
 		if (type->getTypeKind() == TypeKind_Array) {
 			ASSERT(type->getFlags() & ModuleItemFlag_User);
-			Parser parser(m_module, NULL, Parser::Mode_Compile);
 			UserArrayType* arrayType = (UserArrayType*)type;
 			Value countValue;
 
 			result =
-				parser.parseTokenList(SymbolKind_expression_save, &arrayType->m_initializer) &&
-				m_module->m_operatorMgr.castOperator(parser.m_lastExpressionValue, TypeKind_SizeT, &countValue);
+				m_module->m_operatorMgr.parseExpression(&arrayType->m_initializer, &countValue) &&
+				m_module->m_operatorMgr.castOperator(&countValue, TypeKind_SizeT);
 
 			if (!result)
 				return false;
@@ -2260,11 +2256,26 @@ Parser::declareData(
 			return err::fail("non-POD '%s' cannot be used in a dynamic layout", type->getTypeString().sz());
 
 		if (bitCount || !dynamicAttrArrayValue.isNull()) {
-			if (bitCount)
+			Value bitArrayElementCountValue;
+
+			if (bitCount) {
+				if (!(type->getTypeKindFlags() & TypeKindFlag_Integer))
+					return err::fail("bit field can only be applied to integer type");
+
+				if (isBitArray) {
+					result =
+						m_module->m_operatorMgr.parseExpression(&declarator->m_bitArrayElementCountInitializer, &bitArrayElementCountValue) &&
+						m_module->m_operatorMgr.castOperator(&bitArrayElementCountValue, TypeKind_SizeT);
+
+					if (!result)
+						return false;
+				}
+
 				ptrTypeFlags |= PtrTypeFlag_BitField;
+			}
 
 			DynamicLayoutDataSection* field = m_module->m_dynamicLayoutMgr.createDataSection(
-				DynamicLayoutSectionKind_Field,
+				isBitArray ? DynamicLayoutSectionKind_Array : DynamicLayoutSectionKind_Field,
 				name,
 				type,
 				ptrTypeFlags
@@ -2292,9 +2303,11 @@ Parser::declareData(
 			if (!bitCount)
 				addMethodName = "addField";
 			else {
-				addMethodName = "addBitField";
+				addMethodName = isBitArray ? "addBitArray" : "addBitField";
 				Value bitCountValue(bitCount, m_module->m_typeMgr.getPrimitiveType(TypeKind_Int_u));
 				argValueList.insertTail(bitCountValue);
+				if (isBitArray)
+					argValueList.insertTail(bitArrayElementCountValue);
 			}
 
 			argValueList.insertTail(ptrTypeFlagsValue);
@@ -2322,6 +2335,7 @@ Parser::declareData(
 
 				field->m_bitCount = bitCount;
 				field->m_bitOffsetValue = bitOffsetValue;
+				field->m_bitArrayElementCountValue = bitArrayElementCountValue;
 			}
 
 			field->m_offsetValue = offsetValue;
@@ -3294,15 +3308,39 @@ Parser::lookupIdentifier(
 		uint_t ptrTypeFlags = section->getPtrTypeFlags() & ~PtrTypeFlag_BitField | ConstKind_Const; // bits are extracted below
 		Type* ptrType = section->getType()->getDataPtrType(ptrTypeFlags);
 		Value ptrValue;
-		size_t bitCount = section->getBitCount();
+		uint_t bitCount = section->getBitCount();
 
 		result =
 			m_module->m_operatorMgr.memberOperator(stmt->m_layoutValue, "m_p", &ptrValue) &&
 			m_module->m_operatorMgr.binaryOperator(BinOpKind_Add, &ptrValue, section->getOffsetValue()) &&
-			m_module->m_operatorMgr.castOperator(ptrValue, ptrType, value) && (
-				sectionKind == DynamicLayoutSectionKind_Array ||
-				m_module->m_operatorMgr.unaryOperator(UnOpKind_Indir, value)
-			) && (
+			m_module->m_operatorMgr.castOperator(ptrValue, ptrType, value);
+
+		if (!result)
+			return false;
+
+		if (sectionKind == DynamicLayoutSectionKind_Array) {
+			if (!bitCount)
+				break;
+
+			result =
+				m_module->m_operatorMgr.unaryOperator(UnOpKind_Indir, value) &&
+				m_module->m_operatorMgr.getBitArrayProperty(
+					*value,
+					section->getType(),
+					section->getBitOffsetValue(),
+					bitCount,
+					section->getBitArrayElementCountValue(),
+					value
+				);
+
+			if (!result)
+				return false;
+
+			break;
+		}
+
+		result =
+			m_module->m_operatorMgr.unaryOperator(UnOpKind_Indir, value) && (
 				bitCount == 0 ||
 				!m_module->hasCodeGen() ||
 				m_module->m_operatorMgr.loadDataRef(value) &&

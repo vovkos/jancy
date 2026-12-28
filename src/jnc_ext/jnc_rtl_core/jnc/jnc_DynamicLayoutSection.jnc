@@ -31,7 +31,7 @@ opaque class DynamicLayoutSectionGroup {
 enum DynamicLayoutSectionKind {
 	Undefined,
 	Struct,    // all regular fields are packed into structs
-	Array,     // a non-const-sized array can't be part of a struct
+	Array,     // a non-const-sized array can't be part of a struct (same for a bitfield array)
 	Field,     // a bitfield or a field with dynamic attributes
 	Group,     // for grouping
 }
@@ -46,14 +46,9 @@ opaque class DynamicLayoutSection: DynamicLayoutSectionGroup {
 	ModuleItemDecl* const property m_decl; // null for DynamicLayoutSectionKind.Struct
 	Type* const property m_type;           // null for DynamicLayoutSectionKind.Group
 
-	union {
-		size_t readonly m_elementCount;    // for DynamicLayoutSectionKind.Array
-		struct {                           // for DynamicLayoutSectionKind.Field
-			uint_t readonly m_bitOffset;
-			uint_t readonly m_bitCount;
-		}
-	}
-
+	size_t readonly m_elementCount;        // for DynamicLayoutSectionKind.Array
+	uint_t readonly m_bitOffset;           // for bitfields & bitfield arrays (of the first element)
+	uint_t readonly m_bitCount;            // 0 if not a bitfield
 	PtrTypeFlags readonly m_ptrTypeFlags;  // for DynamicLayoutSectionKind.Array & Field
 
 	destruct();
@@ -97,6 +92,17 @@ opaque class DynamicLayoutSectionBuilder: DynamicLayoutSink {
 		Type* type,
 		uint_t bitOffset,
 		uint_t bitCount,
+		PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	);
+
+	override DynamicLayoutSinkResult errorcode onBitArray(
+		ModuleItemDecl* decl,
+		Type* type,
+		uint_t bitOffset,
+		uint_t bitCount,
+		size_t elementCount,
 		PtrTypeFlags ptrTypeFlags,
 		size_t offset,
 		void const* p

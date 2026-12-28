@@ -1,0 +1,270 @@
+//..............................................................................
+//
+// bit field arrays in dynamic layouts
+//
+// - same layout as in structs, incl. merging with bit fields before & after
+// - const, dynamic, and zero element counts
+// - sink notifications (block & stream), section builder
+// - run-time index checks
+//
+
+//..............................................................................
+
+import "jnc_BitArray.jnc"
+
+class LogSink: jnc.DynamicLayoutSink {
+	string_t m_log;
+
+	override jnc.DynamicLayoutSinkResult errorcode onStruct(
+		jnc.StructType* structType,
+		size_t offset,
+		void const* p
+	) {
+		m_log = $"$(m_log)struct@$offset;";
+		return jnc.DynamicLayoutSinkResult.Continue;
+	}
+
+	override jnc.DynamicLayoutSinkResult errorcode onBitField(
+		jnc.ModuleItemDecl* decl,
+		jnc.Type* type,
+		uint_t bitOffset,
+		uint_t bitCount,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	) {
+		m_log = $"$(m_log)$(decl.m_name):$bitOffset:$bitCount@$offset;";
+		return jnc.DynamicLayoutSinkResult.Continue;
+	}
+
+	override jnc.DynamicLayoutSinkResult errorcode onBitArray(
+		jnc.ModuleItemDecl* decl,
+		jnc.Type* type,
+		uint_t bitOffset,
+		uint_t bitCount,
+		size_t elementCount,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	) {
+		m_log = $"$(m_log)$(decl.m_name):$bitOffset:$bitCount[$elementCount]@$offset=";
+
+		for (size_t i = 0; i < elementCount; i++) { // the way sinks are supposed to do it
+			jnc.BitArrayPos pos = jnc.getBitArrayPos(type.m_size * 8, bitOffset, bitCount, i, false);
+			uint_t x = ((uint8_t const*)p)[pos.m_unitIdx] >> pos.m_bitOffset & (1 << bitCount) - 1;
+			m_log = $"$(m_log)$x";
+		}
+
+		m_log = $"$(m_log);";
+		return jnc.DynamicLayoutSinkResult.Continue;
+	}
+}
+
+//..............................................................................
+
+struct S {
+	uint8_t m_count;
+	uint8_t m_a : 3;
+	uint8_t m_b : 2 [6];
+	uint8_t m_c : 2;
+	uint8_t m_d : 1 [10];
+	uint8_t m_e : 7;
+	uint8_t m_f;
+}
+
+void initialize(S* s) {
+	s.m_count = 6;
+	s.m_a = 5;
+	for (size_t i = 0; i < countof(s.m_b); i++)
+		s.m_b[i] = (uint8_t)(i & 3);
+
+	s.m_c = 2;
+	for (size_t i = 0; i < countof(s.m_d); i++)
+		s.m_d[i] = (uint8_t)(i % 3 == 0);
+
+	s.m_e = 0x55;
+	s.m_f = 0xaa;
+}
+
+async void layoutS(
+	jnc.DynamicLayout* layout,
+	S const* s
+) {
+	dylayout (layout) {
+		dyfield uint8_t count;
+		dyfield uint8_t a : 3;
+		dyfield uint8_t b : 2 [count];
+		dyfield uint8_t c : 2;
+		dyfield uint8_t none : 1 [count - 6]; // zero elements -- must not break the run of bit fields
+		dyfield uint8_t d : 1 [10];
+		dyfield uint8_t e : 7;
+		dyfield uint8_t f;
+
+		assert(a == s.m_a && c == s.m_c && e == s.m_e && f == s.m_f);
+		for (size_t i = 0; i < count; i++)
+			assert(b[i] == s.m_b[i]);
+
+		for (size_t i = 0; i < 10; i++)
+			assert(d[i] == s.m_d[i]);
+
+		assert(b[3] == 3 && d[9] == 1);
+	}
+}
+
+void testLayout() {
+	S s;
+	initialize(&s);
+
+	LogSink sink;
+	jnc.DynamicLayout layout(sink, &s, sizeof(s));
+	layoutS(layout, &s).blockingWait();
+	assert(layout.m_size == sizeof(S));
+
+	string_t log = sink.m_log;
+	assert(log == "struct@0;a:0:3@1;b:3:2[6]@1=012301;c:0:2@3;none:0:1[0]@4=;d:2:1[10]@3=1001001001;e:0:7@5;struct@6;");
+
+	LogSink sink2; // one byte at a time
+	char const* p = (char const*)&s;
+	layout.reset(jnc.DynamicLayoutMode.Stream, sink2, p, 1);
+	jnc.Promise* promise = layoutS(layout, &s);
+	for (size_t i = 1; i < sizeof(S); i++)
+		layout.resume(p + i, 1);
+
+	promise.blockingWait();
+	assert(sink2.m_log == log);
+
+	jnc.DynamicLayout layout2(null, &s, sizeof(s)); // no sink
+	layoutS(layout2, &s).blockingWait();
+	assert(layout2.m_size == sizeof(S));
+}
+
+void testBuilder() {
+	S s;
+	initialize(&s);
+
+	jnc.DynamicLayoutSectionBuilder builder;
+	jnc.DynamicLayout layout(builder, &s, sizeof(s));
+	layoutS(layout, &s).blockingWait();
+
+	jnc.DynamicLayoutSection const* a = builder.m_sectionGroup.m_sectionArray[1];
+	assert(a.m_sectionKind == jnc.DynamicLayoutSectionKind.Field && a.m_bitOffset == 0 && a.m_bitCount == 3 && a.m_elementCount == 0);
+
+	jnc.DynamicLayoutSection const* b = builder.m_sectionGroup.m_sectionArray[2];
+	assert(b.m_sectionKind == jnc.DynamicLayoutSectionKind.Array);
+	assert(b.m_offset == 1 && b.m_size == 2);
+	assert(b.m_bitOffset == 3 && b.m_bitCount == 2 && b.m_elementCount == 6);
+
+	jnc.DynamicLayoutSection const* none = builder.m_sectionGroup.m_sectionArray[4];
+	assert(none.m_sectionKind == jnc.DynamicLayoutSectionKind.Array && none.m_size == 0 && none.m_elementCount == 0);
+}
+
+//..............................................................................
+
+struct BigEndian {
+	uint16_t bigendian m_a : 5;
+	int16_t bigendian m_b : 3 [9];
+	uint16_t bigendian m_c : 4;
+}
+
+void testBigEndian() {
+	BigEndian s;
+	s.m_a = 21;
+	for (size_t i = 0; i < countof(s.m_b); i++)
+		s.m_b[i] = (int16_t)(i - 4);
+
+	s.m_c = 9;
+
+	size_t count = 9;
+	string_t name = "b";
+	jnc.DynamicLayout layout(null, &s, sizeof(s));
+	dylayout (layout) {
+		dyfield uint16_t bigendian a : 5;
+		[ displayName = name ]
+		dyfield int16_t bigendian b : 3 [count];
+		dyfield uint16_t bigendian c : 4;
+
+		assert(a == 21 && c == 9);
+		for (size_t i = 0; i < count; i++)
+			assert(b[i] == s.m_b[i]);
+
+		assert(b[0] == -4 && b[7] == 3);
+	}
+
+	assert(layout.m_size == sizeof(s));
+}
+
+//..............................................................................
+
+bool errorcode layoutBits(
+	jnc.DynamicLayout* layout,
+	size_t count,
+	size_t i
+) {
+	dylayout (layout) {
+		dyfield uint8_t bits : 1 [count];
+		return bits[i] != 0;
+	}
+
+	return false;
+}
+
+bool errorcode layoutBytes(
+	jnc.DynamicLayout* layout,
+	size_t count
+) {
+	dylayout (layout) {
+		dyfield uint8_t bytes : 8 [count];
+	}
+
+	return true;
+}
+
+bool isFailed(
+	size_t count,
+	size_t i,
+	string_t error
+) {
+	static uint8_t const data[] = { 0xff, 0xff };
+	jnc.DynamicLayout layout(null, data, sizeof(data));
+
+	try {
+		layoutBits(layout, count, i);
+		return false;
+
+	catch:
+		assert(strstr(std.getLastError().m_description, error));
+	}
+
+	return true;
+}
+
+void testErrors() {
+	assert(!isFailed(9, 8, ""));
+	assert(!isFailed(16, 15, ""));
+	assert(isFailed(9, 9, "out of bounds")); // still inside the last byte
+	assert(isFailed(0, 0, "out of bounds"));
+	assert(isFailed(17, 0, "underflow"));
+	assert(isFailed(-1, 0, "underflow"));
+
+	jnc.DynamicLayout layout(null, "abc", 3);
+
+	try {
+		layoutBytes(layout, -1);
+		assert(false);
+
+	catch:
+		assert(strstr(std.getLastError().m_description, "overflow"));
+	}
+}
+
+//..............................................................................
+
+int main() {
+	testLayout();
+	testBuilder();
+	testBigEndian();
+	testErrors();
+	return 0;
+}
+
+//..............................................................................

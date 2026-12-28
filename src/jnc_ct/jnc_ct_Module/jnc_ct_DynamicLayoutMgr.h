@@ -48,6 +48,7 @@ protected:
 	Type* m_type;
 	Value m_offsetValue;
 	Value m_bitOffsetValue;
+	Value m_bitArrayElementCountValue;
 	uint_t m_bitCount;
 	uint_t m_ptrTypeFlags;
 
@@ -73,6 +74,11 @@ public:
 	const Value&
 	getBitOffsetValue() const {
 		return m_bitOffsetValue;
+	}
+
+	const Value&
+	getBitArrayElementCountValue() const {
+		return m_bitArrayElementCountValue;
 	}
 
 	uint_t

@@ -87,6 +87,21 @@ class DynamicLayoutSink {
 		return DynamicLayoutSinkResult.Continue;
 	}
 
+	// use jnc.getBitArrayPos (from jnc_BitArray.jnc) to locate elements
+
+	virtual DynamicLayoutSinkResult errorcode onBitArray(
+		ModuleItemDecl* decl,
+		Type* type,
+		uint_t bitOffset, // of the first element
+		uint_t bitCount,
+		size_t elementCount,
+		PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	) {
+		return DynamicLayoutSinkResult.Continue;
+	}
+
 	virtual DynamicLayoutSinkResult errorcode onGroupOpened(
 		ModuleItemDecl* decl,
 		size_t offset // we don't know the group size at this point
@@ -263,7 +278,7 @@ protected:
 		bool isAsync
 	);
 
-	// addBitField -> uint64_t:
+	// addBitField/addBitArray -> uint64_t:
 	//     higher 56-bits - byte offset
 	//     lower 8-bits - bit offset
 
@@ -273,6 +288,17 @@ protected:
 		size_t dynamicAttrCount,
 		void thin* type,
 		uint_t bitCount,
+		uint_t ptrTypeFlags,
+		bool isAsync
+	);
+
+	uint64_t errorcode addBitArray(
+		void thin* decl,
+		variant_t const thin* dynamicAttrArray,
+		size_t dynamicAttrCount,
+		void thin* type,
+		uint_t bitCount,
+		size_t elementCount,
 		uint_t ptrTypeFlags,
 		bool isAsync
 	);

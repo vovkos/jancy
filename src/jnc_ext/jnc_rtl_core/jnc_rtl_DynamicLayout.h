@@ -75,6 +75,20 @@ DynamicLayoutSink_OnBitFieldFunc(
 
 typedef
 DynamicLayoutSinkResult
+DynamicLayoutSink_OnBitArrayFunc(
+	DynamicLayoutSink* sink,
+	ModuleItemDecl* decl,
+	Type* type,
+	uint_t bitOffset,
+	uint_t bitCount,
+	size_t elementCount,
+	uint_t ptrTypeFlags,
+	size_t offset,
+	DataPtr ptr
+);
+
+typedef
+DynamicLayoutSinkResult
 DynamicLayoutSink_OnGroupOpenedFunc(
 	DynamicLayoutSink* sink,
 	ModuleItemDecl* decl,
@@ -98,6 +112,7 @@ struct DynamicLayoutSinkVtable {
 	DynamicLayoutSink_OnArrayFunc* m_onArrayFunc;
 	DynamicLayoutSink_OnFieldFunc* m_onFieldFunc;
 	DynamicLayoutSink_OnBitFieldFunc* m_onBitFieldFunc;
+	DynamicLayoutSink_OnBitArrayFunc* m_onBitArrayFunc;
 	DynamicLayoutSink_OnGroupOpenedFunc* m_onGroupOpenedFunc;
 	DynamicLayoutSink_OnGroupClosedFunc* m_onGroupClosedFunc;
 };
@@ -162,6 +177,20 @@ public:
 	}
 
 	DynamicLayoutSinkResult
+	onBitArray(
+		ModuleItemDecl* decl,
+		Type* type,
+		uint_t bitOffset,
+		uint_t bitCount,
+		size_t elementCount,
+		uint_t ptrTypeFlags,
+		size_t offset,
+		DataPtr ptr
+	) {
+		return ((DynamicLayoutSinkVtable*)m_vtable)->m_onBitArrayFunc(this, decl, type, bitOffset, bitCount, elementCount, ptrTypeFlags, offset, ptr);
+	}
+
+	DynamicLayoutSinkResult
 	onGroupOpened(
 		ModuleItemDecl* decl,
 		size_t offset
@@ -203,15 +232,9 @@ protected:
 	struct NotificationParams { // a pending data section notification (stream mode)
 		DynamicLayoutSectionKind m_sectionKind;
 		size_t m_offset;
-
-		union {
-			size_t m_elementCount; // arrays
-			struct {               // bitfields
-				uint_t m_bitOffset;
-				uint_t m_bitCount;
-			};
-		};
-
+		size_t m_elementCount; // arrays
+		uint_t m_bitOffset;    // bitfields & bitfield arrays
+		uint_t m_bitCount;
 		uint_t m_ptrTypeFlags;
 
 		NotificationParams() {
@@ -258,6 +281,19 @@ protected:
 			size_t offset
 		) {
 			setup(DynamicLayoutSectionKind_Field, ptrTypeFlags, offset);
+			m_bitOffset = bitOffset;
+			m_bitCount = bitCount;
+		}
+
+		void
+		setupBitArray(
+			uint_t bitOffset,
+			uint_t bitCount,
+			size_t elementCount,
+			uint_t ptrTypeFlags,
+			size_t offset
+		) {
+			setupArray(elementCount, ptrTypeFlags, offset);
 			m_bitOffset = bitOffset;
 			m_bitCount = bitCount;
 		}
@@ -394,6 +430,19 @@ public:
 		bool isAsync
 	);
 
+	uint64_t
+	JNC_CDECL
+	addBitArray(
+		ct::ModuleItemDecl* decl,
+		const Variant* dynamicAttrArray,
+		size_t dynamicAttrCount,
+		ct::Type* type,
+		uint_t bitCount,
+		size_t elementCount,
+		uint_t ptrTypeFlags,
+		bool isAsync
+	);
+
 	size_t
 	JNC_CDECL
 	openGroup(
@@ -411,6 +460,17 @@ protected:
 	addSize(
 		size_t size,
 		bool isAsync
+	);
+
+	SizeStatus
+	addBits( // continues the last bit field, if possible
+		ct::Type* type,
+		uint_t bitCount,
+		size_t elementCount,
+		uint_t ptrTypeFlags,
+		bool isAsync,
+		size_t* offset,
+		uint_t* bitOffset
 	);
 
 	void
@@ -444,6 +504,8 @@ DynamicLayout::NotificationParams::setup(
 	m_sectionKind = sectionKind;
 	m_offset = offset;
 	m_elementCount = 0;
+	m_bitOffset = 0;
+	m_bitCount = 0;
 	m_ptrTypeFlags = ptrTypeFlags;
 }
 

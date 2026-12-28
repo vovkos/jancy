@@ -1,0 +1,19 @@
+//..............................................................................
+//
+// constant index past the end of a bit field array in a dynamic layout
+//
+
+//..............................................................................
+
+int main() {
+	uint8_t buffer[4];
+	jnc.DynamicLayout layout(null, buffer, sizeof(buffer));
+	dylayout (layout) {
+		dyfield uint8_t a : 1 [5];
+		int x = a[5];
+	}
+
+	return 0;
+}
+
+//..............................................................................

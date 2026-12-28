@@ -1,0 +1,19 @@
+//..............................................................................
+//
+// dyfields are read-only -- elements of bit field arrays, too
+//
+
+//..............................................................................
+
+int main() {
+	uint8_t buffer[4];
+	jnc.DynamicLayout layout(null, buffer, sizeof(buffer));
+	dylayout (layout) {
+		dyfield uint8_t a : 1 [5];
+		a[1] = 1;
+	}
+
+	return 0;
+}
+
+//..............................................................................

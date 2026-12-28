@@ -59,6 +59,7 @@ JNC_BEGIN_TYPE_FUNCTION_MAP(DynamicLayout)
 	JNC_MAP_FUNCTION("addArray", &DynamicLayout::addArray)
 	JNC_MAP_FUNCTION("addField", &DynamicLayout::addField)
 	JNC_MAP_FUNCTION("addBitField", &DynamicLayout::addBitField)
+	JNC_MAP_FUNCTION("addBitArray", &DynamicLayout::addBitArray)
 	JNC_MAP_FUNCTION("openGroup", &DynamicLayout::openGroup)
 	JNC_MAP_FUNCTION("closeGroupsTo", &DynamicLayout::closeGroupsTo)
 JNC_END_TYPE_FUNCTION_MAP()
@@ -283,7 +284,7 @@ getArraySize(
 	ct::Type* type,
 	size_t elementCount
 ) {
-	if (elementCount && type->getSize() > (size_t)-1 / elementCount)
+	if (elementCount && type->getSize() >= (size_t)-1 / elementCount) // -1 is reserved for errors
 		return err::fail<size_t>(-1, "dynamic array size overflow");
 
 	return type->getSize() * elementCount;
@@ -307,6 +308,76 @@ DynamicLayout::addSize(
 	prepareForAwait();
 	m_state = DynamicLayoutState_AwaitSize; // the sink will be notified in resume()
 	return SizeStatus_Incomplete;
+}
+
+DynamicLayout::SizeStatus
+DynamicLayout::addBits(
+	ct::Type* type,
+	uint_t bitCount,
+	size_t elementCount,
+	uint_t ptrTypeFlags,
+	bool isAsync,
+	size_t* resultOffset,
+	uint_t* resultBitOffset
+) {
+	ASSERT(ptrTypeFlags & PtrTypeFlag_BitField);
+
+	size_t baseTypeBitCount = type->getSize() * 8;
+	if (bitCount > baseTypeBitCount)
+		return err::fail<SizeStatus>(SizeStatus_Error, "type of bit field too small for number of bits");
+
+	if (!elementCount) { // the next bit field still continues the last one
+		*resultOffset = m_size;
+		*resultBitOffset = 0;
+		return SizeStatus_Complete;
+	}
+
+	bool isMerged = m_lastBitFieldType && m_lastBitFieldType->isEqual(type);
+
+	size_t bitOffset;
+	if (ptrTypeFlags & PtrTypeFlag_BigEndian) {
+		isMerged = isMerged && m_lastBitOffset >= bitCount;
+		bitOffset = (isMerged ? m_lastBitOffset : baseTypeBitCount) - bitCount;
+	} else {
+		size_t lastBitEnd = m_lastBitOffset + m_lastBitCount;
+		isMerged = isMerged && lastBitEnd + bitCount <= baseTypeBitCount;
+		bitOffset = isMerged ? lastBitEnd : 0;
+	}
+
+	uint_t lastBitOffset;
+	size_t lastUnitIdx = getBitArrayElementPos(
+		baseTypeBitCount,
+		(uint_t)bitOffset,
+		bitCount,
+		ptrTypeFlags,
+		elementCount - 1,
+		&lastBitOffset
+	);
+
+	SizeStatus status = SizeStatus_Complete;
+	size_t offset = m_size;
+	size_t newUnitCount = lastUnitIdx + 1;
+	if (isMerged) { // shares the unit with the last bit field, which is complete by now
+		offset -= type->getSize();
+		newUnitCount--;
+	}
+
+	if (newUnitCount) {
+		size_t size = getArraySize(type, newUnitCount);
+		if (size == -1)
+			return SizeStatus_Error;
+
+		status = addSize(size, isAsync);
+		if (status == SizeStatus_Error)
+			return SizeStatus_Error;
+	}
+
+	m_lastBitFieldType = type;
+	m_lastBitOffset = lastBitOffset;
+	m_lastBitCount = bitCount;
+	*resultOffset = offset;
+	*resultBitOffset = (uint_t)bitOffset;
+	return status;
 }
 
 size_t
@@ -446,46 +517,14 @@ DynamicLayout::addBitField(
 	uint_t ptrTypeFlags,
 	bool isAsync
 ) {
-	ASSERT(ptrTypeFlags & PtrTypeFlag_BitField);
-
 	if (m_state == DynamicLayoutState_Stopped)
 		return (uint64_t)m_size << 8;
 
-	size_t size = type->getSize();
-	size_t baseBitCount = size * 8;
-	if (bitCount > baseBitCount)
-		return err::fail<uint64_t>(-1, "type of bit field too small for number of bits");
-
-	bool isMerged = m_lastBitFieldType && m_lastBitFieldType->isEqual(type);
-
-	size_t bitOffset;
-	if (ptrTypeFlags & PtrTypeFlag_BigEndian) {
-		if (!isMerged) {
-			bitOffset = baseBitCount - bitCount;
-		} else {
-			isMerged = m_lastBitOffset >= bitCount;
-			bitOffset = isMerged ? m_lastBitOffset - bitCount : baseBitCount - bitCount;
-		}
-	} else {
-		if (!isMerged) {
-			bitOffset = 0;
-		} else {
-			size_t lastBitOffset = m_lastBitOffset + m_lastBitCount;
-			isMerged = lastBitOffset + bitCount <= baseBitCount;
-			bitOffset = isMerged ? lastBitOffset : 0;
-		}
-	}
-
-	SizeStatus status;
-	size_t offset = m_size;
-	if (isMerged) { // shares bytes with the previous bit field, which is complete by now
-		offset -= size;
-		status = SizeStatus_Complete;
-	} else {
-		status = addSize(size, isAsync);
-		if (status == SizeStatus_Error)
-			return -1;
-	}
+	size_t offset;
+	uint_t bitOffset;
+	SizeStatus status = addBits(type, bitCount, 1, ptrTypeFlags, isAsync, &offset, &bitOffset);
+	if (status == SizeStatus_Error)
+		return -1;
 
 	if (m_sink) {
 		m_currentDecl = getRtlDecl(decl, dynamicAttrArray, dynamicAttrCount);
@@ -516,10 +555,62 @@ DynamicLayout::addBitField(
 		}
 	}
 
-	m_lastBitFieldType = type;
-	m_lastBitOffset = bitOffset;
-	m_lastBitCount = bitCount;
-	return (offset << 8) | bitOffset;
+	return ((uint64_t)offset << 8) | bitOffset;
+}
+
+uint64_t
+JNC_CDECL
+DynamicLayout::addBitArray(
+	ct::ModuleItemDecl* decl,
+	const Variant* dynamicAttrArray,
+	size_t dynamicAttrCount,
+	ct::Type* type,
+	uint_t bitCount,
+	size_t elementCount,
+	uint_t ptrTypeFlags,
+	bool isAsync
+) {
+	if (m_state == DynamicLayoutState_Stopped)
+		return (uint64_t)m_size << 8;
+
+	size_t offset;
+	uint_t bitOffset;
+	SizeStatus status = addBits(type, bitCount, elementCount, ptrTypeFlags, isAsync, &offset, &bitOffset);
+	if (status == SizeStatus_Error)
+		return -1;
+
+	if (m_sink) {
+		m_currentDecl = getRtlDecl(decl, dynamicAttrArray, dynamicAttrCount);
+		m_currentType = rtl::getType(type);
+
+		if (status != SizeStatus_Complete)
+			m_pendingNotification.setupBitArray(
+				bitOffset,
+				bitCount,
+				elementCount,
+				ptrTypeFlags,
+				offset
+			);
+		else {
+			DynamicLayoutSinkResult result = m_sink->onBitArray(
+				m_currentDecl,
+				m_currentType,
+				bitOffset,
+				bitCount,
+				elementCount,
+				ptrTypeFlags,
+				offset,
+				m_ptr.getOffsetPtr(offset)
+			);
+
+			m_currentDecl = NULL;
+			m_currentType = NULL;
+			if (!processSinkResult(result))
+				return -1;
+		}
+	}
+
+	return ((uint64_t)offset << 8) | bitOffset;
 }
 
 size_t
@@ -643,14 +734,27 @@ DynamicLayout::sendPendingNotification() {
 		break;
 
 	case DynamicLayoutSectionKind_Array:
-		result = m_sink->onArray(
-			m_currentDecl,
-			m_currentType,
-			m_pendingNotification.m_elementCount,
-			m_pendingNotification.m_ptrTypeFlags,
-			m_pendingNotification.m_offset,
-			ptr
-		);
+		if (m_pendingNotification.m_ptrTypeFlags & PtrTypeFlag_BitField)
+			result = m_sink->onBitArray(
+				m_currentDecl,
+				m_currentType,
+				m_pendingNotification.m_bitOffset,
+				m_pendingNotification.m_bitCount,
+				m_pendingNotification.m_elementCount,
+				m_pendingNotification.m_ptrTypeFlags,
+				m_pendingNotification.m_offset,
+				ptr
+			);
+		else
+			result = m_sink->onArray(
+				m_currentDecl,
+				m_currentType,
+				m_pendingNotification.m_elementCount,
+				m_pendingNotification.m_ptrTypeFlags,
+				m_pendingNotification.m_offset,
+				ptr
+			);
+
 		break;
 
 	case DynamicLayoutSectionKind_Field:

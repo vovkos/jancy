@@ -65,14 +65,9 @@ public:
 	size_t m_offset;
 	size_t m_size;
 
-	union {
-		size_t m_elementCount;
-		struct {
-			uint_t m_bitOffset;
-			uint_t m_bitCount;
-		};
-	};
-
+	size_t m_elementCount;
+	uint_t m_bitOffset;
+	uint_t m_bitCount;
 	uint_t m_ptrTypeFlags;
 
 protected:
@@ -158,6 +153,19 @@ public:
 		Type* type,
 		uint_t bitOffset,
 		uint_t bitCount,
+		uint_t ptrTypeFlags,
+		size_t offset,
+		DataPtr ptr
+	);
+
+	DynamicLayoutSinkResult
+	JNC_CDECL
+	onBitArray(
+		ModuleItemDecl* decl,
+		Type* type,
+		uint_t bitOffset,
+		uint_t bitCount,
+		size_t elementCount,
 		uint_t ptrTypeFlags,
 		size_t offset,
 		DataPtr ptr

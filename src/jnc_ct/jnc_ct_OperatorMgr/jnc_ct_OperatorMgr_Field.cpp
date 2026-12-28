@@ -372,15 +372,15 @@ OperatorMgr::getStructField(
 bool
 OperatorMgr::getBitArrayProperty(
 	const Value& opValue,
-	Field* field,
+	Type* type,
+	const Value& bitOffsetValue,
+	uint_t bitCount,
+	const Value& elementCountValue,
 	Value* resultValue
 ) {
-	ASSERT(field->isBitArray());
-
 	if (opValue.getType()->getTypeKind() != TypeKind_DataRef)
 		return err::fail("indexing register-based bit field arrays is not supported yet");
 
-	Type* type = field->getType();
 	Type* unitType = getBitFieldUnitType(type);
 	uint_t ptrTypeFlags = opValue.getType()->getFlags() & PtrTypeFlag_All;
 
@@ -417,13 +417,31 @@ OperatorMgr::getBitArrayProperty(
 	if (!result)
 		return false;
 
-	Type* sizeType = m_module->m_typeMgr.getPrimitiveType(TypeKind_SizeT);
 	Closure* closure = resultValue->createClosure();
 	closure->append(ptrValue);
-	closure->append(Value(field->getBitOffset(), sizeType));
-	closure->append(Value(field->getBitCount(), sizeType));
-	closure->append(Value(field->getBitArrayElementCount(), sizeType));
+	closure->append(bitOffsetValue);
+	closure->append(Value(bitCount, m_module->m_typeMgr.getPrimitiveType(TypeKind_SizeT)));
+	closure->append(elementCountValue);
 	return true;
+}
+
+bool
+OperatorMgr::getBitArrayProperty(
+	const Value& opValue,
+	Field* field,
+	Value* resultValue
+) {
+	ASSERT(field->isBitArray());
+
+	Type* sizeType = m_module->m_typeMgr.getPrimitiveType(TypeKind_SizeT);
+	return getBitArrayProperty(
+		opValue,
+		field->getType(),
+		Value(field->getBitOffset(), sizeType),
+		field->getBitCount(),
+		Value(field->getBitArrayElementCount(), sizeType),
+		resultValue
+	);
 }
 
 bool

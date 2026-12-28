@@ -1435,6 +1435,16 @@ public:
 
 	bool
 	getBitArrayProperty(
+		const Value& opValue, // the first unit
+		Type* type,
+		const Value& bitOffsetValue,
+		uint_t bitCount,
+		const Value& elementCountValue,
+		Value* resultValue
+	);
+
+	bool
+	getBitArrayProperty(
 		const Value& opValue,
 		Field* field,
 		Value* resultValue

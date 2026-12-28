@@ -78,6 +78,7 @@ JNC_BEGIN_TYPE_FUNCTION_MAP(DynamicLayoutSectionBuilder)
 	JNC_MAP_FUNCTION("onArray", &DynamicLayoutSectionBuilder::onArray)
 	JNC_MAP_FUNCTION("onField", &DynamicLayoutSectionBuilder::onField)
 	JNC_MAP_FUNCTION("onBitField", &DynamicLayoutSectionBuilder::onBitField)
+	JNC_MAP_FUNCTION("onBitArray", &DynamicLayoutSectionBuilder::onBitArray)
 	JNC_MAP_FUNCTION("onGroupOpened", &DynamicLayoutSectionBuilder::onGroupOpened)
 	JNC_MAP_FUNCTION("onGroupClosed", &DynamicLayoutSectionBuilder::onGroupClosed)
 JNC_END_TYPE_FUNCTION_MAP()
@@ -87,6 +88,7 @@ JNC_BEGIN_CLASS_TYPE_VTABLE(DynamicLayoutSectionBuilder)
 	JNC_CLASS_TYPE_VTABLE_ENTRY(&DynamicLayoutSectionBuilder::onArray)
 	JNC_CLASS_TYPE_VTABLE_ENTRY(&DynamicLayoutSectionBuilder::onField)
 	JNC_CLASS_TYPE_VTABLE_ENTRY(&DynamicLayoutSectionBuilder::onBitField)
+	JNC_CLASS_TYPE_VTABLE_ENTRY(&DynamicLayoutSectionBuilder::onBitArray)
 	JNC_CLASS_TYPE_VTABLE_ENTRY(&DynamicLayoutSectionBuilder::onGroupOpened)
 	JNC_CLASS_TYPE_VTABLE_ENTRY(&DynamicLayoutSectionBuilder::onGroupClosed)
 JNC_END_CLASS_TYPE_VTABLE()
@@ -196,6 +198,40 @@ DynamicLayoutSectionBuilder::onBitField(
 	DataPtr ptr
 ) {
 	DynamicLayoutSection* section = addSection(DynamicLayoutSectionKind_Field, decl, type, offset, type->getItem()->getSize());
+	section->m_bitOffset = bitOffset;
+	section->m_bitCount = bitCount;
+	section->m_ptrTypeFlags = ptrTypeFlags;
+	return DynamicLayoutSinkResult_Continue;
+}
+
+DynamicLayoutSinkResult
+JNC_CDECL
+DynamicLayoutSectionBuilder::onBitArray(
+	ModuleItemDecl* decl,
+	Type* type,
+	uint_t bitOffset,
+	uint_t bitCount,
+	size_t elementCount,
+	uint_t ptrTypeFlags,
+	size_t offset,
+	DataPtr ptr
+) {
+	ct::Type* baseType = type->getItem();
+	size_t unitCount = 0;
+	if (elementCount) {
+		uint_t lastBitOffset;
+		unitCount = 1 + getBitArrayElementPos(
+			baseType,
+			bitOffset,
+			bitCount,
+			ptrTypeFlags,
+			elementCount - 1,
+			&lastBitOffset
+		);
+	}
+
+	DynamicLayoutSection* section = addSection(DynamicLayoutSectionKind_Array, decl, type, offset, baseType->getSize() * unitCount);
+	section->m_elementCount = elementCount;
 	section->m_bitOffset = bitOffset;
 	section->m_bitCount = bitCount;
 	section->m_ptrTypeFlags = ptrTypeFlags;

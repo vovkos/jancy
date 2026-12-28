@@ -261,7 +261,8 @@ BinOp_Idx::propertyIndexOperator(
 
 	if (rawOpValue1.getValueKind() == ValueKind_Property &&
 		(rawOpValue1.getProperty()->getFlags() & PropertyFlag_BitArray) &&
-		rawOpValue2.getValueKind() == ValueKind_Const
+		rawOpValue2.getValueKind() == ValueKind_Const &&
+		closure->getArgValueList()->getTail()->getValueKind() == ValueKind_Const // dyfields may have dynamic element counts
 	) {
 		Value idxValue;
 		bool result = m_module->m_operatorMgr.castOperator(rawOpValue2, TypeKind_IntPtr, &idxValue);
