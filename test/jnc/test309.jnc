@@ -1,0 +1,70 @@
+//..............................................................................
+//
+// autoget properties of struct types
+//
+
+//..............................................................................
+
+struct Point {
+	int m_x;
+	int m_y;
+
+	int sum() const {
+		return m_x + m_y;
+	}
+}
+
+class C {
+	int m_setCount;
+
+	Point autoget property m_pos;
+	int autoget property m_x;
+
+	int m_a: 3;
+	int m_b: 5;
+
+	property m_bitField {
+		autoget alias m_value = m_b;
+
+		void set(int x) {
+			m_b = x;
+		}
+	}
+}
+
+void C.m_pos.set(Point pos) {
+	m_value = pos;
+	m_value.m_y++; // the property itself can write to the field
+	m_setCount++;
+}
+
+void C.m_x.set(int x) {
+	m_value = x;
+	m_setCount++;
+}
+
+int main() {
+	Point pos;
+	pos.m_x = 10;
+	pos.m_y = 20;
+
+	C c;
+	c.m_pos = pos;
+	assert(c.m_setCount == 1);
+	assert(c.m_pos.m_x == 10 && c.m_pos.m_y == 21);
+	assert(c.m_pos.sum() == 31);
+
+	int const* p = &c.m_pos.m_x;
+	assert(*p == 10);
+
+	c.m_x = 5;
+	c.m_x += 2;
+	c.m_x++;
+	assert(c.m_x == 8 && c.m_setCount == 4);
+
+	c.m_bitField = 10;
+	assert(c.m_bitField == 10 && c.m_b == 10 && c.m_a == 0);
+	return 0;
+}
+
+//..............................................................................

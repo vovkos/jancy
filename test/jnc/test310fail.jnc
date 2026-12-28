@@ -1,0 +1,27 @@
+//..............................................................................
+//
+// fields of an autoget value cannot be written bypassing the setter
+//
+
+//..............................................................................
+
+struct Point {
+	int m_x;
+	int m_y;
+}
+
+class C {
+	Point autoget property m_pos;
+}
+
+void C.m_pos.set(Point pos) {
+	m_value = pos;
+}
+
+int main() {
+	C c;
+	c.m_pos.m_x = 5;
+	return 0;
+}
+
+//..............................................................................

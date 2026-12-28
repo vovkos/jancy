@@ -290,8 +290,14 @@ OperatorMgr::getProperty(
 
 	if (opValue.getValueKind() == ValueKind_Property) {
 		Property* prop = opValue.getProperty();
-		if (prop->getFlags() & PropertyFlag_AutoGet)
-			return getPropertyAutoGetValue(opValue, resultValue);
+		if (prop->getFlags() & PropertyFlag_AutoGet) {
+			bool result = getPropertyAutoGetValue(opValue, resultValue);
+			if (!result)
+				return false;
+
+			resultValue->overrideType(getConstKindPtrType(resultValue->getType(), ConstKind_Const)); // only writable via the setter
+			return true;
+		}
 	}
 
 	Value getterValue;
