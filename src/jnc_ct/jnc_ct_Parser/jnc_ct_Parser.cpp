@@ -2394,7 +2394,7 @@ Parser::declareData(
 				return false;
 
 			if (isBitArray)
-				field->setBitArray(&declarator->m_bitArrayElementCountInitializer);
+				sl::takeOver(&field->m_bitArrayElementCountInitializer, &declarator->m_bitArrayElementCountInitializer);
 
 			assignDeclarationAttributes(field, field, declarator);
 
@@ -2549,7 +2549,7 @@ Parser::declareData(
 			return false;
 
 		if (isBitArray)
-			field->setBitArray(&declarator->m_bitArrayElementCountInitializer);
+			sl::takeOver(&field->m_bitArrayElementCountInitializer, &declarator->m_bitArrayElementCountInitializer);
 
 		m_storageKind = storageKind;
 		assignDeclarationAttributes(field, field, declarator);

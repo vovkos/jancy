@@ -32,6 +32,7 @@ class Property:
 	friend class FunctionMgr;
 	friend class Parser;
 	friend class Template;
+	friend class OperatorMgr;
 
 protected:
 	class DefaultStaticConstructor: public CompilableFunction {

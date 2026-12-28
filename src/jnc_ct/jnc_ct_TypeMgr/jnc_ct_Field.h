@@ -37,7 +37,7 @@ protected:
 	size_t m_offset;
 	uint_t m_bitOffset;
 	uint_t m_bitCount;
-	size_t m_bitArrayElementCount;
+	size_t m_bitArrayElementCount; // 0 if not a bit array
 	size_t m_bitArrayUnitCount; // a unit is m_type
 	uint_t m_ptrTypeFlags;
 	uint_t m_llvmIndex;
@@ -73,7 +73,8 @@ public:
 
 	bool
 	isBitArray() {
-		return (m_flags & FieldFlag_BitArray) != 0;
+		ASSERT(m_bitArrayElementCountInitializer.isEmpty()); // the element count is calculated during layout
+		return m_bitArrayElementCount != 0;
 	}
 
 	size_t
@@ -130,12 +131,6 @@ protected:
 	virtual
 	sl::StringRef
 	createItemString(size_t index);
-
-	void
-	setBitArray(sl::List<Token>* elementCountInitializer) {
-		sl::takeOver(&m_bitArrayElementCountInitializer, elementCountInitializer);
-		m_flags |= FieldFlag_BitArray;
-	}
 
 	bool
 	prepareBitField();

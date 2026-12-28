@@ -50,7 +50,7 @@ Field::prepareBitField() {
 	if (m_bitCount > m_type->getSize() * 8)
 		return err::fail("type of bit field too small for number of bits");
 
-	if (!isBitArray()) {
+	if (m_bitArrayElementCountInitializer.isEmpty()) {
 		m_ptrTypeFlags |= PtrTypeFlag_BitField;
 		return true;
 	}
@@ -74,7 +74,7 @@ Field::prepareBitField() {
 
 void
 Field::layoutBitArray() {
-	ASSERT(isBitArray() && m_bitArrayElementCount);
+	ASSERT(isBitArray());
 
 	size_t baseBitCount = m_type->getSize() * 8;
 	size_t bitOffset = (m_ptrTypeFlags & PtrTypeFlag_BigEndian) ? baseBitCount - m_bitOffset - m_bitCount : m_bitOffset;

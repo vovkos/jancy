@@ -51,12 +51,22 @@ BitArrayPos getBitArrayPos(
 	return pos;
 }
 
+void checkBitArrayIndex(
+	size_t count,
+	size_t i
+) {
+	if (i >= count)
+		throw $"index '%1' is out of bounds in bit field array of size '%2'"((intptr_t)i, count);
+}
+
 T getBitArrayElement<T, P>(
 	P p,
 	size_t bitOffset,
 	size_t bitCount,
+	size_t count,
 	size_t i
 ) {
+	checkBitArrayIndex(count, i);
 	BitArrayPos pos = getBitArrayPos(sizeof(T) * 8, bitOffset, bitCount, i, PtrTraits<P>.IsBigEndian);
 	uint64_t x = (uint64_t)p[pos.m_unitIdx] >> pos.m_bitOffset & (uint64_t)-1 >> (64 - bitCount);
 	if ((T)-1 < 0) { // extend with sign bit
@@ -75,15 +85,17 @@ T const indexed property g_constBitArray<T, P>(
 	P p,
 	size_t bitOffset,
 	size_t bitCount,
+	size_t count,
 	size_t i
 ) {
-	return getBitArrayElement<T, P>(p, bitOffset, bitCount, i);
+	return getBitArrayElement<T, P>(p, bitOffset, bitCount, count, i);
 }
 
 T indexed property g_bitArray<T, P>(
 	P p,
 	size_t bitOffset,
 	size_t bitCount,
+	size_t count,
 	size_t i
 );
 
@@ -91,21 +103,25 @@ T g_bitArray<T, P>.get(
 	P p,
 	size_t bitOffset,
 	size_t bitCount,
+	size_t count,
 	size_t i
 ) {
-	return getBitArrayElement<T, P>(p, bitOffset, bitCount, i);
+	return getBitArrayElement<T, P>(p, bitOffset, bitCount, count, i);
 }
 
 void g_bitArray<T, P>.set(
 	P p,
 	size_t bitOffset,
 	size_t bitCount,
+	size_t count,
 	size_t i,
 	T value
 ) {
+	checkBitArrayIndex(count, i);
 	BitArrayPos pos = getBitArrayPos(sizeof(T) * 8, bitOffset, bitCount, i, PtrTraits<P>.IsBigEndian);
 	uint64_t mask = (uint64_t)-1 >> (64 - bitCount) << pos.m_bitOffset;
-	p[pos.m_unitIdx] = p[pos.m_unitIdx] & ~mask | (uint64_t)value << pos.m_bitOffset & mask;
+	p += pos.m_unitIdx;
+	*p = *p & ~mask | (uint64_t)value << pos.m_bitOffset & mask;
 }
 
 //! \endcond

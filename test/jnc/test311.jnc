@@ -1,0 +1,39 @@
+//..............................................................................
+//
+// bit field array indices are checked at run time
+//
+
+//..............................................................................
+
+struct S {
+	uint8_t m_a : 1 [5]; // the last 3 bits of the unit are used by m_b
+	uint8_t m_b : 3;
+	uint8_t m_c;
+}
+
+bool errorcode setBit(
+	S* s,
+	int i
+) {
+	s.m_a[i] = 1;
+	return true;
+}
+
+bool errorcode getBit(
+	S* s,
+	int i
+) {
+	uint8_t x = s.m_a[i];
+	return true;
+}
+
+int main() {
+	S s;
+	assert(try setBit(&s, 0) && try setBit(&s, 4));
+	assert(!try setBit(&s, 5) && !try setBit(&s, 8) && !try setBit(&s, -1));
+	assert(try getBit(&s, 4) && !try getBit(&s, 5) && !try getBit(&s, -1));
+	assert(s.m_a[0] == 1 && s.m_a[4] == 1 && s.m_b == 0 && s.m_c == 0);
+	return 0;
+}
+
+//..............................................................................

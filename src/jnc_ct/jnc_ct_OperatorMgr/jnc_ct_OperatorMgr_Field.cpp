@@ -405,12 +405,15 @@ OperatorMgr::getBitArrayProperty(
 		return false;
 
 	ASSERT(findResult.m_item && findResult.m_item->getItemKind() == ModuleItemKind_Template);
-	ModuleItem* prop = ((Template*)findResult.m_item)->instantiate(sl::ArrayRef<Type*>(argTypeArray, countof(argTypeArray)));
-	if (!prop)
+	ModuleItem* item = ((Template*)findResult.m_item)->instantiate(sl::ArrayRef<Type*>(argTypeArray, countof(argTypeArray)));
+	if (!item)
 		return false;
 
-	ASSERT(prop->getItemKind() == ModuleItemKind_Property);
-	bool result = resultValue->trySetProperty((Property*)prop);
+	ASSERT(item->getItemKind() == ModuleItemKind_Property);
+	Property* prop = (Property*)item;
+	prop->m_flags |= PropertyFlag_BitArray;
+
+	bool result = resultValue->trySetProperty(prop);
 	if (!result)
 		return false;
 
@@ -419,6 +422,7 @@ OperatorMgr::getBitArrayProperty(
 	closure->append(ptrValue);
 	closure->append(Value(field->getBitOffset(), sizeType));
 	closure->append(Value(field->getBitCount(), sizeType));
+	closure->append(Value(field->getBitArrayElementCount(), sizeType));
 	return true;
 }
 

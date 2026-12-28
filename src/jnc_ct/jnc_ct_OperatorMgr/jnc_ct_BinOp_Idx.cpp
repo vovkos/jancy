@@ -259,6 +259,21 @@ BinOp_Idx::propertyIndexOperator(
 			m_module->m_operatorMgr.binaryOperator(BinOpKind_Idx, opValue1, rawOpValue2, resultValue);
 	}
 
+	if (rawOpValue1.getValueKind() == ValueKind_Property &&
+		(rawOpValue1.getProperty()->getFlags() & PropertyFlag_BitArray) &&
+		rawOpValue2.getValueKind() == ValueKind_Const
+	) {
+		Value idxValue;
+		bool result = m_module->m_operatorMgr.castOperator(rawOpValue2, TypeKind_IntPtr, &idxValue);
+		if (!result)
+			return false;
+
+		intptr_t i = idxValue.getIntPtr();
+		size_t elementCount = closure->getArgValueList()->getTail()->getSizeT(); // the last bound argument
+		if (i < 0 || (size_t)i >= elementCount)
+			return err::fail("index '%lld' is out of bounds in bit field array of size '%lld'", (int64_t)i, (int64_t)elementCount);
+	}
+
 	rc::Ptr<Closure> prevClosure = closure; // resultValue may be the same as rawOpValue1
 	*resultValue = rawOpValue1;
 	closure = resultValue->createClosure(); // the original must stay intact -- it can be indexed again
