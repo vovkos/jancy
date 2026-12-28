@@ -148,10 +148,13 @@ protected:
 	getLastBitOffset();
 
 	size_t
-	getBitArrayElementPos( // returns the unit index
+	getBitArrayElementPos(
 		size_t i,
 		uint_t* bitOffset
-	);
+	) {
+		ASSERT(i < m_bitArrayElementCount);
+		return jnc::getBitArrayElementPos(m_type, m_bitOffset, m_bitCount, m_ptrTypeFlags, i, bitOffset);
+	}
 };
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .

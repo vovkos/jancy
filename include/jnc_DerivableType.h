@@ -363,6 +363,38 @@ jnc_isConstructibleType(jnc_Type* type) {
 		jnc_DerivableType_getConstructor((jnc_DerivableType*)type).m_item;
 }
 
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// returns the index of the base type unit; same as jnc.getBitArrayPos in jnc_BitArray.jnc
+
+JNC_INLINE
+size_t
+jnc_getBitArrayElementPos(
+	size_t baseTypeBitCount,
+	uint_t firstBitOffset,
+	uint_t bitCount,
+	uint_t ptrTypeFlags,
+	size_t i,
+	uint_t* resultBitOffset
+) {
+	bool_t isBigEndian = (ptrTypeFlags & jnc_PtrTypeFlag_BigEndian) != 0; // laid out from the most significant bit down
+	size_t bitOffset = isBigEndian ? baseTypeBitCount - firstBitOffset - bitCount : firstBitOffset;
+	size_t firstUnitElementCount = (baseTypeBitCount - bitOffset) / bitCount;
+	size_t unitIdx = 0;
+
+	if (i < firstUnitElementCount)
+		bitOffset += i * bitCount;
+	else {
+		size_t unitElementCount = baseTypeBitCount / bitCount;
+		i -= firstUnitElementCount;
+		unitIdx = 1 + i / unitElementCount;
+		bitOffset = i % unitElementCount * bitCount;
+	}
+
+	*resultBitOffset = (uint_t)(isBigEndian ? baseTypeBitCount - bitOffset - bitCount : bitOffset);
+	return unitIdx;
+}
+
 //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
 #ifdef __cplusplus
@@ -383,6 +415,34 @@ inline
 bool
 isConstructibleType(Type* type) {
 	return jnc_isConstructibleType(type) != 0;
+}
+
+//..............................................................................
+
+inline
+size_t
+getBitArrayElementPos(
+	size_t baseTypeBitCount,
+	uint_t firstBitOffset,
+	uint_t bitCount,
+	uint_t ptrTypeFlags,
+	size_t i,
+	uint_t* resultBitOffset
+) {
+	return jnc_getBitArrayElementPos(baseTypeBitCount, firstBitOffset, bitCount, ptrTypeFlags, i, resultBitOffset);
+}
+
+inline
+size_t
+getBitArrayElementPos(
+	Type* baseType,
+	uint_t firstBitOffset,
+	uint_t bitCount,
+	uint_t ptrTypeFlags,
+	size_t i,
+	uint_t* resultBitOffset
+) {
+	return jnc_getBitArrayElementPos(jnc_Type_getSize(baseType) * 8, firstBitOffset, bitCount, ptrTypeFlags, i, resultBitOffset);
 }
 
 //..............................................................................

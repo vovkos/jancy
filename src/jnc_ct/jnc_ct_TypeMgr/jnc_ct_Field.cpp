@@ -90,32 +90,6 @@ Field::getLastBitOffset() {
 	return bitOffset;
 }
 
-size_t
-Field::getBitArrayElementPos(
-	size_t i,
-	uint_t* resultBitOffset
-) {
-	ASSERT(i < m_bitArrayElementCount);
-
-	size_t unitBitCount = m_type->getSize() * 8;
-	bool isBigEndian = (m_ptrTypeFlags & PtrTypeFlag_BigEndian) != 0; // laid out from the most significant bit down
-	size_t bitOffset = isBigEndian ? unitBitCount - m_bitOffset - m_bitCount : m_bitOffset;
-	size_t firstUnitElementCount = (unitBitCount - bitOffset) / m_bitCount;
-	size_t unitIdx = 0;
-
-	if (i < firstUnitElementCount)
-		bitOffset += i * m_bitCount;
-	else {
-		size_t unitElementCount = unitBitCount / m_bitCount;
-		i -= firstUnitElementCount;
-		unitIdx = 1 + i / unitElementCount;
-		bitOffset = i % unitElementCount * m_bitCount;
-	}
-
-	*resultBitOffset = (uint_t)(isBigEndian ? unitBitCount - bitOffset - m_bitCount : bitOffset);
-	return unitIdx;
-}
-
 sl::StringRef
 Field::getValueString(
 	const void* p,

@@ -16,9 +16,6 @@ namespace jnc {
 
 //..............................................................................
 
-//! \cond internal
-
-// P is a pointer to an unsigned integer of the same size as T
 // elements never straddle units: a bit field array has the same layout as a sequence of separate bit fields
 
 struct BitArrayPos {
@@ -27,29 +24,35 @@ struct BitArrayPos {
 }
 
 BitArrayPos getBitArrayPos(
-	size_t unitBitCount,
+	size_t baseTypeBitCount,
 	size_t bitOffset, // of the first element
 	size_t bitCount,
 	size_t i,
 	bool isBigEndian
 ) {
 	if (isBigEndian) // big-endian bit fields are laid out from the most significant bit down
-		bitOffset = unitBitCount - bitOffset - bitCount;
+		bitOffset = baseTypeBitCount - bitOffset - bitCount;
 
 	BitArrayPos pos;
-	size_t firstUnitElementCount = (unitBitCount - bitOffset) / bitCount;
+	size_t firstUnitElementCount = (baseTypeBitCount - bitOffset) / bitCount;
 	if (i < firstUnitElementCount)
 		bitOffset += i * bitCount;
 	else {
-		size_t unitElementCount = unitBitCount / bitCount;
+		size_t unitElementCount = baseTypeBitCount / bitCount;
 		i -= firstUnitElementCount;
 		pos.m_unitIdx = 1 + i / unitElementCount;
 		bitOffset = i % unitElementCount * bitCount;
 	}
 
-	pos.m_bitOffset = isBigEndian ? unitBitCount - bitOffset - bitCount : bitOffset;
+	pos.m_bitOffset = isBigEndian ? baseTypeBitCount - bitOffset - bitCount : bitOffset;
 	return pos;
 }
+
+//..............................................................................
+
+//! \cond internal
+
+// P is a pointer to an unsigned integer of the same size as T
 
 void checkBitArrayIndex(
 	size_t count,
