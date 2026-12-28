@@ -357,7 +357,7 @@ TypeMgr::createEnumType(
 
 	type->m_module = m_module;
 	type->m_baseType = baseType;
-	type->m_flags |= flags | (baseType->getFlags() & TypeFlag_Import);
+	type->m_flags |= flags;
 
 	if (baseType->getTypeKindFlags() & TypeKindFlag_Import)
 		((ImportType*)baseType)->addFixup(&type->m_baseType);
@@ -684,13 +684,6 @@ TypeMgr::createUserFunctionType(
 ) {
 	ASSERT(callConv && returnType);
 	ASSERT(!(flags & ~FunctionTypeFlag_All));
-
-	uint_t importFlags = returnType->getFlags();
-	size_t argCount = argArray.getCount();
-	for (size_t i = 0; i < argCount; i++)
-		importFlags |= argArray[i]->getType()->getFlags();
-
-	flags |= importFlags & TypeFlag_Import;
 
 	FunctionType* type = new FunctionType;
 	type->m_module = m_module;
@@ -1242,7 +1235,7 @@ TypeMgr::getDataPtrType(
 	}
 
 	uint_t targetTypeFlags = targetType->getFlags();
-	flags |= targetTypeFlags & (TypeFlag_SignatureMask | TypeFlag_Import | TypeFlag_Dual);
+	flags |= targetTypeFlags & (TypeFlag_SignatureMask | TypeFlag_Dual);
 
 	DataPtrType* type = new DataPtrType;
 	type->m_module = m_module;
@@ -1256,7 +1249,7 @@ TypeMgr::getDataPtrType(
 
 	if (targetType->getTypeKindFlags() & TypeKindFlag_Import)
 		((ImportType*)targetType)->addFixup(&type->m_targetType);
-	else if (!(targetTypeFlags & TypeFlag_Import))
+	else if (targetType->getLayoutState() == LayoutState_Ready || (targetType->getTypeKindFlags() & TypeKindFlag_Named))
 		type->m_flags |= LayoutState_Ready;
 
 	m_typeList.insertTail(type);
@@ -1277,7 +1270,7 @@ TypeMgr::getDataPtrType(
 	ASSERT(!(flags & ~PtrTypeFlag_All));
 
 	uint_t targetTypeFlags = targetType->getFlags();
-	flags |= targetTypeFlags & (TypeFlag_Import | TypeFlag_Dual);
+	flags |= targetTypeFlags & TypeFlag_Dual;
 
 	DataPtrKind ptrKind = getDataPtrKindFromFlags(flags);
 	ConstKind constKind = getConstKindFromFlags(flags);
@@ -1315,7 +1308,7 @@ TypeMgr::getDataPtrType(
 
 	if (targetType->getTypeKindFlags() & TypeKindFlag_Import)
 		((ImportType*)targetType)->addFixup(&type->m_targetType);
-	else if (!(targetTypeFlags & TypeFlag_Import))
+	else if (targetType->getLayoutState() == LayoutState_Ready || (targetType->getTypeKindFlags() & TypeKindFlag_Named))
 		type->m_flags |= LayoutState_Ready;
 
 	m_typeList.insertTail(type);
@@ -1386,7 +1379,7 @@ TypeMgr::getFunctionPtrType(
 	ASSERT(typeKind == TypeKind_FunctionPtr || typeKind == TypeKind_FunctionRef);
 	ASSERT(!(flags & ~PtrTypeFlag_All));
 
-	flags |= functionType->getFlags() & (TypeFlag_Import | TypeFlag_Dual);
+	flags |= functionType->getFlags() & TypeFlag_Dual;
 	if (functionType->getLayoutState() == LayoutState_Ready)
 		flags |= LayoutState_Ready;
 
@@ -1431,7 +1424,7 @@ TypeMgr::getPropertyPtrType(
 	ASSERT(typeKind == TypeKind_PropertyPtr || typeKind == TypeKind_PropertyRef);
 	ASSERT(!(flags & ~PtrTypeFlag_All));
 
-	flags |= propertyType->getFlags() & (TypeFlag_Import | TypeFlag_Dual);
+	flags |= propertyType->getFlags() & TypeFlag_Dual;
 	if (propertyType->getLayoutState() == LayoutState_Ready)
 		flags |= LayoutState_Ready;
 

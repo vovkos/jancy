@@ -357,7 +357,7 @@ public:
 		Type* ctype,
 		ConstKind constKind // ConstKind_AutoConst or ConstKind_ReadOnly
 	) {
-		ASSERT(!(m_flags & TypeFlag_Import));
+		ASSERT(!(getTypeKindFlags() & TypeKindFlag_Import));
 		return
 			isEqual(ctype) ? this :
 			ensureLayout() && ctype->ensureLayout() ? calcDualConstType(ctype, constKind) :

@@ -945,9 +945,7 @@ TypeMgr::getModType(
 		return (T*)it->m_value;
 	}
 
-	flags |=
-		(baseType->m_flags & TypeFlag_Import) |
-		TypeFlag_SignatureReady;
+	flags |= TypeFlag_SignatureReady;
 
 	T* type = new T;
 	type->m_module = m_module;

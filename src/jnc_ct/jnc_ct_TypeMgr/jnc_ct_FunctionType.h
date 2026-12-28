@@ -323,7 +323,6 @@ FunctionType::createSignature(
 
 	uint_t returnTypeFlags = returnType->getFlags();
 	uint_t signatureFlags = returnTypeFlags & TypeFlag_SignatureFinal;
-	uint_t importFlags = returnTypeFlags;
 
 	size_t length = string->getLength();
 	string->appendCu('(');
@@ -331,7 +330,6 @@ FunctionType::createSignature(
 	for (size_t i = 0; i < argCount; i++) {
 		uint_t argTypeFlags = appendFunctionArgSignature(string, argArray[i]);
 		signatureFlags &= argTypeFlags;
-		importFlags |= argTypeFlags;
 	}
 
 	if (flags & FunctionTypeFlag_VarArg)
@@ -340,10 +338,7 @@ FunctionType::createSignature(
 	string->appendCu(')');
 	*argSignature = string->getSubString(length);
 
-	return
-		signatureFlags |
-		TypeFlag_SignatureReady |
-		(importFlags & TypeFlag_Import);
+	return signatureFlags | TypeFlag_SignatureReady;
 }
 
 //..............................................................................

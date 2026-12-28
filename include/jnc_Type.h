@@ -199,7 +199,6 @@ enum jnc_TypeFlag {
 	jnc_TypeFlag_StructRet       = 0x0400, // return through hidden 1st arg (gcc32 callconv)
 	jnc_TypeFlag_NoStack         = 0x1000, // try to avoid allocation on stack
 	jnc_TypeFlag_NoImports       = 0x2000, // all imports resolved (when generating documentation)
-	jnc_TypeFlag_Import          = 0x0008, // contains imports (supersedes TypeFlag_NoImports)
 	jnc_TypeFlag_DualByAccess    = 0x4000, // readonly/event
 	jnc_TypeFlag_DualByConst     = 0x8000, // autoconst
 	jnc_TypeFlag_Dual            = 0xc000, // must be folded in member operator
@@ -847,7 +846,6 @@ const TypeFlag
 	TypeFlag_StructRet       = jnc_TypeFlag_StructRet,
 	TypeFlag_NoStack         = jnc_TypeFlag_NoStack,
 	TypeFlag_NoImports       = jnc_TypeFlag_NoImports,
-	TypeFlag_Import          = jnc_TypeFlag_Import,
 	TypeFlag_DualByAccess    = jnc_TypeFlag_DualByAccess,
 	TypeFlag_DualByConst     = jnc_TypeFlag_DualByConst,
 	TypeFlag_Dual            = jnc_TypeFlag_Dual;

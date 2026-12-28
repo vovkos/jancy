@@ -35,7 +35,6 @@ PropertyType::createSignature(
 
 	uint_t getterTypeFlags = getterType->getFlags();
 	uint_t signatureFlags = getterTypeFlags & TypeFlag_SignatureFinal;
-	uint_t importFlags = getterTypeFlags;
 
 	size_t overloadCount = setterType.getOverloadCount();
 	for (size_t i = 0; i < overloadCount; i++) {
@@ -43,13 +42,9 @@ PropertyType::createSignature(
 		*string += overloadType->getSignature();
 		uint_t overloadTypeFlags = overloadType->getFlags();
 		signatureFlags &= overloadTypeFlags;
-		importFlags |= overloadTypeFlags;
 	}
 
-	return
-		signatureFlags |
-		TypeFlag_SignatureReady |
-		(importFlags & TypeFlag_Import);
+	return signatureFlags | TypeFlag_SignatureReady;
 }
 
 sl::StringRef
