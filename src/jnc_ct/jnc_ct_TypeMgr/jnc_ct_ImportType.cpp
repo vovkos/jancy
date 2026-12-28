@@ -68,10 +68,17 @@ ImportTypeName::resolveImports() {
 		m_anchor->m_namespace :
 		m_parentNamespace;
 
-	m_actualType = lookupType(nspace);
-	if (!m_actualType)
+	Type* type = lookupType(nspace);
+	if (!type)
 		return false;
 
+	if (!(type->getTypeKindFlags() & TypeKindFlag_Named)) { // stop at named types (their members could refer back here)
+		bool result = type->ensureNoImports();
+		if (!result)
+			return false;
+	}
+
+	m_actualType = type;
 	applyFixups();
 	return true;
 }
