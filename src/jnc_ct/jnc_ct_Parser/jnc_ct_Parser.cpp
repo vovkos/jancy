@@ -3291,7 +3291,8 @@ Parser::lookupIdentifier(
 			return err::fail("dyfield '%s' cannot be accessed from a lambda", token.m_data.m_string.sz());
 
 		DynamicLayoutStmt* stmt = layoutScope->m_dynamicLayoutStmt;
-		Type* ptrType = section->getType()->getDataPtrType(ConstKind_Const);
+		uint_t ptrTypeFlags = section->getPtrTypeFlags() & ~PtrTypeFlag_BitField | ConstKind_Const; // bits are extracted below
+		Type* ptrType = section->getType()->getDataPtrType(ptrTypeFlags);
 		Value ptrValue;
 		size_t bitCount = section->getBitCount();
 

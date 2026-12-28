@@ -1,0 +1,66 @@
+//..............................................................................
+//
+// reading big-endian dyfields: plain, attributed, bit fields, arrays
+//
+
+//..............................................................................
+
+int main() {
+	uint8_t const buffer[] = { 0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0 };
+	string_t name = "name";
+	size_t count = 2;
+
+	jnc.DynamicLayout layout(null, buffer, sizeof(buffer));
+	dylayout (layout) {
+		dyfield uint16_t bigendian plain;
+		assert(plain == 0x1234);
+
+		[ displayName = name ]
+		dyfield uint16_t bigendian attributed;
+		assert(attributed == 0x5678);
+
+		[ displayName = name ]
+		dyfield uint32_t bigendian attributed32;
+		assert(attributed32 == 0x9abcdef0);
+	}
+
+	layout.reset(buffer, sizeof(buffer));
+	dylayout (layout) {
+		dyfield uint16_t bigendian bits1 : 4;
+		dyfield uint16_t bigendian bits2 : 12;
+		assert(bits1 == 1 && bits2 == 0x234);
+
+		dyfield int16_t bigendian signedBits1 : 4;
+		dyfield int16_t bigendian signedBits2 : 5; // 01100
+		assert(signedBits1 == 5 && signedBits2 == 12);
+
+		dyfield int16_t bigendian signedBits3 : 3; // 111
+		assert(signedBits3 == -1);
+	}
+
+	layout.reset(buffer, sizeof(buffer));
+	dylayout (layout) {
+		dyfield uint16_t bigendian dynamicArray[count];
+		assert(dynamicArray[0] == 0x1234 && dynamicArray[1] == 0x5678);
+
+		size_t i = 1;
+		assert(dynamicArray[i] == 0x5678);
+
+		[ displayName = name ]
+		dyfield uint16_t bigendian attributedArray[2];
+		assert(attributedArray[0] == 0x9abc && attributedArray[i] == 0xdef0);
+	}
+
+	layout.reset(buffer, sizeof(buffer));
+	dylayout (layout) { // little-endian ones stay as they are
+		[ displayName = name ]
+		dyfield uint16_t attributed;
+		dyfield uint16_t bits : 4;
+		dyfield uint16_t dynamicArray[count];
+		assert(attributed == 0x3412 && bits == 6 && dynamicArray[1] == 0xf0de);
+	}
+
+	return 0;
+}
+
+//..............................................................................

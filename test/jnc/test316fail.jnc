@@ -1,0 +1,19 @@
+//..............................................................................
+//
+// duplicate names of bit dyfields
+//
+
+//..............................................................................
+
+int main() {
+	uint8_t buffer[4];
+	jnc.DynamicLayout layout(null, buffer, sizeof(buffer));
+	dylayout (layout) {
+		dyfield uint8_t a : 4;
+		dyfield uint8_t a : 4;
+	}
+
+	return 0;
+}
+
+//..............................................................................
