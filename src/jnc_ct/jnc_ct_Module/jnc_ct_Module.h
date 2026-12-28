@@ -32,6 +32,7 @@
 #include "jnc_ct_LlvmIrBuilder.h"
 #include "jnc_ct_LlvmDiBuilder.h"
 #include "jnc_ct_Jit.h"
+#include "jnc_ct_LeanDataPtrValidator.h"
 
 namespace jnc {
 namespace ct {
@@ -1174,6 +1175,44 @@ Value::setLlvmValue(
 	m_valueKind = valueKind;
 	m_type = type;
 	m_llvmValue = llvmValue;
+}
+
+inline
+void
+Value::setLeanDataPtrValidator(LeanDataPtrValidator* validator) {
+	ASSERT(isDataPtrType(m_type, DataPtrKind_Lean));
+	m_leanDataPtrValidator = validator;
+}
+
+inline
+void
+Value::setLeanDataPtrValidator(const Value& originValue) {
+	ASSERT(isDataPtrType(m_type, DataPtrKind_Lean));
+
+	if (originValue.m_leanDataPtrValidator)
+		m_leanDataPtrValidator = originValue.m_leanDataPtrValidator;
+	else if (originValue.m_valueKind == ValueKind_Variable)
+		m_leanDataPtrValidator = originValue.m_variable->getLeanDataPtrValidator();
+	else {
+		m_leanDataPtrValidator = AXL_RC_NEW(LeanDataPtrValidator);
+		m_leanDataPtrValidator->m_originValue = originValue;
+	}
+}
+
+inline
+void
+Value::setLeanDataPtrValidator(
+	const Value& originValue,
+	const Value& rangeBeginValue,
+	size_t rangeLength
+) {
+	ASSERT(isDataPtrType(m_type, DataPtrKind_Lean));
+
+	rc::Ptr<LeanDataPtrValidator> validator = AXL_RC_NEW(LeanDataPtrValidator);
+	validator->m_originValue = originValue;
+	validator->m_rangeBeginValue = rangeBeginValue;
+	validator->m_rangeLength = rangeLength;
+	m_leanDataPtrValidator = validator;
 }
 
 //..............................................................................
