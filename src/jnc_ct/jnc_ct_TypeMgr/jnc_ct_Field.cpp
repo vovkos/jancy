@@ -76,13 +76,8 @@ void
 Field::layoutBitArray() {
 	ASSERT(isBitArray());
 
-	size_t baseBitCount = m_type->getSize() * 8;
-	size_t bitOffset = (m_ptrTypeFlags & PtrTypeFlag_BigEndian) ? baseBitCount - m_bitOffset - m_bitCount : m_bitOffset;
-	size_t firstUnitElementCount = (baseBitCount - bitOffset) / m_bitCount;
-	size_t unitElementCount = baseBitCount / m_bitCount;
-
-	m_bitArrayUnitCount = m_bitArrayElementCount <= firstUnitElementCount ? 1 :
-		1 + (m_bitArrayElementCount - firstUnitElementCount + unitElementCount - 1) / unitElementCount;
+	uint_t bitOffset;
+	m_bitArrayUnitCount = getBitArrayElementPos(m_bitArrayElementCount - 1, &bitOffset) + 1;
 }
 
 uint_t
@@ -90,17 +85,74 @@ Field::getLastBitOffset() {
 	if (!isBitArray())
 		return m_bitOffset;
 
-	size_t baseBitCount = m_type->getSize() * 8;
-	bool isBigEndian = (m_ptrTypeFlags & PtrTypeFlag_BigEndian) != 0;
-	size_t bitOffset = isBigEndian ? baseBitCount - m_bitOffset - m_bitCount : m_bitOffset;
-	size_t firstUnitElementCount = (baseBitCount - bitOffset) / m_bitCount;
+	uint_t bitOffset;
+	getBitArrayElementPos(m_bitArrayElementCount - 1, &bitOffset);
+	return bitOffset;
+}
 
-	if (m_bitArrayElementCount <= firstUnitElementCount)
-		bitOffset += (m_bitArrayElementCount - 1) * m_bitCount;
-	else
-		bitOffset = (m_bitArrayElementCount - firstUnitElementCount - 1) % (baseBitCount / m_bitCount) * m_bitCount;
+size_t
+Field::getBitArrayElementPos(
+	size_t i,
+	uint_t* resultBitOffset
+) {
+	ASSERT(i < m_bitArrayElementCount);
 
-	return isBigEndian ? baseBitCount - bitOffset - m_bitCount : bitOffset;
+	size_t unitBitCount = m_type->getSize() * 8;
+	bool isBigEndian = (m_ptrTypeFlags & PtrTypeFlag_BigEndian) != 0; // laid out from the most significant bit down
+	size_t bitOffset = isBigEndian ? unitBitCount - m_bitOffset - m_bitCount : m_bitOffset;
+	size_t firstUnitElementCount = (unitBitCount - bitOffset) / m_bitCount;
+	size_t unitIdx = 0;
+
+	if (i < firstUnitElementCount)
+		bitOffset += i * m_bitCount;
+	else {
+		size_t unitElementCount = unitBitCount / m_bitCount;
+		i -= firstUnitElementCount;
+		unitIdx = 1 + i / unitElementCount;
+		bitOffset = i % unitElementCount * m_bitCount;
+	}
+
+	*resultBitOffset = (uint_t)(isBigEndian ? unitBitCount - bitOffset - m_bitCount : bitOffset);
+	return unitIdx;
+}
+
+sl::StringRef
+Field::getValueString(
+	const void* p,
+	const char* formatSpec
+) {
+	if (m_type->getTypeKind() == TypeKind_Class)
+		p = (const Box*)p + 1; // we want IfaceHdr*
+
+	if (!isBitArray()) {
+		if (!(m_ptrTypeFlags & (PtrTypeFlag_BigEndian | PtrTypeFlag_BitField)))
+			return m_type->getValueString(p, formatSpec);
+
+		uint64_t x = DataPtrType::loadBigEndianOrBitFieldValue(p, m_type, m_bitOffset, m_bitCount, m_ptrTypeFlags);
+		return m_type->getValueString(&x, formatSpec);
+	}
+
+	sl::String string;
+	sl::StringRef separator = AXL_STR("{ ");
+	for (size_t i = 0; i < m_bitArrayElementCount; i++) {
+		string += separator;
+
+		uint_t bitOffset;
+		size_t unitIdx = getBitArrayElementPos(i, &bitOffset);
+		uint64_t x = DataPtrType::loadBigEndianOrBitFieldValue(
+			(const char*)p + unitIdx * m_type->getSize(),
+			m_type,
+			bitOffset,
+			m_bitCount,
+			m_ptrTypeFlags | PtrTypeFlag_BitField
+		);
+
+		string += m_type->getValueString(&x, formatSpec);
+		separator = AXL_STR(", ");
+	}
+
+	string += AXL_STR(" }");
+	return string;
 }
 
 sl::StringRef

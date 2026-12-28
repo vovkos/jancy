@@ -1,0 +1,92 @@
+//..............................................................................
+//
+// value strings of structs: bit fields, big-endian fields, bit field arrays, base types, class fields
+//
+
+//..............................................................................
+
+struct S {
+	uint8_t m_a : 4;
+	uint8_t m_b : 4;
+	uint16_t bigendian m_c;
+	uint8_t m_d : 2 [4];
+	int m_e : 3;
+}
+
+struct D: S {
+	int m_f;
+	S m_g[1];
+}
+
+struct BigEndianBits {
+	uint16_t bigendian m_x : 5;
+	uint16_t bigendian m_a : 3 [9];
+	uint16_t bigendian m_z : 4;
+}
+
+struct Empty {
+}
+
+struct Derived: S {
+}
+
+class Inner {
+	int m_i;
+}
+
+class Outer {
+	int m_o;
+	Inner m_inner;
+}
+
+void init(S* s) {
+	s.m_a = 1;
+	s.m_b = 2;
+	s.m_c = 3;
+	s.m_d[0] = 1;
+	s.m_d[3] = 2;
+	s.m_e = -2;
+}
+
+int main() {
+	S s;
+	init(&s);
+	assert(typeof(S).getValueString(&s) == "{ 1, 2, 3, { 1, 0, 0, 2 }, -2 }");
+	assert(typeof(S).getValueString(&s, "%02x") == "{ 01, 02, 03, { 01, 00, 00, 02 }, fffffffe }");
+
+	jnc.Field* field = typeof(S).m_fieldArray[3];
+	assert(field.getValueString((char const*)&s + field.m_offset) == "{ 1, 0, 0, 2 }");
+
+	D d;
+	init(&d);
+	init(&d.m_g[0]);
+	d.m_f = 7;
+	assert(typeof(D).getValueString(&d) == "{ { 1, 2, 3, { 1, 0, 0, 2 }, -2 }, 7, { { 1, 2, 3, { 1, 0, 0, 2 }, -2 } } }");
+
+	BigEndianBits b;
+	b.m_x = 9;
+	for (size_t i = 0; i < countof(b.m_a); i++)
+		b.m_a[i] = (uint16_t)(i & 7);
+
+	b.m_z = 10;
+	assert(typeof(BigEndianBits).getValueString(&b) == "{ 9, { 0, 1, 2, 3, 4, 5, 6, 7, 0 }, 10 }");
+
+	int a[3] = { 10, 11, 12 };
+	assert(typeof(a).getValueString(&a, "%x") == "{ a, b, c }");
+
+	Empty e;
+	assert(typeof(Empty).getValueString(&e) == "{}");
+
+	Derived x;
+	init(&x);
+	assert(typeof(Derived).getValueString(&x) == "{ { 1, 2, 3, { 1, 0, 0, 2 }, -2 } }");
+
+	Outer c;
+	c.m_o = 50;
+	c.m_inner.m_i = 60;
+	char const* p = (char const*)&c.m_o - offsetof(Outer.m_o);
+	assert(typeof(Outer).getValueString(p) == "{ 50, { 60 } }");
+	return 0;
+}
+
+//..............................................................................

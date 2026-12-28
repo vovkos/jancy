@@ -141,8 +141,7 @@ public:
 		const void* p,
 		const char* formatSpec
 	) {
-		static const sl::StringRef separator(" - ");
-		return getValueStringEx(separator, p, formatSpec);
+		return getValueStringEx(AXL_STR(" - "), p, formatSpec);
 	}
 
 	sl::StringRef

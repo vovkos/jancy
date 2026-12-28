@@ -127,18 +127,18 @@ ArrayType::getValueString(
 	}
 
 	if (!m_elementCount)
-		return "{}";
+		return AXL_STR("{}");
 
-	sl::String string = "{ " + m_elementType->getValueString(p);
-
-	for (size_t i = 1; i < m_elementCount; i++) {
-		p += m_elementType->getSize();
-
-		string += ", ";
+	sl::String string;
+	sl::StringRef separator = AXL_STR("{ ");
+	for (size_t i = 0; i < m_elementCount; i++) {
+		string += separator;
 		string += m_elementType->getValueString(p, formatSpec);
+		p += m_elementType->getSize();
+		separator = AXL_STR(", ");
 	}
 
-	string += " }";
+	string += AXL_STR(" }");
 	return string;
 }
 

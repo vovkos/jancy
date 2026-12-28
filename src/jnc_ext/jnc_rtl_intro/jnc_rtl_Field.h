@@ -66,6 +66,15 @@ public:
 	getPtrTypeFlags() {
 		return m_item->getPtrTypeFlags();
 	}
+
+	static
+	String
+	JNC_CDECL
+	getValueString(
+		Field* self,
+		DataPtr valuePtr,
+		String formatSpec
+	);
 };
 
 //..............................................................................

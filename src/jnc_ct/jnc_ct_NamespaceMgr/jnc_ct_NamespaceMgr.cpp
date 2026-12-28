@@ -165,8 +165,6 @@ NamespaceMgr::addStdItems() {
 		jncNspace->addItem("getDataPtrLeftRadius", dataPtrImport) &&
 		jncNspace->addItem("getDataPtrRightRadius", dataPtrImport) &&
 		jncNspace->addItem("PtrTraits", ptrTraitsImport) &&
-		jncNspace->addItem("BitArrayPos", bitArrayImport) &&
-		jncNspace->addItem("getBitArrayPos", bitArrayImport) &&
 		jncNspace->addItem("g_constBitArray", bitArrayImport) &&
 		jncNspace->addItem("g_bitArray", bitArrayImport) &&
 		jncNspace->addItem("Scheduler", schedulerImport) &&

@@ -113,6 +113,12 @@ public:
 		return getDataPtrType(TypeKind_DataPtr, flags);
 	}
 
+	sl::StringRef
+	getValueString(
+		const void* p, // points to the field
+		const char* formatSpec = NULL
+	);
+
 	virtual
 	Type*
 	getItemType() {
@@ -140,6 +146,12 @@ protected:
 
 	uint_t
 	getLastBitOffset();
+
+	size_t
+	getBitArrayElementPos( // returns the unit index
+		size_t i,
+		uint_t* bitOffset
+	);
 };
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .

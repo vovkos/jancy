@@ -732,20 +732,28 @@ DerivableType::getValueString(
 	const void* p0,
 	const char* formatSpec
 ) {
-	if (m_fieldArray.isEmpty())
-		return "{}";
+	if (m_baseTypeList.isEmpty() && m_fieldArray.isEmpty())
+		return AXL_STR("{}");
 
 	const char* p = (const char*)p0;
+	sl::StringRef separator = AXL_STR("{ ");
+	sl::String string;
 
-	sl::String string = "{ " + m_fieldArray[0]->getType()->getValueString(p + m_fieldArray[0]->getOffset(), formatSpec);
-
-	size_t count = m_fieldArray.getCount();
-	for (size_t i = 1; i < count; i++) {
-		string += ", ";
-		string += m_fieldArray[i]->getType()->getValueString(p + m_fieldArray[i]->getOffset(), formatSpec);
+	sl::Iterator<BaseTypeSlot> slot = m_baseTypeList.getHead();
+	for (; slot; slot++) {
+		string += separator;
+		string += slot->m_type->getValueString(p + slot->m_offset, formatSpec);
+		separator = AXL_STR(", ");
 	}
 
-	string += " }";
+	size_t count = m_fieldArray.getCount();
+	for (size_t i = 0; i < count; i++) {
+		string += separator;
+		string += m_fieldArray[i]->getValueString(p + m_fieldArray[i]->getOffset(), formatSpec);
+		separator = AXL_STR(", ");
+	}
+
+	string += AXL_STR(" }");
 	return string;
 }
 
