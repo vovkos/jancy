@@ -24,21 +24,6 @@ file(
 	test*fail.jnc
 )
 
-# TODO: bit field arrays are work-in-progress
-
-set(
-	BIT_ARRAY_TEST_JNC_LIST
-	test214.jnc
-	test215.jnc
-	test217fail.jnc
-	test218fail.jnc
-	test219fail.jnc
-	test220fail.jnc
-)
-
-list(REMOVE_ITEM TEST_JNC_LIST ${BIT_ARRAY_TEST_JNC_LIST})
-list(REMOVE_ITEM FAIL_TEST_JNC_LIST ${BIT_ARRAY_TEST_JNC_LIST})
-
 set(FAIL_TEST_NAME_LIST)
 
 foreach(_FILE ${FAIL_TEST_JNC_LIST})
