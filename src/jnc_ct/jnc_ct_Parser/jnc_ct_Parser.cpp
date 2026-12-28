@@ -2159,6 +2159,10 @@ Parser::declareData(
 		if (!layoutScope)
 			return err::fail("dynamic fields are only allowed inside dynamic layouts");
 
+		type = type->getActualTypeIfImport(); // get rid of imports at this stage
+		if (!type)
+			return false;
+
 		DynamicLayoutStmt* stmt = layoutScope->m_dynamicLayoutStmt;
 
 		if (!constructor->isEmpty() || !initializer->isEmpty())
@@ -2199,11 +2203,11 @@ Parser::declareData(
 				if (!result)
 					return false;
 			} else {
-				Type* elementType = arrayType->getElementType();
-				result = elementType->ensureLayout();
+				result = arrayType->getElementType()->ensureLayout();
 				if (!result)
 					return false;
 
+				Type* elementType = arrayType->getElementType(); // re-read: imports could have been resolved
 				if (!(elementType->getFlags() & TypeFlag_Pod))
 					return err::fail("non-POD '%s' cannot be used in a dynamic layout", elementType->getTypeString().sz());
 

@@ -1,0 +1,67 @@
+//..............................................................................
+//
+// typedefs in dynamic layouts (the original type is not used anywhere else)
+//
+
+//..............................................................................
+
+struct A {
+	uint8_t m_a;
+	uint8_t m_b;
+}
+
+struct B {
+	uint8_t m_a;
+}
+
+struct C {
+	uint8_t m_a;
+}
+
+struct D<T> {
+	T m_a;
+}
+
+struct E {
+	uint8_t m_a;
+}
+
+typedef A FieldAlias;
+typedef B ConstArrayAlias;
+typedef C DynamicArrayAlias;
+typedef D<uint16_t> TemplateAlias;
+typedef uint8_t IntAlias;
+typedef E ArrayElementAlias;
+typedef ArrayElementAlias ArrayAlias[2];
+
+int main() {
+	uint8_t buffer[] = { 1, 2, 3, 4, 5, 6, 7, 8, 0x21, 10, 11, 12, 13 };
+	size_t count = 2;
+
+	jnc.DynamicLayout layout(null, buffer, sizeof(buffer));
+	dylayout (layout) {
+		dyfield FieldAlias a;
+		assert(a.m_a == 1 && a.m_b == 2);
+
+		dyfield ConstArrayAlias b[2];
+		assert(b[0].m_a == 3 && b[1].m_a == 4);
+
+		dyfield DynamicArrayAlias c[count];
+		assert(c[0].m_a == 5 && c[1].m_a == 6);
+
+		dyfield TemplateAlias d;
+		assert(d.m_a == 0x0807);
+
+		dyfield IntAlias e : 4;
+		dyfield IntAlias f : 4;
+		assert(e == 1 && f == 2);
+
+		dyfield ArrayAlias g[count];
+		assert(g[0][0].m_a == 10 && g[1][1].m_a == 13);
+	}
+
+	assert(layout.m_size == sizeof(buffer));
+	return 0;
+}
+
+//..............................................................................
