@@ -231,7 +231,7 @@ OperatorMgr::callOperator(
 			result = opValue.trySetFunction(
 				function,
 				closure && closure->isMemberClosure() ? closure->getThisArgValue().getType() : NULL,
-				function->getParentNamespace()
+				opValue.getViaNamespace()
 			);
 
 			if (!result)
@@ -249,14 +249,14 @@ OperatorMgr::callOperator(
 
 	switch (valueKind) {
 	case ValueKind_FunctionOverload: {
-		AXL_TODO("somehow record via-namespace in Value::FunctionOverload")
 		FunctionOverload* functionOverload = opValue.getFunctionOverload();
+		Namespace* viaNamespace = opValue.getViaNamespace();
 		FunctionTypeOverload typeOverloadBuffer;
 		const FunctionTypeOverload* typeOverload = getFoldedFunctionTypeOverloadIfDual(
 			functionOverload->getTypeOverload(),
 			closure && closure->isMemberClosure() ? closure->getThisArgValue().getType() : NULL,
 			functionOverload,
-			functionOverload->getParentNamespace(),
+			viaNamespace,
 			&typeOverloadBuffer
 		);
 
@@ -265,7 +265,7 @@ OperatorMgr::callOperator(
 			return false;
 
 		Function* function = functionOverload->getOverload(i);
-		if (!checkAccess(function, function->getParentNamespace()))
+		if (!checkAccess(function, viaNamespace))
 			return false;
 
 		opValue.setFunction(function, typeOverload->getOverload(i));

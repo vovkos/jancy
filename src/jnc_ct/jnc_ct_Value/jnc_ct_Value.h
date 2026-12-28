@@ -80,7 +80,7 @@ protected:
 		Field* m_field;
 	};
 
-	rc::Buf<char> m_constData;
+	rc::Buf<char> m_data; // const data/field offset/via-namespace (depends on m_valueKind)
 	rc::Ptr<Closure> m_closure;
 
 	// codegen-only
@@ -242,52 +242,55 @@ public:
 		return m_field;
 	}
 
+	Namespace*
+	getViaNamespace() const;
+
 	const void*
 	getConstData() const {
 		ASSERT(m_valueKind == ValueKind_Const || m_valueKind == ValueKind_Field);
-		return m_constData.cp();
+		return m_data.cp();
 	}
 
 	void*
 	getConstData() {
 		ASSERT(m_valueKind == ValueKind_Const);
-		return m_constData.p();
+		return m_data.p();
 	}
 
 	bool
 	getBool() const {
 		ASSERT(m_valueKind == ValueKind_Const && m_type->getSize() >= sizeof(bool));
-		return *(const bool*)m_constData.cp();
+		return *(const bool*)m_data.cp();
 	}
 
 	int
 	getInt() const {
 		ASSERT(m_valueKind == ValueKind_Const && m_type->getSize() >= sizeof(int));
-		return *(const int*)m_constData.cp();
+		return *(const int*)m_data.cp();
 	}
 
 	intptr_t
 	getIntPtr() const {
 		ASSERT(m_valueKind == ValueKind_Const && m_type->getSize() >= sizeof(intptr_t));
-		return *(const intptr_t*)m_constData.cp();
+		return *(const intptr_t*)m_data.cp();
 	}
 
 	int32_t
 	getInt32() const {
 		ASSERT(m_valueKind == ValueKind_Const && m_type->getSize() >= sizeof(int32_t));
-		return *(const int32_t*)m_constData.cp();
+		return *(const int32_t*)m_data.cp();
 	}
 
 	int64_t
 	getInt64() const {
 		ASSERT(m_valueKind == ValueKind_Const && m_type->getSize() >= sizeof(int64_t));
-		return *(const int64_t*)m_constData.cp();
+		return *(const int64_t*)m_data.cp();
 	}
 
 	size_t
 	getSizeT() const {
 		ASSERT(m_valueKind == ValueKind_Const && m_type->getSize() >= sizeof(size_t));
-		return *(const size_t*)m_constData.cp();
+		return *(const size_t*)m_data.cp();
 	}
 
 	int32_t
@@ -313,19 +316,19 @@ public:
 	float
 	getFloat() const {
 		ASSERT(m_valueKind == ValueKind_Const && m_type->getSize() >= sizeof(float));
-		return *(const float*)m_constData.cp();
+		return *(const float*)m_data.cp();
 	}
 
 	double
 	getDouble() const {
 		ASSERT(m_valueKind == ValueKind_Const && m_type->getSize() >= sizeof(double));
-		return *(const double*)m_constData.cp();
+		return *(const double*)m_data.cp();
 	}
 
 	size_t
 	getFieldOffset() const {
-		ASSERT(m_valueKind == ValueKind_Field && m_constData.getSize() >= sizeof(size_t));
-		return *(const size_t*)m_constData.cp();
+		ASSERT(m_valueKind == ValueKind_Field && m_data.getSize() >= sizeof(size_t));
+		return *(const size_t*)m_data.cp();
 	}
 
 	bool
@@ -391,7 +394,7 @@ public:
 		return
 			m_valueKind == ValueKind_Const &&
 			m_type->getTypeKind() == TypeKind_Int8 &&
-			*(char*)m_constData.cp() == 0;
+			*(char*)m_data.cp() == 0;
 	}
 
 	void
@@ -417,7 +420,13 @@ public:
 	);
 
 	void
-	setTemplate(Template* templ);
+	setTemplate(Template* templ); // accessed via its own namespace
+
+	void
+	setTemplate(
+		Template* templ,
+		Namespace* viaNamespace
+	);
 
 	void
 	setType(Type* type);
@@ -469,7 +478,13 @@ public:
 	}
 
 	bool
-	trySetFunctionOverload(FunctionOverload* functionOverload);
+	trySetFunctionOverload(FunctionOverload* functionOverload); // accessed via its own namespace
+
+	bool
+	trySetFunctionOverload(
+		FunctionOverload* functionOverload,
+		Namespace* viaNamespace
+	);
 
 	void
 	setOverloadableFunction(OverloadableFunction function) {
@@ -706,7 +721,7 @@ public:
 			setEmptyCharArray(module);
 		else {
 			setCharArray(NULL, string.getLength() + 1, module);
-			memcpy(m_constData.p(), string.cp(), string.getLength());
+			memcpy(m_data.p(), string.cp(), string.getLength());
 		}
 	}
 
@@ -720,6 +735,9 @@ public:
 protected:
 	void
 	init();
+
+	void
+	setViaNamespace(Namespace* viaNamespace); // overloads & templates are resolved later
 
 	void
 	prepareLlvmValue() const {
@@ -750,6 +768,21 @@ Value::clear() {
 	m_llvmValue = NULL;
 	m_closure = rc::g_nullPtr;
 	m_leanDataPtrValidator = rc::g_nullPtr;
+}
+
+inline
+Namespace*
+Value::getViaNamespace() const {
+	ASSERT(m_valueKind == ValueKind_FunctionOverload || m_valueKind == ValueKind_Template);
+	ASSERT(m_data.getSize() >= sizeof(Namespace*));
+	return *(Namespace* const*)m_data.cp();
+}
+
+inline
+void
+Value::setViaNamespace(Namespace* viaNamespace) {
+	m_data.createBuffer(sizeof(Namespace*));
+	*(Namespace**)m_data.p() = viaNamespace;
 }
 
 inline

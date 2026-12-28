@@ -455,7 +455,9 @@ OperatorMgr::getNamespaceMember(
 		break;
 
 	case ModuleItemKind_FunctionOverload:
-		result = resultValue->trySetFunctionOverload((FunctionOverload*)item);
+		result = resultValue->trySetFunctionOverload((FunctionOverload*)item, nspace);
+		if (!result)
+			return false;
 
 		if (((FunctionOverload*)item)->getFlags() & FunctionOverloadFlag_HasMembers) {
 			result = createMemberClosure(resultValue);
@@ -513,7 +515,7 @@ OperatorMgr::getNamespaceMember(
 		break;
 
 	case ModuleItemKind_Template:
-		resultValue->setTemplate((Template*)item);
+		resultValue->setTemplate((Template*)item, nspace);
 		if (((Template*)item)->getStorageKind() == StorageKind_Member) {
 			result = createMemberClosure(resultValue);
 			if (!result)
@@ -564,7 +566,7 @@ OperatorMgr::getNamedTypeMember(
 		break;
 
 	case ModuleItemKind_Template:
-		resultValue->setTemplate((Template*)member);
+		resultValue->setTemplate((Template*)member, namedType);
 		decl = (Template*)member;
 		break;
 
@@ -598,7 +600,7 @@ OperatorMgr::getNamedTypeMember(
 		break;
 
 	case ModuleItemKind_FunctionOverload:
-		result = resultValue->trySetFunctionOverload((FunctionOverload*)member);
+		result = resultValue->trySetFunctionOverload((FunctionOverload*)member, namedType);
 		if (!result)
 			return false;
 

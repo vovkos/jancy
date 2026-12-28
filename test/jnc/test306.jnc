@@ -1,0 +1,90 @@
+//..............................................................................
+//
+// access to overloads & templates is checked per function and via the accessed namespace
+//
+
+//..............................................................................
+
+class Mixed {
+protected:
+	int f() {
+		return 1;
+	}
+
+public:
+	int f(int x) {
+		return 2;
+	}
+}
+
+class B {
+	int m_v;
+
+	int readonly* p() {
+		return &m_v;
+	}
+
+	int readonly* p(int x) {
+		return &m_v;
+	}
+
+	int readonly* t<T>() {
+		return &m_v;
+	}
+
+protected:
+	int f() {
+		return 1;
+	}
+
+	int f(int x) {
+		return 2;
+	}
+
+	static int s() {
+		return 3;
+	}
+
+	static int s(int x) {
+		return 4;
+	}
+}
+
+class D: B {
+	friend F;
+}
+
+class F { // a friend of D, not of B
+	void test(D* d) {
+		assert(d.f() == 1 && d.f(0) == 2);
+		assert(D.s() == 3 && D.s(0) == 4);
+
+		int function* f(int) = d.f;
+		assert(f(0) == 2);
+
+		*d.p() = 10;
+		assert(d.m_v == 10);
+
+		int* function* p() = d.p;
+		*p() = 20;
+		assert(d.m_v == 20);
+
+		*d.t<int>() = 30;
+		assert(d.m_v == 30);
+	}
+}
+
+int main() {
+	Mixed m;
+	assert(m.f(0) == 2);
+
+	int function* f(int) = m.f;
+	assert(f(0) == 2);
+
+	D d;
+	F friend_;
+	friend_.test(&d);
+	return 0;
+}
+
+//..............................................................................

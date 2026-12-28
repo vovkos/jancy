@@ -3798,7 +3798,7 @@ Parser::finalizeRegexSwitchCaseLiteral(
 		length--;
 	}
 
-	*data = sl::StringRef(value.m_constData.getHdr(), value.m_constData.cp(), length);
+	*data = sl::StringRef(value.m_data.getHdr(), value.m_data.cp(), length);
 	return true;
 }
 

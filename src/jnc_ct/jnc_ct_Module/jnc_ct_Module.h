@@ -1031,10 +1031,20 @@ Value::setNamespace(
 inline
 void
 Value::setTemplate(Template* templ) {
+	setTemplate(templ, templ->getParentNamespace());
+}
+
+inline
+void
+Value::setTemplate(
+	Template* templ,
+	Namespace* viaNamespace
+) {
 	clear();
 	m_valueKind = ValueKind_Template;
 	m_template = templ;
 	m_type = templ->getModule()->m_typeMgr.getPrimitiveType(TypeKind_Void);
+	setViaNamespace(viaNamespace);
 }
 
 inline
@@ -1076,6 +1086,12 @@ Value::trySetFunction(
 
 	setFunction(function, type);
 	return true;
+}
+
+inline
+bool
+Value::trySetFunctionOverload(FunctionOverload* functionOverload) {
+	return trySetFunctionOverload(functionOverload, functionOverload->getParentNamespace());
 }
 
 inline
@@ -1142,8 +1158,8 @@ Value::setField(
 	m_valueKind = ValueKind_Field;
 	m_field = field;
 	m_type = field->getModule()->m_typeMgr.getPrimitiveType(TypeKind_Void);
-	m_constData.createBuffer(sizeof(size_t));
-	*(size_t*)m_constData.p() = baseOffset + field->getOffset();
+	m_data.createBuffer(sizeof(size_t));
+	*(size_t*)m_data.p() = baseOffset + field->getOffset();
 }
 
 inline

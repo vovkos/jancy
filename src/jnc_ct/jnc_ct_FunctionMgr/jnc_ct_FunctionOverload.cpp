@@ -44,6 +44,9 @@ FunctionOverload::addOverload(Function* function) {
 	if (function->isMember())
 		m_flags |= FunctionOverloadFlag_HasMembers;
 
+	if (function->getAccessKind() == AccessKind_Public)
+		m_accessKind = AccessKind_Public; // as accessible as the most accessible overload
+
 	ASSERT(overloadIdx == m_overloadArray.getCount());
 	m_overloadArray.append(function);
 	return overloadIdx;

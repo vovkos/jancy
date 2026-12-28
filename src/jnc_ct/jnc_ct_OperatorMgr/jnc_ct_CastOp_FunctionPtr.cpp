@@ -98,6 +98,7 @@ Cast_FunctionPtr_FromOverload::llvmCast(
 	Value functionValue;
 	return
 		chooseOverload(opValue, (FunctionPtrType*)type, &functionValue) &&
+		m_module->m_operatorMgr.checkAccess(functionValue.getFunction(), opValue.getViaNamespace()) &&
 		m_module->m_operatorMgr.castOperator(functionValue, type, resultValue);
 }
 
@@ -114,7 +115,7 @@ Cast_FunctionPtr_FromOverload::chooseOverload(
 		functionOverload->getTypeOverload(),
 		closure && closure->isMemberClosure() ? closure->getThisArgValue().getType() : NULL,
 		functionOverload,
-		functionOverload->getParentNamespace(),
+		opValue.getViaNamespace(),
 		&typeOverloadBuffer
 	);
 

@@ -1157,6 +1157,7 @@ OperatorMgr::templateInstantiateOperator(
 		return err::fail("'%s' is not a template", getValueKindString(opValue.getValueKind()));
 
 	Template* templ = opValue.getTemplate();
+	Namespace* viaNamespace = opValue.getViaNamespace();
 
 	AXL_TODO("avoid creating Closure in OperatorMgr::templateInstantiateOperator when possible")
 	rc::Ptr<Closure> closure = opValue.getClosure(); // keep alive after resetting resultValue
@@ -1180,7 +1181,7 @@ OperatorMgr::templateInstantiateOperator(
 	switch (itemKind) {
 	case ModuleItemKind_Function: {
 		Function* function = (Function*)item;
-		if (!resultValue->trySetFunction(function, thisType, function->getParentNamespace()))
+		if (!resultValue->trySetFunction(function, thisType, viaNamespace))
 			return false;
 
 		break;
@@ -1188,7 +1189,7 @@ OperatorMgr::templateInstantiateOperator(
 
 	case ModuleItemKind_Property: {
 		Property* prop = (Property*)item;
-		if (!resultValue->trySetProperty(prop, thisType, prop->getParentNamespace()))
+		if (!resultValue->trySetProperty(prop, thisType, viaNamespace))
 			return false;
 
 		break;

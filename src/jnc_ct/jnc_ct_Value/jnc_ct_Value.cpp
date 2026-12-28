@@ -435,13 +435,13 @@ integerCast(
 int32_t
 Value::integerCast32() const {
 	ASSERT(m_valueKind == ValueKind_Const);
-	return integerCast<int32_t>(m_type, m_constData);
+	return integerCast<int32_t>(m_type, m_data);
 }
 
 int64_t
 Value::integerCast64() const {
 	ASSERT(m_valueKind == ValueKind_Const);
-	return integerCast<int64_t>(m_type, m_constData);
+	return integerCast<int64_t>(m_type, m_data);
 }
 
 bool
@@ -567,7 +567,10 @@ Value::setFunction(
 }
 
 bool
-Value::trySetFunctionOverload(FunctionOverload* functionOverload) {
+Value::trySetFunctionOverload(
+	FunctionOverload* functionOverload,
+	Namespace* viaNamespace
+) {
 	bool result = functionOverload->getTypeOverload().ensureLayout();
 	if (!result)
 		return false;
@@ -576,6 +579,7 @@ Value::trySetFunctionOverload(FunctionOverload* functionOverload) {
 
 	m_valueKind = ValueKind_FunctionOverload;
 	m_functionOverload = functionOverload;
+	setViaNamespace(viaNamespace);
 
 	AXL_TODO("encode function type overload in Value");
 	m_type = functionOverload->getModule()->m_typeMgr.getPrimitiveType(TypeKind_Void);
@@ -645,7 +649,7 @@ Value::createConst(
 	size_t size = type->getSize();
 	size_t allocSize = sl::align<sizeof(int64_t)>(size); // ensure int64 for getLlvmConst ()
 
-	if (!m_constData.createBuffer(allocSize))
+	if (!m_data.createBuffer(allocSize))
 		return false;
 
 	ASSERT(isValidValueType(type));
@@ -653,9 +657,9 @@ Value::createConst(
 	m_type = type;
 
 	if (p)
-		memcpy(m_constData.p(), p, size);
+		memcpy(m_data.p(), p, size);
 	else
-		memset(m_constData.p(), 0, size);
+		memset(m_data.p(), 0, size);
 
 	return true;
 }
