@@ -176,6 +176,13 @@ jnc_Variant_cast(
 	void* buffer
 ) {
 	using namespace jnc;
+
+	if (variant->m_type == type) { // exact match, no need for a cast operator
+		ASSERT(type->getSize() <= Variant::DataSize);
+		memcpy(buffer, variant, type->getSize());
+		return true;
+	}
+
 	ct::Module* module = type->getModule();
 	ct::Value opValue(variant, module->m_typeMgr.getPrimitiveType(TypeKind_Variant));
 	ct::CastOperator* castOp = module->m_operatorMgr.getStdCastOperator(ct::StdCast_FromVariant);
