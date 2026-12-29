@@ -59,8 +59,7 @@ JNC_END_TYPE_FUNCTION_MAP()
 void
 JNC_CDECL
 Attribute::markOpaqueGcRoots(jnc::GcHeap* gcHeap) {
-	if (m_item->getFlags() & ct::AttributeFlag_Dynamic)
-		gcHeap->markVariant(m_item->getVariant());
+	gcHeap->markClassPtr((ModuleItemBase<ct::AttributeBlock>*)m_dynamicBlock); // marks the dynamic values, too
 }
 
 //..............................................................................

@@ -34,6 +34,7 @@ opaque class AttributeBlock:
 	Attribute* const property m_attributeArray(size_t index);
 
 	construct(intptr p);
+	destruct();
 
 	Attribute* findAttribute(string_t name) const;
 	variant_t getAttributeValue(string_t name) const;

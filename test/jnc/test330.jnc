@@ -1,0 +1,63 @@
+//..............................................................................
+//
+//  This file is part of the Jancy toolkit.
+//
+//  Jancy is distributed under the MIT license.
+//  For details see accompanying license.txt file,
+//  the public copy of which is also available at:
+//  http://tibbo.com/downloads/archive/jancy/license.txt
+//
+//..............................................................................
+
+// a jnc.Attribute of a dynamic attribute keeps its dynamic block alive
+
+async void layoutPacket(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield uint8_t n;
+
+		[ tag = $"tag $n" ]
+		dyfield uint8_t f;
+	}
+}
+
+class Sink: jnc.DynamicLayoutSink {
+	jnc.Attribute* m_attribute;
+
+	override jnc.DynamicLayoutSinkResult errorcode onField(
+		jnc.ModuleItemDecl* decl,
+		jnc.Type* type,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	) {
+		if (decl.m_name == "f")
+			m_attribute = decl.m_attributeBlock.findAttribute("tag"); // keep only the attribute
+
+		return jnc.DynamicLayoutSinkResult.Continue;
+	}
+}
+
+Sink* layoutOnce() {
+	char const data[] = { 7, 0x55 };
+	Sink* sink = new Sink;
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Block, sink, data, sizeof(data));
+	layoutPacket(layout).blockingWait();
+	return sink;
+}
+
+int main() {
+	jnc.Attribute* attribute = layoutOnce().m_attribute;
+
+	for (int i = 0; i < 100; i++) // the most recent layout can stay reachable
+		layoutOnce();
+
+	for (int i = 0; i < 5; i++) {
+		jnc.collectGarbage();
+		char* garbage = new char[1024]; // reuse the freed memory
+		memset(garbage, 0xcc, 1024);
+	}
+
+	string_t tag = attribute.m_value;
+	assert(tag == "tag 7");
+	return 0;
+}

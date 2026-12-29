@@ -20,18 +20,27 @@ namespace rtl {
 JNC_DECLARE_OPAQUE_CLASS_TYPE(Attribute)
 JNC_DECLARE_OPAQUE_CLASS_TYPE(AttributeBlock)
 
+class AttributeBlock;
+
 //..............................................................................
 
 class Attribute:
 	public ModuleItemBase<ct::Attribute>,
 	public ModuleItemDecl,
 	public ModuleItemInitializer {
+	friend class AttributeBlock;
+
+protected:
+	AttributeBlock* m_dynamicBlock; // owns the dynamic ct::Attribute
 
 public:
 	Attribute(ct::Attribute* attribute):
 		ModuleItemBase(attribute),
 		ModuleItemDecl(attribute),
-		ModuleItemInitializer(attribute) {}
+		ModuleItemInitializer(attribute) {
+		m_dynamicBlock = NULL;
+	}
+
 
 	void
 	JNC_CDECL
@@ -104,13 +113,21 @@ public:
 
 protected:
 	Attribute*
-	JNC_CDECL
-	getAttributeImpl(ct::Attribute* attribute) {
-		return attribute && (attribute->getFlags() & ct::AttributeFlag_Dynamic) ?
-			(Attribute*)(void*)createIntrospectionClass(attribute, StdType_Attribute) :
-			rtl::getAttribute(attribute);
-	}
+	getAttributeImpl(ct::Attribute* attribute);
 };
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+inline
+Attribute*
+AttributeBlock::getAttributeImpl(ct::Attribute* attribute) {
+	if (!attribute || !(attribute->getFlags() & ct::AttributeFlag_Dynamic))
+		return rtl::getAttribute(attribute);
+
+	Attribute* attribute_rtl = (Attribute*)(void*)createIntrospectionClass(attribute, StdType_Attribute);
+	attribute_rtl->m_dynamicBlock = this;
+	return attribute_rtl;
+}
 
 //..............................................................................
 
