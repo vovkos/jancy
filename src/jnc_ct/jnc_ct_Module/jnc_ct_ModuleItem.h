@@ -211,6 +211,15 @@ public:
 	Attribute*
 	findAttribute(const sl::StringRef& name) const;
 
+	Variant
+	getAttributeValue(const sl::StringRef& name) const;
+
+	bool
+	findAttributeValue(
+		const sl::StringRef& name,
+		Variant* value
+	) const;
+
 	void
 	copyDecl(const ModuleItemDecl* src) {
 		copyDecl(src, src->m_attributeBlock);

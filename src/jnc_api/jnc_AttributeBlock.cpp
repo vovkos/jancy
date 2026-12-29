@@ -49,6 +49,25 @@ jnc_AttributeBlock_findAttribute(
 	return jnc_g_dynamicExtensionLibHost->m_attributeBlockFuncTable->m_findAttributeFunc(block, name);
 }
 
+JNC_EXTERN_C
+jnc_Variant
+jnc_AttributeBlock_getAttributeValue(
+	jnc_AttributeBlock* block,
+	const char* name
+) {
+	return jnc_g_dynamicExtensionLibHost->m_attributeBlockFuncTable->m_getAttributeValueFunc(block, name);
+}
+
+JNC_EXTERN_C
+bool_t
+jnc_AttributeBlock_findAttributeValue(
+	jnc_AttributeBlock* block,
+	const char* name,
+	jnc_Variant* value
+) {
+	return jnc_g_dynamicExtensionLibHost->m_attributeBlockFuncTable->m_findAttributeValueFunc(block, name, value);
+}
+
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 #else // _JNC_DYNAMIC_EXTENSION_LIB
@@ -87,6 +106,27 @@ jnc_AttributeBlock_findAttribute(
 	const char* name
 ) {
 	return block->findAttribute(name);
+}
+
+JNC_EXTERN_C
+JNC_EXPORT_O
+jnc_Variant
+jnc_AttributeBlock_getAttributeValue(
+	jnc_AttributeBlock* block,
+	const char* name
+) {
+	return block->getAttributeValue(name);
+}
+
+JNC_EXTERN_C
+JNC_EXPORT_O
+bool_t
+jnc_AttributeBlock_findAttributeValue(
+	jnc_AttributeBlock* block,
+	const char* name,
+	jnc_Variant* value
+) {
+	return block->findAttributeValue(name, value);
 }
 
 JNC_EXTERN_C

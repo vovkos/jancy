@@ -128,6 +128,15 @@ public:
 	Attribute*
 	findAttribute(const sl::StringRef& name);
 
+	Variant
+	getAttributeValue(const sl::StringRef& name);
+
+	bool
+	findAttributeValue(
+		const sl::StringRef& name,
+		Variant* value // may be NULL
+	);
+
 	bool
 	addAttribute(Attribute* attribute);
 
@@ -161,12 +170,50 @@ AttributeBlock::findAttribute(const sl::StringRef& name) {
 	return m_attributeMap.findValue(name, NULL);
 }
 
+inline
+Variant
+AttributeBlock::getAttributeValue(const sl::StringRef& name) {
+	Attribute* attribute = findAttribute(name);
+	return attribute ? attribute->getVariant() : g_nullVariant;
+}
+
+inline
+bool
+AttributeBlock::findAttributeValue(
+	const sl::StringRef& name,
+	Variant* value
+) {
+	Attribute* attribute = findAttribute(name);
+	if (!attribute)
+		return false;
+
+	if (value)
+		*value = attribute->getVariant();
+
+	return true;
+}
+
 //..............................................................................
 
 inline
 Attribute*
 ModuleItemDecl::findAttribute(const sl::StringRef& name) const {
 	return m_attributeBlock ? m_attributeBlock->findAttribute(name) : NULL;
+}
+
+inline
+Variant
+ModuleItemDecl::getAttributeValue(const sl::StringRef& name) const {
+	return m_attributeBlock ? m_attributeBlock->getAttributeValue(name) : g_nullVariant;
+}
+
+inline
+bool
+ModuleItemDecl::findAttributeValue(
+	const sl::StringRef& name,
+	Variant* value
+) const {
+	return m_attributeBlock && m_attributeBlock->findAttributeValue(name, value);
 }
 
 inline

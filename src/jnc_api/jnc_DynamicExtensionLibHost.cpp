@@ -56,6 +56,8 @@ static jnc_ModuleItemDeclFuncTable g_moduleItemDeclFuncTable = {
 	jnc_ModuleItemDecl_getAccessKind,
 	jnc_ModuleItemDecl_getAttributeBlock,
 	jnc_ModuleItemDecl_findAttribute,
+	jnc_ModuleItemDecl_getAttributeValue,
+	jnc_ModuleItemDecl_findAttributeValue,
 	jnc_ModuleItemDecl_getParentUnit,
 	jnc_ModuleItemDecl_getParentNamespace,
 	jnc_ModuleItemDecl_getDeclItem,
@@ -83,6 +85,8 @@ static jnc_AttributeBlockFuncTable g_attributeBlockFuncTable = {
 	jnc_AttributeBlock_getAttributeCount,
 	jnc_AttributeBlock_getAttribute,
 	jnc_AttributeBlock_findAttribute,
+	jnc_AttributeBlock_getAttributeValue,
+	jnc_AttributeBlock_findAttributeValue,
 };
 
 static jnc_NamespaceFuncTable g_namespaceFuncTable = {

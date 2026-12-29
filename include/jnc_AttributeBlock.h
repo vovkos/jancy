@@ -64,6 +64,21 @@ jnc_AttributeBlock_findAttribute(
 );
 
 JNC_EXTERN_C
+jnc_Variant
+jnc_AttributeBlock_getAttributeValue(
+	jnc_AttributeBlock* block,
+	const char* name
+);
+
+JNC_EXTERN_C
+bool_t
+jnc_AttributeBlock_findAttributeValue(
+	jnc_AttributeBlock* block,
+	const char* name,
+	jnc_Variant* value
+);
+
+JNC_EXTERN_C
 bool_t
 jnc_AttributeBlock_ensureAttributeValuesReady(jnc_AttributeBlock* block);
 
@@ -83,6 +98,19 @@ struct jnc_AttributeBlock: jnc_ModuleItem {
 	jnc_Attribute*
 	findAttribute(const char* name) {
 		return jnc_AttributeBlock_findAttribute(this, name);
+	}
+
+	jnc_Variant
+	getAttributeValue(const char* name) {
+		return jnc_AttributeBlock_getAttributeValue(this, name);
+	}
+
+	bool
+	findAttributeValue(
+		const char* name,
+		jnc_Variant* value
+	) {
+		return jnc_AttributeBlock_findAttributeValue(this, name, value) != 0;
 	}
 
 	bool

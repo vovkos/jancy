@@ -83,6 +83,25 @@ public:
 		return getAttributeImpl(m_item->findAttribute(name >> toAxl));
 	}
 
+	static
+	Variant
+	JNC_CDECL
+	getAttributeValue(
+		AttributeBlock* self,
+		String name
+	) {
+		return self->m_item->getAttributeValue(name >> toAxl);
+	}
+
+	bool
+	JNC_CDECL
+	findAttributeValue(
+		String name,
+		DataPtr valuePtr
+	) {
+		return m_item->findAttributeValue(name >> toAxl, (Variant*)valuePtr.m_p);
+	}
+
 protected:
 	Attribute*
 	JNC_CDECL

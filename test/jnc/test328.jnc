@@ -1,0 +1,103 @@
+//..............................................................................
+//
+//  This file is part of the Jancy toolkit.
+//
+//  Jancy is distributed under the MIT license.
+//  For details see accompanying license.txt file,
+//  the public copy of which is also available at:
+//  http://tibbo.com/downloads/archive/jancy/license.txt
+//
+//..............................................................................
+
+// AttributeBlock.getAttributeValue & findAttributeValue: static & dynamic attributes, missing names, decls without attributes
+
+int foo(int a) {
+	return a * 2;
+}
+
+[
+	num = 10,
+	str = "abc",
+	func = foo,
+	empty
+]
+int g_x;
+
+int g_y;
+
+typedef int Func(int a);
+
+async void layoutPacket(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield uint8_t n;
+
+		[
+			num = 20,
+			tag = $"tag $n"
+		]
+		dyfield uint8_t f;
+	}
+}
+
+class Sink: jnc.DynamicLayoutSink {
+	string_t m_tag;
+	int m_num;
+
+	override jnc.DynamicLayoutSinkResult errorcode onField(
+		jnc.ModuleItemDecl* decl,
+		jnc.Type* type,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	) {
+		if (decl.m_name == "f") {
+			m_tag = decl.m_attributeBlock.getAttributeValue("tag");
+			m_num = decl.m_attributeBlock.getAttributeValue("num");
+
+			variant_t value;
+			assert(decl.m_attributeBlock.findAttributeValue("tag", &value) && value == m_tag);
+			assert(decl.findAttributeValue("num", &value) && value == 20);
+			assert(!decl.findAttributeValue("missing", &value));
+		}
+
+		return jnc.DynamicLayoutSinkResult.Continue;
+	}
+}
+
+int main() {
+	jnc.AttributeBlock* block = declof(g_x).m_attributeBlock;
+	assert(block);
+
+	int num = block.getAttributeValue("num");
+	assert(num == 10);
+
+	string_t str = block.getAttributeValue("str");
+	assert(str == "abc");
+
+	Func thin* func = block.getAttributeValue("func");
+	assert(func(21) == 42);
+
+	assert(!block.getAttributeValue("empty"));
+	assert(!block.getAttributeValue("missing"));
+
+	variant_t value;
+	assert(block.findAttributeValue("num", &value) && value == 10);
+	assert(block.findAttributeValue("empty", &value) && !value); // present, no value
+	assert(block.findAttributeValue("empty", null));
+	assert(!block.findAttributeValue("missing", &value));
+	assert(declof(g_x).findAttributeValue("str", &value) && value == "abc");
+
+	assert(!declof(g_y).m_attributeBlock);
+	assert(!declof(g_y).findAttributeValue("num", null));
+	assert(!declof(g_y).getAttributeValue("num"));
+	assert(declof(g_x).getAttributeValue("num") == 10);
+
+	char const data[] = { 7, 0x55 };
+	Sink sink;
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Block, sink, data, sizeof(data));
+	layoutPacket(layout).blockingWait();
+
+	assert(sink.m_tag == "tag 7");
+	assert(sink.m_num == 20);
+	return 0;
+}

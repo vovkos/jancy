@@ -50,8 +50,8 @@ int bar(
 int g_x;
 
 int main() {
-	variant_t func = declof(g_x).findAttributeValue("func");
-	variant_t funcDecl = declof(g_x).findAttributeValue("funcDecl");
+	variant_t func = declof(g_x).getAttributeValue("func");
+	variant_t funcDecl = declof(g_x).getAttributeValue("funcDecl");
 	int k = 3;
 	variant_t closure = bar~(, k);
 

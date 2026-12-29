@@ -34,6 +34,8 @@
 		jnc_ModuleItemDecl_getDeclItem;
 		jnc_ModuleItemDecl_getStorageKind;
 		jnc_ModuleItemDecl_findAttribute;
+		jnc_ModuleItemDecl_getAttributeValue;
+		jnc_ModuleItemDecl_findAttributeValue;
 		jnc_ModuleItem_getDecl;
 		jnc_ModuleItem_getFlags;
 		jnc_ModuleItem_getItemKind;
@@ -46,6 +48,8 @@
 		jnc_getStorageKindString;
 		jnc_Attribute_getValue;
 		jnc_AttributeBlock_findAttribute;
+		jnc_AttributeBlock_getAttributeValue;
+		jnc_AttributeBlock_findAttributeValue;
 		jnc_AttributeBlock_getAttribute;
 		jnc_AttributeBlock_getAttributeCount;
 		jnc_AttributeBlock_ensureAttributeValuesReady;

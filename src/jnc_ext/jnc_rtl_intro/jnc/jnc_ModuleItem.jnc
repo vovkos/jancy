@@ -101,9 +101,15 @@ opaque class ModuleItemDecl {
 		return m_attributeBlock ? m_attributeBlock.findAttribute(name) : null;
 	}
 
-	variant_t findAttributeValue(string_t name) const {
-		Attribute* attribute = findAttribute(name);
-		return attribute ? attribute.m_value : null;
+	variant_t getAttributeValue(string_t name) const {
+		return m_attributeBlock ? m_attributeBlock.getAttributeValue(name) : null;
+	}
+
+	bool findAttributeValue(
+		string_t name,
+		variant_t* value
+	) const {
+		return m_attributeBlock ? m_attributeBlock.findAttributeValue(name, value) : false;
 	}
 }
 

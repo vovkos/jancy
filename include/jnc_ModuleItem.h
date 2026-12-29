@@ -14,6 +14,7 @@
 #define _JNC_MODULEITEM_H
 
 #include "jnc_Def.h"
+#include "jnc_Variant.h"
 
 /**
 
@@ -186,6 +187,21 @@ jnc_ModuleItemDecl_findAttribute(
 );
 
 JNC_EXTERN_C
+jnc_Variant
+jnc_ModuleItemDecl_getAttributeValue(
+	jnc_ModuleItemDecl* decl,
+	const char* name
+);
+
+JNC_EXTERN_C
+bool_t
+jnc_ModuleItemDecl_findAttributeValue(
+	jnc_ModuleItemDecl* decl,
+	const char* name,
+	jnc_Variant* value
+);
+
+JNC_EXTERN_C
 jnc_Unit*
 jnc_ModuleItemDecl_getParentUnit(jnc_ModuleItemDecl* decl);
 
@@ -237,6 +253,19 @@ struct jnc_ModuleItemDecl {
 	jnc_Attribute*
 	findAttribute(const char* name) {
 		return jnc_ModuleItemDecl_findAttribute(this, name);
+	}
+
+	jnc_Variant
+	getAttributeValue(const char* name) {
+		return jnc_ModuleItemDecl_getAttributeValue(this, name);
+	}
+
+	bool
+	findAttributeValue(
+		const char* name,
+		jnc_Variant* value
+	) {
+		return jnc_ModuleItemDecl_findAttributeValue(this, name, value) != 0;
 	}
 
 	jnc_Unit*

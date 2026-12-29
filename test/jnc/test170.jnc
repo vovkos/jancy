@@ -217,7 +217,7 @@ void testBuilder() {
 	assert(f.m_sectionKind == jnc.DynamicLayoutSectionKind.Field);
 	assert(f.m_offset == 4 && f.m_size == 1);
 
-	string_t tag = f.m_decl.findAttributeValue("tag");
+	string_t tag = f.m_decl.getAttributeValue("tag");
 	assert(tag == "tag 2");
 }
 

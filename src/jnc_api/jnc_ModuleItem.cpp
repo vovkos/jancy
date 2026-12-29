@@ -135,6 +135,25 @@ jnc_ModuleItemDecl_findAttribute(
 }
 
 JNC_EXTERN_C
+jnc_Variant
+jnc_ModuleItemDecl_getAttributeValue(
+	jnc_ModuleItemDecl* decl,
+	const char* name
+) {
+	return jnc_g_dynamicExtensionLibHost->m_moduleItemDeclFuncTable->m_getAttributeValueFunc(decl, name);
+}
+
+JNC_EXTERN_C
+bool_t
+jnc_ModuleItemDecl_findAttributeValue(
+	jnc_ModuleItemDecl* decl,
+	const char* name,
+	jnc_Variant* value
+) {
+	return jnc_g_dynamicExtensionLibHost->m_moduleItemDeclFuncTable->m_findAttributeValueFunc(decl, name, value);
+}
+
+JNC_EXTERN_C
 jnc_Unit*
 jnc_ModuleItemDecl_getParentUnit(jnc_ModuleItemDecl* decl) {
 	return jnc_g_dynamicExtensionLibHost->m_moduleItemDeclFuncTable->m_getParentUnitFunc(decl);
@@ -251,6 +270,27 @@ jnc_ModuleItemDecl_findAttribute(
 	const char* name
 ) {
 	return decl->findAttribute(name);
+}
+
+JNC_EXTERN_C
+JNC_EXPORT_O
+jnc_Variant
+jnc_ModuleItemDecl_getAttributeValue(
+	jnc_ModuleItemDecl* decl,
+	const char* name
+) {
+	return decl->getAttributeValue(name);
+}
+
+JNC_EXTERN_C
+JNC_EXPORT_O
+bool_t
+jnc_ModuleItemDecl_findAttributeValue(
+	jnc_ModuleItemDecl* decl,
+	const char* name,
+	jnc_Variant* value
+) {
+	return decl->findAttributeValue(name, value);
 }
 
 JNC_EXTERN_C

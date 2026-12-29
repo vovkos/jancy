@@ -36,6 +36,12 @@ opaque class AttributeBlock:
 	construct(intptr p);
 
 	Attribute* findAttribute(string_t name) const;
+	variant_t getAttributeValue(string_t name) const;
+
+	bool findAttributeValue( // false if not found
+		string_t name,
+		variant_t* value
+	) const;
 }
 
 //..............................................................................

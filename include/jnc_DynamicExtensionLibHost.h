@@ -161,6 +161,21 @@ jnc_ModuleItemDecl_FindAttributeFunc(
 );
 
 typedef
+jnc_Variant
+jnc_ModuleItemDecl_GetAttributeValueFunc(
+	jnc_ModuleItemDecl* decl,
+	const char* name
+);
+
+typedef
+bool_t
+jnc_ModuleItemDecl_FindAttributeValueFunc(
+	jnc_ModuleItemDecl* decl,
+	const char* name,
+	jnc_Variant* value
+);
+
+typedef
 jnc_Unit*
 jnc_ModuleItemDecl_GetParentUnitFunc(jnc_ModuleItemDecl* decl);
 
@@ -189,6 +204,8 @@ struct jnc_ModuleItemDeclFuncTable {
 	jnc_ModuleItemDecl_GetAccessKindFunc* m_getAccessKindFunc;
 	jnc_ModuleItemDecl_GetAttributeBlockFunc* m_getAttributeBlockFunc;
 	jnc_ModuleItemDecl_FindAttributeFunc* m_findAttributeFunc;
+	jnc_ModuleItemDecl_GetAttributeValueFunc* m_getAttributeValueFunc;
+	jnc_ModuleItemDecl_FindAttributeValueFunc* m_findAttributeValueFunc;
 	jnc_ModuleItemDecl_GetParentUnitFunc* m_getParentUnitFunc;
 	jnc_ModuleItemDecl_GetParentNamespaceFunc* m_getParentNamespaceFunc;
 	jnc_ModuleItemDecl_GetDeclItemFunc* m_getDeclItemFunc;
@@ -274,6 +291,21 @@ jnc_AttributeBlock_FindAttributeFunc(
 	const char* name
 );
 
+typedef
+jnc_Variant
+jnc_AttributeBlock_GetAttributeValueFunc(
+	jnc_AttributeBlock* block,
+	const char* name
+);
+
+typedef
+bool_t
+jnc_AttributeBlock_FindAttributeValueFunc(
+	jnc_AttributeBlock* block,
+	const char* name,
+	jnc_Variant* value
+);
+
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct jnc_AttributeBlockFuncTable {
@@ -281,6 +313,8 @@ struct jnc_AttributeBlockFuncTable {
 	jnc_AttributeBlock_GetAttributeCountFunc* m_getAttributeCountFunc;
 	jnc_AttributeBlock_GetAttributeFunc* m_getAttributeFunc;
 	jnc_AttributeBlock_FindAttributeFunc* m_findAttributeFunc;
+	jnc_AttributeBlock_GetAttributeValueFunc* m_getAttributeValueFunc;
+	jnc_AttributeBlock_FindAttributeValueFunc* m_findAttributeValueFunc;
 };
 
 //..............................................................................

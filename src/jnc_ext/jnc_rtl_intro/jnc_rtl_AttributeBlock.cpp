@@ -50,6 +50,8 @@ JNC_BEGIN_TYPE_FUNCTION_MAP(AttributeBlock)
 	JNC_MAP_CONST_PROPERTY("m_attributeCount", &AttributeBlock::getAttributeCount)
 	JNC_MAP_CONST_PROPERTY("m_attributeArray", &AttributeBlock::getAttribute)
 	JNC_MAP_FUNCTION("findAttribute", &AttributeBlock::findAttribute)
+	JNC_MAP_FUNCTION("getAttributeValue", &AttributeBlock::getAttributeValue)
+	JNC_MAP_FUNCTION("findAttributeValue", &AttributeBlock::findAttributeValue)
 JNC_END_TYPE_FUNCTION_MAP()
 
 //..............................................................................
