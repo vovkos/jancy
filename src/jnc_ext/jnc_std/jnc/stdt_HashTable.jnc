@@ -53,6 +53,12 @@ class HashTable<K, V, H, E = Eq<K> >: MapImpl<HashTableBase<HashTableEntry<K, V>
 	}
 }
 
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// hash table for simple types (integers, enums, pointers)
+
+typedef HashTable<K, V, HashInt<K> > SimpleHashTable<K, V>;
+
 //..............................................................................
 
 class HashTableBase<T, H, E>: MapBase<T> {

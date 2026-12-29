@@ -87,6 +87,33 @@ struct HashId<T> {
 	}
 }
 
+// for integers, enums, and pointers (same as axl::sl::HashInt)
+
+struct HashInt<T> {
+	static size_t operator () (T key) {
+		uint64_t x = (uint64_t)key;
+		return sizeof(T) > sizeof(uint32_t) ? hashInt64(x) : hashInt32((uint32_t)x);
+	}
+}
+
+size_t hashInt32(uint32_t x) {
+	x ^= x >> 16;
+	x *= 0x7feb352d;
+	x ^= x >> 15;
+	x *= 0x846ca68b;
+	x ^= x >> 16;
+	return x;
+}
+
+size_t hashInt64(uint64_t x) {
+	x ^= x >> 33;
+	x *= 0xff51afd7ed558ccd;
+	x ^= x >> 33;
+	x *= 0xc4ceb9fe1a85ec53;
+	x ^= x >> 33;
+	return (size_t)x;
+}
+
 struct HashDjb2<T> {
 	static size_t operator () (T const* key) {
 		return memdjb2(key, sizeof(T));

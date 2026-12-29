@@ -201,6 +201,77 @@ void test_takeover() {
 
 //..............................................................................
 
+void test_hash_int_values() {
+	assert(HashInt<uint32_t>()(1) == 0x688990c0);
+	assert(HashInt<int>()(-1) == 0x6768824a);
+	assert(HashInt<uint32_t>()(0x12345678) == 0xf5e71c96);
+	assert(HashInt<uint16_t>()(1) == 0x688990c0);
+	assert(HashInt<uint64_t>()(1) == (size_t)0xb456bcfc34c2cb2c);
+	assert(HashInt<int64_t>()(-1) == (size_t)0x64b5720b4b825f21);
+	assert(HashInt<uint64_t>()(0x123456789abcdef0) == (size_t)0x18b8c062f6f42398);
+}
+
+// aligned keys (such as addresses) must not share a few buckets
+
+void test_hash_int_spread() {
+	enum {
+		BucketCount = 64,
+	}
+
+	for (size_t step = 1; step <= 4096; step *= 2) {
+		bool bucketMap[BucketCount] = { false };
+		size_t bucketCount = 0;
+		for (size_t i = 0; i < BucketCount; i++) {
+			size_t bucketIdx = HashInt<size_t>()(i * step) % BucketCount;
+			if (!bucketMap[bucketIdx]) {
+				bucketMap[bucketIdx] = true;
+				bucketCount++;
+			}
+		}
+
+		assert(bucketCount >= BucketCount / 2);
+	}
+}
+
+enum Color {
+	Red,
+	Green,
+}
+
+class Item {
+	int m_value;
+}
+
+void test_simple_hash_table() {
+	SimpleHashTable<int, int> intMap;
+	SimpleHashTable<Color, int> enumMap;
+	SimpleHashTable<Item*, int> classPtrMap;
+	SimpleHashTable<int*, int> dataPtrMap;
+
+	Item* itemArray[100];
+	int valueArray[100];
+	for (int i = 0; i < 100; i++) {
+		itemArray[i] = new Item;
+		intMap[-i] = i;
+		classPtrMap[itemArray[i]] = i;
+		dataPtrMap[&valueArray[i]] = i;
+	}
+
+	enumMap[Color.Red] = 1;
+	enumMap[Color.Green] = 2;
+
+	for (int i = 0; i < 100; i++) {
+		assert(intMap[-i] == i);
+		assert(classPtrMap[itemArray[i]] == i);
+		assert(dataPtrMap[&valueArray[i]] == i);
+	}
+
+	assert(enumMap[Color.Red] == 1 && enumMap[Color.Green] == 2);
+	assert(!classPtrMap.find(new Item));
+}
+
+//..............................................................................
+
 int main() {
 	test_empty();
 	test_add_and_find();
@@ -215,6 +286,9 @@ int main() {
 	test_indexer_creates_entry();
 	test_indexer_get_missing_throws();
 	test_takeover();
+	test_hash_int_values();
+	test_hash_int_spread();
+	test_simple_hash_table();
 	return 0;
 }
 
