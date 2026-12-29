@@ -159,16 +159,31 @@ Attribute::prepareVariant() {
 bool
 AttributeBlock::addAttribute(Attribute* attribute) {
 	sl::StringHashTableIterator<Attribute*> it = m_attributeMap.visit(attribute->getName());
+	Attribute* prevAttribute = it->m_value;
+	if (!prevAttribute) {
+		m_attributeArray.append(attribute);
+		it->m_value = attribute;
+		return true;
+	}
 
 	// don't overwrite attributes declared in this very block
-	if (it->m_value && !(it->m_value->getFlags() & AttributeFlag_Shared)) {
+
+	if (!(prevAttribute->getFlags() & AttributeFlag_Shared)) {
 		if (attribute->getFlags() & AttributeFlag_Shared) // shared attribute; ignore
 			return true;
 
 		return err::fail("redefinition of attribute '%s'", attribute->getName().sz());
 	}
 
-	m_attributeArray.append(attribute);
+	// overwrite a shared attribute in place
+
+	size_t count = m_attributeArray.getCount();
+	for (size_t i = 0; i < count; i++)
+		if (m_attributeArray[i] == prevAttribute) {
+			m_attributeArray[i] = attribute;
+			break;
+		}
+
 	it->m_value = attribute;
 	return true;
 }

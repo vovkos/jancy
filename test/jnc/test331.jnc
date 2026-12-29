@@ -1,0 +1,60 @@
+//..............................................................................
+//
+//  This file is part of the Jancy toolkit.
+//
+//  Jancy is distributed under the MIT license.
+//  For details see accompanying license.txt file,
+//  the public copy of which is also available at:
+//  http://tibbo.com/downloads/archive/jancy/license.txt
+//
+//..............................................................................
+
+// own attributes replace attributes reused with '@' in place (no duplicate entries)
+
+[
+	base = 1,
+	num = 5
+]
+void BaseAttr;
+
+[ num = 7 ]
+void OtherAttr;
+
+[
+	@BaseAttr,
+	num = 20
+]
+int g_a;
+
+[
+	num = 20,
+	@BaseAttr
+]
+int g_b;
+
+[
+	@BaseAttr,
+	@OtherAttr
+]
+int g_c;
+
+string_t listAttributes(jnc.ModuleItemDecl* decl) {
+	jnc.AttributeBlock* block = decl.m_attributeBlock;
+	string_t list;
+	for (size_t i = 0; i < block.m_attributeCount; i++) {
+		jnc.Attribute* attribute = block.m_attributeArray[i];
+		list = $"$list$(attribute.m_name)=$(attribute.m_value);";
+	}
+
+	return list;
+}
+
+int main() {
+	assert(listAttributes(declof(g_a)) == "base=1;num=20;");
+	assert(listAttributes(declof(g_b)) == "num=20;base=1;");
+	assert(listAttributes(declof(g_c)) == "base=1;num=7;");
+	assert(declof(g_a).getAttributeValue("num") == 20);
+	assert(declof(g_b).getAttributeValue("num") == 20);
+	assert(declof(g_c).getAttributeValue("num") == 7);
+	return 0;
+}
