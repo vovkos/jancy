@@ -402,27 +402,21 @@ conditional_operator_expr<Value* $value>
 	local {
 		Value $trueValue;
 		Value $falseValue;
-		BasicBlock* $thenBlock;
-		BasicBlock* $elseBlock;
-		BasicBlock* $phiBlock;
+		ConditionalExpr $expr;
 	}
 	enter {
-		$thenBlock = m_module->m_controlFlowMgr.createBlock("cond_then");
-		$elseBlock = m_module->m_controlFlowMgr.createBlock("cond_else");
-		$phiBlock = m_module->m_controlFlowMgr.createBlock("cond_phi");
-		return m_module->m_controlFlowMgr.conditionalJump(*$value, $thenBlock, $elseBlock);
+		return m_module->m_controlFlowMgr.conditionalExpr_Condition(&$expr, *$value);
 	}
 	:	'?' assignment_expr<&$trueValue>
 			{
-				$thenBlock = m_module->m_controlFlowMgr.setCurrentBlock($elseBlock); // might have changed
+				m_module->m_controlFlowMgr.conditionalExpr_Else(&$expr);
 			}
 		':' assignment_expr<&$falseValue>
 			{
 				return m_module->m_operatorMgr.conditionalOperator(
+					&$expr,
 					$trueValue,
 					$falseValue,
-					$thenBlock,
-					$phiBlock,
 					$value
 				);
 			}
@@ -430,44 +424,34 @@ conditional_operator_expr<Value* $value>
 
 logical_or_expr<Value* $value>
 	local {
-		BasicBlock* $opBlock1;
-		BasicBlock* $opBlock2;
+		LogicalExpr $expr;
 		Value $opValue2;
 	}
 	:	logical_and_expr<$value> (
 			TokenKind_LogOr
 				{
-					$opBlock1 = m_module->m_controlFlowMgr.getCurrentBlock();
-					$opBlock2 = m_module->m_controlFlowMgr.createBlock("log_or_op2");
-					m_module->m_controlFlowMgr.setCurrentBlock($opBlock2); // don't follow yet
-					if ($opBlock1->getFlags() & BasicBlockFlag_Reachable) // promote reachability
-						$opBlock2->markReachable();
+					return m_module->m_controlFlowMgr.logicalExpr_Op2(&$expr, BinOpKind_LogOr, *$value);
 				}
 			logical_and_expr<&$opValue2>
 				{
-					return m_module->m_operatorMgr.logicalOrOperator($opBlock1, $opBlock2, $value, $opValue2);
+					return m_module->m_operatorMgr.logicalOrOperator(&$expr, $value, $opValue2);
 				}
 		)*
 	;
 
 logical_and_expr<Value* $value>
 	local {
-		BasicBlock* $opBlock1;
-		BasicBlock* $opBlock2;
+		LogicalExpr $expr;
 		Value $opValue2;
 	}
 	:	inclusive_or_expr<$value> (
 			TokenKind_LogAnd
 				{
-					$opBlock1 = m_module->m_controlFlowMgr.getCurrentBlock();
-					$opBlock2 = m_module->m_controlFlowMgr.createBlock("log_and_op2");
-					m_module->m_controlFlowMgr.setCurrentBlock($opBlock2); // don't follow yet
-					if ($opBlock1->getFlags() & BasicBlockFlag_Reachable) // promote reachability
-						$opBlock2->markReachable();
+					return m_module->m_controlFlowMgr.logicalExpr_Op2(&$expr, BinOpKind_LogAnd, *$value);
 				}
 			inclusive_or_expr<&$opValue2>
 				{
-					return m_module->m_operatorMgr.logicalAndOperator($opBlock1, $opBlock2, $value, $opValue2);
+					return m_module->m_operatorMgr.logicalAndOperator(&$expr, $value, $opValue2);
 				}
 		)*
 	;

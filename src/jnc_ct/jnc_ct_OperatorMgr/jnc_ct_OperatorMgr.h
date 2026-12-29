@@ -51,6 +51,8 @@ class Module;
 class DynamicLibNamespace;
 struct FunctionCompileContext;
 struct DynamicLayoutStmt;
+struct ConditionalExpr;
+struct LogicalExpr;
 
 //..............................................................................
 
@@ -311,6 +313,11 @@ public:
 		makeLeanDataPtr(*value, value);
 	}
 
+	// for const conditionals/logicals
+
+	ConstBool
+	getConstBool(const Value& value);
+
 	// unary operators
 
 	bool
@@ -340,8 +347,7 @@ public:
 
 	bool
 	logicalOrOperator(
-		BasicBlock* opBlock1,
-		BasicBlock* opBlock2,
+		LogicalExpr* expr,
 		const Value& opValue1,
 		const Value& opValue2,
 		Value* resultValue = NULL
@@ -349,8 +355,7 @@ public:
 
 	bool
 	logicalAndOperator(
-		BasicBlock* opBlock1,
-		BasicBlock* opBlock2,
+		LogicalExpr* expr,
 		const Value& opValue1,
 		const Value& opValue2,
 		Value* resultValue = NULL
@@ -367,22 +372,20 @@ public:
 
 	bool
 	logicalOrOperator(
-		BasicBlock* opBlock1,
-		BasicBlock* opBlock2,
+		LogicalExpr* expr,
 		Value* value,
 		const Value& opValue2
 	) {
-		return logicalOrOperator(opBlock1, opBlock2, *value, opValue2, value);
+		return logicalOrOperator(expr, *value, opValue2, value);
 	}
 
 	bool
 	logicalAndOperator(
-		BasicBlock* opBlock1,
-		BasicBlock* opBlock2,
+		LogicalExpr* expr,
 		Value* value,
 		const Value& opValue2
 	) {
-		return logicalAndOperator(opBlock1, opBlock2, *value, opValue2, value);
+		return logicalAndOperator(expr, *value, opValue2, value);
 	}
 
 	// conditional operator
@@ -395,10 +398,9 @@ public:
 
 	bool
 	conditionalOperator(
+		ConditionalExpr* expr,
 		const Value& trueValue,
 		const Value& falseValue,
-		BasicBlock* thenBlock,
-		BasicBlock* phiBlock,
 		Value* resultValue = NULL
 	);
 

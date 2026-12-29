@@ -120,6 +120,28 @@ struct OnceStmt {
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
+// if the condition is constant, there are no branches (and no phi block):
+// the selected operand goes to the current block, the other one is discarded
+
+struct ConditionalExpr {
+	ConstBool m_condition;
+	BasicBlock* m_thenBlock;
+	BasicBlock* m_elseBlock;
+	BasicBlock* m_phiBlock;
+};
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// same here: if the first operand is constant, the second one goes to the current block or is discarded
+
+struct LogicalExpr {
+	ConstBool m_condition; // the first operand
+	BasicBlock* m_opBlock1;
+	BasicBlock* m_opBlock2;
+};
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
 struct ReactorBody {
 	sl::Array<BasicBlock*> m_reactionBlockArray;
 	ReactorClassType* m_reactorType;
@@ -279,6 +301,9 @@ public:
 
 	void
 	markUnreachable(BasicBlock* block);
+
+	void
+	leaveUnreachableCode(BasicBlock* followBlock);
 
 	void
 	markLandingPad(
@@ -639,6 +664,24 @@ public:
 
 	void
 	onceStmt_PostBody(OnceStmt* stmt);
+
+	// conditional & logical expressions
+
+	bool
+	conditionalExpr_Condition(
+		ConditionalExpr* expr,
+		const Value& value
+	);
+
+	void
+	conditionalExpr_Else(ConditionalExpr* expr);
+
+	bool
+	logicalExpr_Op2(
+		LogicalExpr* expr,
+		BinOpKind opKind,
+		const Value& opValue1
+	);
 
 	// finally
 

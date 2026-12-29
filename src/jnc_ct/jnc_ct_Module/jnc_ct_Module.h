@@ -993,6 +993,12 @@ LlvmIrBuilder::addTypedAttribute(
 //..............................................................................
 
 inline
+ConstBool
+Value::getConstBool() const {
+	return m_type->getModule()->m_operatorMgr.getConstBool(*this);
+}
+
+inline
 void
 Value::setVoid(Module* module) {
 	clear();

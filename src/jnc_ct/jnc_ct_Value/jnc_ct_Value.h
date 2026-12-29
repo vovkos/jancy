@@ -31,6 +31,14 @@ class LeanDataPtrValidator;
 
 //..............................................................................
 
+enum ConstBool {
+	ConstBool_Undefined = -1, // not a constant (or an error)
+	ConstBool_False     = 0,
+	ConstBool_True      = 1,
+};
+
+//..............................................................................
+
 enum ValueKind {
 	ValueKind_Void = 0,
 	ValueKind_Null,
@@ -396,6 +404,9 @@ public:
 			m_type->getTypeKind() == TypeKind_Int8 &&
 			*(char*)m_data.cp() == 0;
 	}
+
+	ConstBool
+	getConstBool() const;
 
 	void
 	setVoid(Module* module);

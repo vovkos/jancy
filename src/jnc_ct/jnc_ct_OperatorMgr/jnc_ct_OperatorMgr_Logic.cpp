@@ -20,19 +20,35 @@ namespace ct {
 
 bool
 OperatorMgr::logicalOrOperator(
-	BasicBlock* opBlock1,
-	BasicBlock* opBlock2,
+	LogicalExpr* expr,
 	const Value& rawOpValue1,
 	const Value& rawOpValue2,
 	Value* resultValue
 ) {
 	bool result;
 
-	BasicBlock* prevBlock = m_module->m_controlFlowMgr.setCurrentBlock(opBlock1);
+	Value unusedResultValue;
+	if (!resultValue)
+		resultValue = &unusedResultValue;
+
+	if (expr->m_condition != ConstBool_Undefined) {
+		result = castOperator(rawOpValue2, TypeKind_Bool1, resultValue);
+		if (!result)
+			return false;
+
+		if (expr->m_condition) { // the second operand is discarded
+			m_module->m_controlFlowMgr.leaveUnreachableCode(expr->m_opBlock1);
+			resultValue->setConstBool1(true, m_module);
+		}
+
+		return true;
+	}
+
+	BasicBlock* prevBlock = m_module->m_controlFlowMgr.setCurrentBlock(expr->m_opBlock1);
 
 	OverloadableFunction function = getOverloadedBinaryOperator(BinOpKind_LogOr, rawOpValue1);
 	if (function) {
-		m_module->m_controlFlowMgr.follow(opBlock2);
+		m_module->m_controlFlowMgr.follow(expr->m_opBlock2);
 		m_module->m_controlFlowMgr.setCurrentBlock(prevBlock);
 
 		sl::BoxList<Value> argList;
@@ -40,10 +56,6 @@ OperatorMgr::logicalOrOperator(
 		argList.insertTail(rawOpValue2);
 		return callOperator(function, &argList, resultValue);
 	}
-
-	Value unusedResultValue;
-	if (!resultValue)
-		resultValue = &unusedResultValue;
 
 	BasicBlock* phiBlock = m_module->m_controlFlowMgr.createBlock("and_phi");
 	BasicBlock* falseBlock2 = m_module->m_controlFlowMgr.createBlock("op2_false");
@@ -54,7 +66,7 @@ OperatorMgr::logicalOrOperator(
 		return false;
 
 	BasicBlock* jumpBlock1 = m_module->m_controlFlowMgr.getCurrentBlock();
-	result = m_module->m_controlFlowMgr.conditionalJump(opValue1, phiBlock, opBlock2, prevBlock);
+	result = m_module->m_controlFlowMgr.conditionalJump(opValue1, phiBlock, expr->m_opBlock2, prevBlock);
 	ASSERT(result);
 
 	Value opValue2;
@@ -94,19 +106,35 @@ OperatorMgr::logicalOrOperator(
 
 bool
 OperatorMgr::logicalAndOperator(
-	BasicBlock* opBlock1,
-	BasicBlock* opBlock2,
+	LogicalExpr* expr,
 	const Value& rawOpValue1,
 	const Value& rawOpValue2,
 	Value* resultValue
 ) {
 	bool result;
 
-	BasicBlock* prevBlock = m_module->m_controlFlowMgr.setCurrentBlock(opBlock1);
+	Value unusedResultValue;
+	if (!resultValue)
+		resultValue = &unusedResultValue;
+
+	if (expr->m_condition != ConstBool_Undefined) {
+		result = castOperator(rawOpValue2, TypeKind_Bool1, resultValue);
+		if (!result)
+			return false;
+
+		if (!expr->m_condition) { // the second operand is discarded
+			m_module->m_controlFlowMgr.leaveUnreachableCode(expr->m_opBlock1);
+			resultValue->setConstBool1(false, m_module);
+		}
+
+		return true;
+	}
+
+	BasicBlock* prevBlock = m_module->m_controlFlowMgr.setCurrentBlock(expr->m_opBlock1);
 
 	OverloadableFunction function = getOverloadedBinaryOperator(BinOpKind_LogAnd, rawOpValue1);
 	if (function) {
-		m_module->m_controlFlowMgr.follow(opBlock2);
+		m_module->m_controlFlowMgr.follow(expr->m_opBlock2);
 		m_module->m_controlFlowMgr.setCurrentBlock(prevBlock);
 
 		sl::BoxList<Value> argList;
@@ -114,10 +142,6 @@ OperatorMgr::logicalAndOperator(
 		argList.insertTail(rawOpValue2);
 		return callOperator(function, &argList, resultValue);
 	}
-
-	Value unusedResultValue;
-	if (!resultValue)
-		resultValue = &unusedResultValue;
 
 	BasicBlock* lastBlock = m_module->m_controlFlowMgr.getCurrentBlock();
 	BasicBlock* phiBlock = m_module->m_controlFlowMgr.createBlock("and_phi");
@@ -129,7 +153,7 @@ OperatorMgr::logicalAndOperator(
 		return false;
 
 	BasicBlock* jumpBlock1 = m_module->m_controlFlowMgr.getCurrentBlock();
-	result = m_module->m_controlFlowMgr.conditionalJump(opValue1, opBlock2, phiBlock, prevBlock);
+	result = m_module->m_controlFlowMgr.conditionalJump(opValue1, expr->m_opBlock2, phiBlock, prevBlock);
 	ASSERT(result);
 
 	Value opValue2;

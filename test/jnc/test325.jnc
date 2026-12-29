@@ -1,0 +1,106 @@
+//..............................................................................
+//
+// conditional and logical operators in constant expressions
+//
+
+//..............................................................................
+
+enum E {
+	CondTrue  = 1 ? 5 : 3,
+	CondFalse = 0 ? 5 : 3,
+	Nested    = CondTrue == 5 ? CondFalse ? 7 : 8 : 9,
+	And       = 1 && 2,
+	AndFalse  = 1 && 0,
+	Or        = 0 || 2,
+	OrFalse   = 0 || 0,
+	Flags     = (And ? jnc.PtrTypeFlags.Volatile : 0) | (OrFalse ? jnc.PtrTypeFlags.BigEndian : 0),
+}
+
+struct S {
+	char m_a[E.And ? 5 : 3];
+}
+
+struct T<A> {
+	enum {
+		Size = sizeof(A) > 4 || sizeof(A) == 1 ? 10 : 20,
+	}
+}
+
+char g_a[0 ? 5 : 3];
+char g_b[1 && 1];
+int g_callCount;
+
+int call(int x) {
+	g_callCount++;
+	return x;
+}
+
+async int asyncCall(int x) {
+	g_callCount++;
+	return x;
+}
+
+async int asyncMain() {
+	int a = 0 ? await asyncCall(1) : 5;
+	int b = 1 ? 6 : await asyncCall(1);
+	int c = 1 ? await asyncCall(7) : 0;
+	bool d = 1 || await asyncCall(1);
+	bool e = 0 && await asyncCall(1);
+	size_t f = sizeof(await asyncCall(1));
+	assert(a == 5 && b == 6 && c == 7 && d && !e && f == sizeof(variant_t));
+	return a;
+}
+
+int main() {
+	assert(E.CondTrue == 5 && E.CondFalse == 3 && E.Nested == 7);
+	assert(E.And == 1 && E.AndFalse == 0 && E.Or == 1 && E.OrFalse == 0);
+	assert(E.Flags == jnc.PtrTypeFlags.Volatile);
+	assert(sizeof(S) == 5 && sizeof(g_a) == 3 && sizeof(g_b) == 1);
+	assert(T<char>.Size == 10 && T<int>.Size == 20 && T<int64_t>.Size == 10);
+
+	// the discarded operand is never executed
+
+	int x = 2;
+	assert((1 ? x : call(10)) == 2 && g_callCount == 0);
+	assert((0 ? call(10) : x) == 2 && g_callCount == 0);
+	assert((1 || call(1)) && g_callCount == 0);
+	assert(!(0 && call(1)) && g_callCount == 0);
+
+	// the selected one is, exactly once
+
+	assert((1 ? call(10) : x) == 10 && g_callCount == 1);
+	assert((0 ? x : call(11)) == 11 && g_callCount == 2);
+	assert((1 && call(1)) && g_callCount == 3);
+	assert(!(0 || call(0)) && g_callCount == 4);
+
+	// non-constant operators inside of both operands
+
+	assert((1 ? x ? call(1) : call(2) : x && call(3) ? 4 : 5) == 1 && g_callCount == 5);
+	assert((0 ? x ? call(1) : call(2) : x && call(3) ? 4 : 5) == 4 && g_callCount == 6);
+
+	// the result is still of the common type
+
+	assert(typeof(1 ? 5 : 1.5) == typeof(double));
+	assert((1 ? 5 : 1.5) / 2 == 2.5);
+
+	string_t s = 0 ? "abc" : "defg";
+	assert(s == "defg");
+
+	1 ? (void)call(0) : (void)0;
+	assert(g_callCount == 7);
+
+	// await inside of discarded operands
+
+	jnc.Promise* promise = asyncMain();
+	assert((int)promise.blockingWait() == 5 && g_callCount == 8);
+
+	switch (x) {
+	case 1 ? 2 : 3:
+		return 0;
+	}
+
+	assert(false);
+	return -1;
+}
+
+//..............................................................................

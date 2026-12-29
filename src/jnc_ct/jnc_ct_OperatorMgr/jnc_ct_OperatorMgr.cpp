@@ -187,6 +187,19 @@ OperatorMgr::getOverloadedOperatorCandidateType(const Value& opValue) {
 		NULL;
 }
 
+ConstBool
+OperatorMgr::getConstBool(const Value& value) {
+	if (value.getValueKind() != ValueKind_Const)
+		return ConstBool_Undefined;
+
+	Value boolValue;
+	bool result = castOperator(value, TypeKind_Bool1, &boolValue);
+	if (!result || boolValue.getValueKind() != ValueKind_Const)
+		return ConstBool_Undefined;
+
+	return *(bool*)boolValue.getConstData() ? ConstBool_True : ConstBool_False;
+}
+
 bool
 OperatorMgr::unaryOperator(
 	UnOpKind opKind,
@@ -362,10 +375,9 @@ OperatorMgr::getConditionalOperatorResultType(
 
 bool
 OperatorMgr::conditionalOperator(
+	ConditionalExpr* expr,
 	const Value& rawTrueValue,
 	const Value& rawFalseValue,
-	BasicBlock* thenBlock,
-	BasicBlock* phiBlock,
 	Value* resultValue
 ) {
 	bool result;
@@ -377,6 +389,36 @@ OperatorMgr::conditionalOperator(
 	if (!resultType)
 		return false;
 
+	if (expr->m_condition != ConstBool_Undefined) {
+		if (resultType->getTypeKind() != TypeKind_Void) {
+			result = castOperator(rawFalseValue, resultType, &falseValue);
+			if (!result)
+				return false;
+		}
+
+		BasicBlock* elseBlock = m_module->m_controlFlowMgr.getCurrentBlock(); // might have changed
+		if (expr->m_condition)
+			m_module->m_controlFlowMgr.leaveUnreachableCode(expr->m_thenBlock);
+		else
+			m_module->m_controlFlowMgr.setCurrentBlock(expr->m_thenBlock);
+
+		if (resultType->getTypeKind() != TypeKind_Void) {
+			result = castOperator(rawTrueValue, resultType, &trueValue);
+			if (!result)
+				return false;
+		}
+
+		if (!expr->m_condition)
+			m_module->m_controlFlowMgr.leaveUnreachableCode(elseBlock);
+
+		if (resultType->getTypeKind() == TypeKind_Void)
+			resultValue->setVoid(m_module);
+		else
+			*resultValue = expr->m_condition ? trueValue : falseValue;
+
+		return true;
+	}
+
 	if (resultType->getTypeKind() != TypeKind_Void) {
 		result = castOperator(rawFalseValue, resultType, &falseValue);
 		if (!result)
@@ -385,7 +427,7 @@ OperatorMgr::conditionalOperator(
 
 	BasicBlock* elseBlock = m_module->m_controlFlowMgr.getCurrentBlock(); // might have changed
 
-	m_module->m_controlFlowMgr.jump(phiBlock, thenBlock);
+	m_module->m_controlFlowMgr.jump(expr->m_phiBlock, expr->m_thenBlock);
 
 	if (resultType->getTypeKind() != TypeKind_Void) {
 		result = castOperator(rawTrueValue, resultType, &trueValue);
@@ -393,9 +435,9 @@ OperatorMgr::conditionalOperator(
 			return false;
 	}
 
-	thenBlock = m_module->m_controlFlowMgr.getCurrentBlock(); // might have changed
+	BasicBlock* thenBlock = m_module->m_controlFlowMgr.getCurrentBlock(); // might have changed
 
-	m_module->m_controlFlowMgr.follow(phiBlock);
+	m_module->m_controlFlowMgr.follow(expr->m_phiBlock);
 
 	if (resultType->getTypeKind() == TypeKind_Void)
 		resultValue->setVoid(m_module);
@@ -1896,23 +1938,20 @@ OperatorMgr::getRegexGroup(
 	Value indexValue(index, m_module->m_typeMgr.getPrimitiveType(TypeKind_SizeT));
 	Value groupValue;
 
-	BasicBlock* thenBlock = m_module->m_controlFlowMgr.createBlock("is_match");
-	BasicBlock* elseBlock = m_module->m_controlFlowMgr.createBlock("no_match");
-	BasicBlock* phiBlock = m_module->m_controlFlowMgr.createBlock("match_phi");
+	ConditionalExpr expr;
 
 	bool result =
-		m_module->m_controlFlowMgr.conditionalJump(scope->m_regexMatchVariable, thenBlock, elseBlock) &&
+		m_module->m_controlFlowMgr.conditionalExpr_Condition(&expr, scope->m_regexMatchVariable) &&
 		memberOperator(scope->m_regexMatchVariable, "m_groupArray", &groupArrayValue) &&
 		binaryOperator(BinOpKind_Idx, groupArrayValue, indexValue, &groupValue) &&
 		prepareOperand(&groupValue);
 
-	thenBlock = m_module->m_controlFlowMgr.setCurrentBlock(elseBlock);
+	m_module->m_controlFlowMgr.conditionalExpr_Else(&expr);
 
 	return m_module->m_operatorMgr.conditionalOperator(
+		&expr,
 		groupValue,
 		groupValue.getType()->getZeroValue(),
-		thenBlock,
-		phiBlock,
 		resultValue
 	);
 }

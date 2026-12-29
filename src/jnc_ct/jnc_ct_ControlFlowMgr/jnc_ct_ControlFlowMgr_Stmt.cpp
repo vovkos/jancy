@@ -753,6 +753,66 @@ ControlFlowMgr::onceStmt_PostBody(OnceStmt* stmt) {
 	follow(stmt->m_followBlock);
 }
 
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+bool
+ControlFlowMgr::conditionalExpr_Condition(
+	ConditionalExpr* expr,
+	const Value& value
+) {
+	expr->m_condition = value.getConstBool();
+	if (expr->m_condition != ConstBool_Undefined) {
+		BasicBlock* discardBlock = m_currentBlock ? getUnreachableBlock() : NULL;
+		expr->m_thenBlock = expr->m_condition ? m_currentBlock : discardBlock;
+		expr->m_elseBlock = expr->m_condition ? discardBlock : m_currentBlock;
+		expr->m_phiBlock = NULL;
+		setCurrentBlock(expr->m_thenBlock);
+		return true;
+	}
+
+	if (!m_currentBlock) // not in a function
+		return err::fail("not a constant expression");
+
+	expr->m_thenBlock = createBlock("cond_then");
+	expr->m_elseBlock = createBlock("cond_else");
+	expr->m_phiBlock = createBlock("cond_phi");
+	return conditionalJump(value, expr->m_thenBlock, expr->m_elseBlock);
+}
+
+void
+ControlFlowMgr::conditionalExpr_Else(ConditionalExpr* expr) {
+	expr->m_thenBlock = setCurrentBlock(expr->m_elseBlock); // might have changed
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+bool
+ControlFlowMgr::logicalExpr_Op2(
+	LogicalExpr* expr,
+	BinOpKind opKind,
+	const Value& opValue1
+) {
+	expr->m_condition = opValue1.getConstBool();
+	expr->m_opBlock1 = m_currentBlock;
+
+	if (expr->m_condition != ConstBool_Undefined) {
+		bool isDiscarded = expr->m_condition == (opKind == BinOpKind_LogOr ? ConstBool_True : ConstBool_False);
+		expr->m_opBlock2 = isDiscarded && m_currentBlock ? getUnreachableBlock() : m_currentBlock;
+		setCurrentBlock(expr->m_opBlock2);
+		return true;
+	}
+
+	if (!m_currentBlock) // not in a function
+		return err::fail("not a constant expression");
+
+	expr->m_opBlock2 = createBlock(opKind == BinOpKind_LogOr ? "log_or_op2" : "log_and_op2");
+	setCurrentBlock(expr->m_opBlock2); // don't follow yet
+	if (expr->m_opBlock1->getFlags() & BasicBlockFlag_Reachable) // promote reachability
+		expr->m_opBlock2->markReachable();
+
+	return true;
+}
+
 //..............................................................................
 
 } // namespace ct

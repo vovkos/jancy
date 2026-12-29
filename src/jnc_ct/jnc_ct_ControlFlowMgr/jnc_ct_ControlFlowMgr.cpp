@@ -75,7 +75,7 @@ ControlFlowMgr::unlockEmission() {
 		return;
 
 	ASSERT(m_emissionLockBlock);
-	setCurrentBlock(m_emissionLockBlock);
+	leaveUnreachableCode(m_emissionLockBlock);
 	m_emissionLockBlock = NULL;
 }
 
@@ -340,6 +340,16 @@ ControlFlowMgr::markUnreachable(BasicBlock* block) {
 	BasicBlock* prevCurrentBlock = setCurrentBlock(block);
 	m_module->m_llvmIrBuilder.createUnreachable();
 	setCurrentBlock(prevCurrentBlock);
+}
+
+// unreachable code starts in the unreachable block, but might end in another one (e.g. in an async block after await)
+
+void
+ControlFlowMgr::leaveUnreachableCode(BasicBlock* followBlock) {
+	if (m_module->hasCodeGen() && m_currentBlock && !m_currentBlock->hasTerminator())
+		m_module->m_llvmIrBuilder.createUnreachable();
+
+	setCurrentBlock(followBlock);
 }
 
 void
