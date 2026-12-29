@@ -1,0 +1,27 @@
+//..............................................................................
+//
+// '@' can't reuse attributes with dynamic values (here, of a dyfield)
+//
+
+//..............................................................................
+
+async void layoutPacket(jnc.DynamicLayout* layout) {
+	dylayout (layout) {
+		dyfield uint8_t n;
+
+		[ tag = $"tag $n" ]
+		dyfield uint8_t f;
+
+		[ @f ]
+		dyfield uint8_t g;
+	}
+}
+
+int main() {
+	char const data[] = { 7, 0x55, 0x66 };
+	jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Block, null, data, sizeof(data));
+	layoutPacket(layout).blockingWait();
+	return 0;
+}
+
+//..............................................................................

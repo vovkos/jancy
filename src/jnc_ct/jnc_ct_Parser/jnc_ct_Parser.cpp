@@ -549,6 +549,9 @@ Parser::reuseAttributes(const QualifiedName& name) {
 	if (!attributeBlock)
 		return err::fail("declaration '%s' not found or has no attributes", name.getFullName().sz());
 
+	if (attributeBlock->getDynamicAttributeCount()) // dynamic-value placeholders belong to their own block
+		return err::fail("attributes of '%s' have dynamic values and can't be reused", name.getFullName().sz());
+
 	m_attributeBlock->addAttributeBlock(attributeBlock);
 	return true;
 }
@@ -588,23 +591,13 @@ Parser::prepareDynamicLayoutAttributes(
 	if (!result)
 		return false;
 
-	if (!(attributeBlock->m_flags & AttributeBlockFlag_DynamicValues)) {
+	size_t dynamicCount = attributeBlock->getDynamicAttributeCount();
+	if (!dynamicCount) {
 		dynamicAttrArrayValue->setNull(m_module);
 		dynamicAttrCountValue->setConstSizeT(0, m_module);
 		return true;
 	}
 
-	sl::SmallArray<Attribute*> dynamicAttrArray;
-
-	const sl::Array<Attribute*>& attributeArray = attributeBlock->getAttributeArray();
-	size_t totalCount = attributeArray.getCount();
-	for (size_t i = 0; i < totalCount; i++) {
-		Attribute* attribute = attributeArray[i];
-		if (attribute->getFlags() & AttributeFlag_DynamicValue)
-			dynamicAttrArray.append(attribute);
-	}
-
-	size_t dynamicCount = dynamicAttrArray.getCount();
 	Type* variantType = m_module->m_typeMgr.getPrimitiveType(TypeKind_Variant);
 	ArrayType* arrayType = variantType->getArrayType(dynamicCount);
 	Variable* arrayVar = m_module->m_variableMgr.createVariable(StorageKind_Stack, "dynamicAttrArray", arrayType);
@@ -621,14 +614,20 @@ Parser::prepareDynamicLayoutAttributes(
 	m_module->m_variableMgr.preInitializeStackVariable(arrayVar);
 
 	Value arrayValue(arrayVar);
-	for (size_t i = 0; i < dynamicCount; i++) {
+	const sl::Array<Attribute*>& attributeArray = attributeBlock->getAttributeArray();
+	size_t count = attributeArray.getCount();
+	for (size_t i = 0; i < count; i++) {
+		Attribute* attribute = attributeArray[i];
+		if (!(attribute->getFlags() & AttributeFlag_DynamicValue))
+			continue;
+
 		Value attrValue;
-		result = m_module->m_operatorMgr.castOperator(dynamicAttrArray[i]->getValue(), variantType, &attrValue);
+		result = m_module->m_operatorMgr.castOperator(attribute->getValue(), variantType, &attrValue);
 		if (!result)
 			return false;
 
 		Value ptrValue;
-		m_module->m_llvmIrBuilder.createGep2(arrayValue, arrayType, i, NULL, &ptrValue);
+		m_module->m_llvmIrBuilder.createGep2(arrayValue, arrayType, attribute->getDynamicIdx(), NULL, &ptrValue);
 		m_module->m_llvmIrBuilder.createStore(attrValue, ptrValue);
 	}
 

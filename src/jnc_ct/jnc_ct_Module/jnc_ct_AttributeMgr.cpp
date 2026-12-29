@@ -48,20 +48,45 @@ AttributeMgr::createAttributeBlock() {
 }
 
 AttributeBlock*
-AttributeMgr::createDynamicAttributeBlock(ModuleItemDecl* decl) {
+AttributeMgr::createDynamicAttributeBlock(
+	AttributeBlock* staticBlock,
+	const Variant* valueArray,
+	size_t valueCount
+) {
+	ASSERT(
+		(staticBlock->m_flags & AttributeBlockFlag_ValuesReady) &&
+		!(staticBlock->m_flags & AttributeBlockFlag_Dynamic) &&
+		valueCount == staticBlock->m_dynamicAttributeCount
+	);
+
 	AttributeBlock* attributeBlock = new AttributeBlock;
 	attributeBlock->m_module = m_module;
-	attributeBlock->m_parentUnit = decl->getParentUnit();
-	attributeBlock->m_parentNamespace = decl->getParentNamespace();
+	attributeBlock->m_parentUnit = staticBlock->m_parentUnit;
+	attributeBlock->m_parentNamespace = staticBlock->m_parentNamespace;
+	attributeBlock->m_pos = staticBlock->m_pos;
 	attributeBlock->m_flags |= AttributeBlockFlag_Dynamic | AttributeBlockFlag_ValuesReady;
+	attributeBlock->m_staticBlock = staticBlock;
+	attributeBlock->m_dynamicAttributeArray = new Attribute[valueCount];
+	attributeBlock->m_dynamicAttributeCount = valueCount;
 
-	AttributeBlock* existingBlock = decl->getAttributeBlock();
-	if (!existingBlock)
-		attributeBlock->m_pos = decl->getPos();
-	else {
-		ASSERT(existingBlock->getFlags() & AttributeBlockFlag_ValuesReady);
-		attributeBlock->m_pos = existingBlock->getPos();
-		attributeBlock->addAttributeBlock(existingBlock);
+	const sl::Array<Attribute*>& staticAttributeArray = staticBlock->m_attributeArray;
+	size_t count = staticAttributeArray.getCount();
+	for (size_t i = 0; i < count; i++) {
+		Attribute* placeholder = staticAttributeArray[i];
+		if (!(placeholder->m_flags & AttributeFlag_DynamicValue))
+			continue;
+
+		size_t j = placeholder->m_dynamicIdx;
+		ASSERT(j < valueCount);
+
+		Attribute* attribute = &attributeBlock->m_dynamicAttributeArray[j];
+		attribute->m_flags |= AttributeFlag_Dynamic | AttributeFlag_ValueReady | AttributeFlag_VariantReady;
+		attribute->m_module = m_module;
+		attribute->m_parentUnit = placeholder->m_parentUnit;
+		attribute->m_parentNamespace = placeholder->m_parentNamespace;
+		attribute->m_name = placeholder->m_name;
+		attribute->m_pos = placeholder->m_pos;
+		attribute->m_variant = valueArray[j];
 	}
 
 	return attributeBlock;

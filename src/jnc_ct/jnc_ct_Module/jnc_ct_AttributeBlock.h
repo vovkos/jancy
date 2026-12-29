@@ -31,9 +31,8 @@ enum AttributeFlag {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 enum AttributeBlockFlag {
-	AttributeBlockFlag_ValuesReady   = 0x010000,
-	AttributeBlockFlag_Dynamic       = 0x080000, // same as AttributeFlag_Dynamic
-	AttributeBlockFlag_DynamicValues = 0x100000, // same as AttributeFlag_DynamicValue
+	AttributeBlockFlag_ValuesReady = 0x010000,
+	AttributeBlockFlag_Dynamic     = 0x080000,
 };
 
 //..............................................................................
@@ -47,12 +46,10 @@ class Attribute:
 protected:
 	Value m_value;
 	Variant m_variant;
+	size_t m_dynamicIdx; // AttributeFlag_DynamicValue: index of the value in a dynamic block
 
 public:
-	Attribute() {
-		m_itemKind = ModuleItemKind_Attribute;
-		m_variant = g_nullVariant;
-	}
+	Attribute();
 
 	virtual
 	Type*
@@ -67,6 +64,12 @@ public:
 	getVariant() {
 		ensureVariantReady();
 		return m_variant;
+	}
+
+	size_t
+	getDynamicIdx() {
+		ASSERT(m_flags & AttributeFlag_DynamicValue);
+		return m_dynamicIdx;
 	}
 
 	bool
@@ -91,6 +94,13 @@ protected:
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 inline
+Attribute::Attribute() {
+	m_itemKind = ModuleItemKind_Attribute;
+	m_variant = g_nullVariant;
+	m_dynamicIdx = -1;
+}
+
+inline
 const Value&
 Attribute::getValue() {
 	if (!(m_flags & AttributeFlag_ValueReady))
@@ -101,6 +111,9 @@ Attribute::getValue() {
 
 //..............................................................................
 
+// a dynamic block keeps a static block (flattened, with placeholders for dynamic values)
+// plus the dynamic values only
+
 class AttributeBlock: public ModuleItemWithDecl<> {
 	friend class Parser;
 	friend class AttributeMgr;
@@ -108,22 +121,31 @@ class AttributeBlock: public ModuleItemWithDecl<> {
 protected:
 	sl::Array<Attribute*> m_attributeArray;
 	sl::StringHashTable<Attribute*> m_attributeMap;
+	AttributeBlock* m_staticBlock; // dynamic blocks only
+	Attribute* m_dynamicAttributeArray; // dynamic blocks only
+	size_t m_dynamicAttributeCount;
 
 public:
-	AttributeBlock() {
-		m_itemKind = ModuleItemKind_AttributeBlock;
-	}
+	AttributeBlock();
 
 	virtual
 	~AttributeBlock() {
-		if (m_flags & AttributeBlockFlag_Dynamic)
-			deleteDynamicAttributes();
+		delete[] m_dynamicAttributeArray;
 	}
 
 	const sl::Array<Attribute*>&
 	getAttributeArray() {
+		ASSERT(!(m_flags & AttributeBlockFlag_Dynamic));
 		return m_attributeArray;
 	}
+
+	size_t
+	getAttributeCount() {
+		return m_staticBlock ? m_staticBlock->m_attributeArray.getCount() : m_attributeArray.getCount();
+	}
+
+	Attribute*
+	getAttribute(size_t i);
 
 	Attribute*
 	findAttribute(const sl::StringRef& name);
@@ -137,6 +159,17 @@ public:
 		Variant* value // may be NULL
 	);
 
+	size_t
+	getDynamicAttributeCount() {
+		return m_dynamicAttributeCount;
+	}
+
+	Attribute*
+	getDynamicAttribute(size_t i) {
+		ASSERT((m_flags & AttributeBlockFlag_Dynamic) && i < m_dynamicAttributeCount);
+		return &m_dynamicAttributeArray[i];
+	}
+
 	bool
 	addAttribute(Attribute* attribute);
 
@@ -148,26 +181,50 @@ public:
 		return (m_flags & AttributeBlockFlag_ValuesReady) || prepareAttributeValues(false);
 	}
 
-	void
-	setDynamicAttributeValue(
-		size_t i,
-		const Variant& value
-	);
-
 protected:
 	bool
 	prepareAttributeValues(bool isDynamic);
 
-	void
-	deleteDynamicAttributes();
+	Attribute*
+	getDynamicAttributeIfPlaceholder(Attribute* attribute);
 };
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 inline
+AttributeBlock::AttributeBlock() {
+	m_itemKind = ModuleItemKind_AttributeBlock;
+	m_staticBlock = NULL;
+	m_dynamicAttributeArray = NULL;
+	m_dynamicAttributeCount = 0;
+}
+
+inline
+Attribute*
+AttributeBlock::getDynamicAttributeIfPlaceholder(Attribute* attribute) {
+	ASSERT(m_flags & AttributeBlockFlag_Dynamic);
+
+	if (!attribute || !(attribute->m_flags & AttributeFlag_DynamicValue))
+		return attribute;
+
+	ASSERT(attribute->m_dynamicIdx < m_dynamicAttributeCount);
+	return &m_dynamicAttributeArray[attribute->m_dynamicIdx];
+}
+
+inline
+Attribute*
+AttributeBlock::getAttribute(size_t i) {
+	return m_staticBlock ?
+		getDynamicAttributeIfPlaceholder(m_staticBlock->m_attributeArray[i]) :
+		m_attributeArray[i];
+}
+
+inline
 Attribute*
 AttributeBlock::findAttribute(const sl::StringRef& name) {
-	return m_attributeMap.findValue(name, NULL);
+	return m_staticBlock ?
+		getDynamicAttributeIfPlaceholder(m_staticBlock->m_attributeMap.findValue(name, NULL)) :
+		m_attributeMap.findValue(name, NULL);
 }
 
 inline

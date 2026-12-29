@@ -10,6 +10,7 @@
 //..............................................................................
 
 // AttributeBlock.getAttributeValue & findAttributeValue: static & dynamic attributes, missing names, decls without attributes
+// dynamic attribute blocks: a static block with placeholders + the dynamic values only
 
 int foo(int a) {
 	return a * 2;
@@ -27,13 +28,22 @@ int g_y;
 
 typedef int Func(int a);
 
+[
+	base = 1,
+	num = 5
+]
+void BaseAttr;
+
 async void layoutPacket(jnc.DynamicLayout* layout) {
 	dylayout (layout) {
 		dyfield uint8_t n;
 
 		[
+			@BaseAttr,
 			num = 20,
-			tag = $"tag $n"
+			tag = $"tag $n",
+			s = "static",
+			sum = n + 1
 		]
 		dyfield uint8_t f;
 	}
@@ -42,6 +52,9 @@ async void layoutPacket(jnc.DynamicLayout* layout) {
 class Sink: jnc.DynamicLayoutSink {
 	string_t m_tag;
 	int m_num;
+	int m_base;
+	int m_sum;
+	string_t m_list;
 
 	override jnc.DynamicLayoutSinkResult errorcode onField(
 		jnc.ModuleItemDecl* decl,
@@ -51,13 +64,24 @@ class Sink: jnc.DynamicLayoutSink {
 		void const* p
 	) {
 		if (decl.m_name == "f") {
-			m_tag = decl.m_attributeBlock.getAttributeValue("tag");
-			m_num = decl.m_attributeBlock.getAttributeValue("num");
+			jnc.AttributeBlock* block = decl.m_attributeBlock;
+			m_tag = block.getAttributeValue("tag");
+			m_num = block.getAttributeValue("num");
+			m_base = block.getAttributeValue("base");
+			m_sum = block.getAttributeValue("sum");
+			assert(!block.getAttributeValue("missing"));
 
 			variant_t value;
-			assert(decl.m_attributeBlock.findAttributeValue("tag", &value) && value == m_tag);
-			assert(decl.findAttributeValue("num", &value) && value == 20);
+			assert(block.findAttributeValue("tag", &value) && value == m_tag);
+			assert(decl.findAttributeValue("sum", &value) && value == 8);
+			assert(decl.findAttributeValue("base", null));
 			assert(!decl.findAttributeValue("missing", &value));
+			assert(block.findAttribute("tag").m_value == m_tag);
+
+			for (size_t i = 0; i < block.m_attributeCount; i++) {
+				jnc.Attribute* attribute = block.m_attributeArray[i];
+				m_list = $"$m_list$(attribute.m_name)=$(attribute.m_value);";
+			}
 		}
 
 		return jnc.DynamicLayoutSinkResult.Continue;
@@ -99,5 +123,8 @@ int main() {
 
 	assert(sink.m_tag == "tag 7");
 	assert(sink.m_num == 20);
+	assert(sink.m_base == 1);
+	assert(sink.m_sum == 8);
+	assert(sink.m_list == "base=1;num=20;tag=tag 7;s=static;sum=8;"); // own attributes replace shared ones in place
 	return 0;
 }

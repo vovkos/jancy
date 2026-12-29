@@ -85,7 +85,7 @@ JNC_EXTERN_C
 JNC_EXPORT_O
 size_t
 jnc_AttributeBlock_getAttributeCount(jnc_AttributeBlock* block) {
-	return block->getAttributeArray().getCount();
+	return block->getAttributeCount();
 }
 
 JNC_EXTERN_C
@@ -95,7 +95,7 @@ jnc_AttributeBlock_getAttribute(
 	jnc_AttributeBlock* block,
 	size_t index
 ) {
-	return block->getAttributeArray()[index];
+	return block->getAttribute(index);
 }
 
 JNC_EXTERN_C

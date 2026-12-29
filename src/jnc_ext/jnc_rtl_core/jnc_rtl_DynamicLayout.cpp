@@ -83,22 +83,14 @@ getRtlDecl(
 	ct::Module* module = runtime->getModule();
 	NoCollectRegion noCollectRegion(runtime);
 
-	ct::AttributeBlock* attributeBlock = module->m_attributeMgr.createDynamicAttributeBlock(decl);
+	ct::AttributeBlock* attributeBlock = module->m_attributeMgr.createDynamicAttributeBlock(
+		decl->getAttributeBlock(),
+		dynamicAttrArray,
+		dynamicAttrCount
+	);
+
 	ct::ModuleItemDecl* dynamicDecl = new ct::ModuleItemDecl;
 	dynamicDecl->copyDecl(decl, attributeBlock);
-
-	const sl::Array<ct::Attribute*>& attributeArray = attributeBlock->getAttributeArray();
-	size_t totalCount = attributeArray.getCount();
-	const Variant* p = dynamicAttrArray;
-	const Variant* end = p + dynamicAttrCount;
-
-	for (size_t i = 0; i < totalCount; i++)
-		if (attributeArray[i]->getFlags() & ct::AttributeFlag_DynamicValue) {
-			ASSERT(p < end);
-			attributeBlock->setDynamicAttributeValue(i, *p++);
-		}
-
-	ASSERT(p == end);
 
 	// rtl::AttributeBlock & rtl::ModuleItemDecl take ownership
 

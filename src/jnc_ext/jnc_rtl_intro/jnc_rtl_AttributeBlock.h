@@ -41,7 +41,6 @@ public:
 		m_dynamicBlock = NULL;
 	}
 
-
 	void
 	JNC_CDECL
 	markOpaqueGcRoots(jnc::GcHeap* gcHeap);
@@ -77,13 +76,13 @@ public:
 	size_t
 	JNC_CDECL
 	getAttributeCount() {
-		return m_item->getAttributeArray().getCount();
+		return m_item->getAttributeCount();
 	}
 
 	Attribute*
 	JNC_CDECL
 	getAttribute(size_t i) {
-		return i < m_item->getAttributeArray().getCount() ? getAttributeImpl(m_item->getAttributeArray()[i]): NULL;
+		return i < m_item->getAttributeCount() ? getAttributeImpl(m_item->getAttribute(i)) : NULL;
 	}
 
 	Attribute*

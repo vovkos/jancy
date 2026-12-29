@@ -204,7 +204,6 @@ AttributeBlock::prepareAttributeValues(bool isDynamic) {
 	ASSERT(!(m_flags & AttributeBlockFlag_ValuesReady));
 
 	bool finalResult = true;
-	uint_t mask = 0;
 	uint_t prevFlags = m_module->setConstOperatorOnly(); // don't use statics
 
 	size_t count = m_attributeArray.getCount();
@@ -214,46 +213,15 @@ AttributeBlock::prepareAttributeValues(bool isDynamic) {
 			bool result = attribute->prepareValue(isDynamic);
 			if (!result)
 				finalResult = false;
-
-			mask |= attribute->m_flags;
 		}
+
+		if (attribute->m_flags & AttributeFlag_DynamicValue) // a placeholder for a dynamic value
+			attribute->m_dynamicIdx = m_dynamicAttributeCount++;
 	}
 
 	m_module->restoreConstOperatorOnly(prevFlags);
-	m_flags |= AttributeBlockFlag_ValuesReady | (mask & AttributeBlockFlag_DynamicValues);
+	m_flags |= AttributeBlockFlag_ValuesReady;
 	return finalResult;
-}
-
-void
-AttributeBlock::setDynamicAttributeValue(
-	size_t i,
-	const Variant& value
-) {
-	ASSERT(m_flags & AttributeBlockFlag_Dynamic);
-
-	Attribute* attribute = m_attributeArray[i];
-	ASSERT(attribute->m_flags & AttributeFlag_DynamicValue);
-
-	Attribute* dynamicAttribute = new Attribute;
-	dynamicAttribute->m_flags |= AttributeFlag_Dynamic | AttributeFlag_ValueReady | AttributeFlag_VariantReady;
-	dynamicAttribute->m_module = m_module;
-	dynamicAttribute->m_parentUnit = m_parentUnit;
-	dynamicAttribute->m_parentNamespace = m_parentNamespace;
-	dynamicAttribute->m_name = attribute->m_name;
-	dynamicAttribute->m_pos = attribute->m_pos;
-	dynamicAttribute->m_variant = value;
-	m_attributeArray[i] = dynamicAttribute;
-	m_attributeMap[attribute->m_name] = dynamicAttribute;
-}
-
-void
-AttributeBlock::deleteDynamicAttributes() {
-	size_t count = m_attributeArray.getCount();
-	for (size_t i = 0; i < count; i++) {
-		Attribute* attribute = m_attributeArray[i];
-		if (attribute->m_flags & AttributeBlockFlag_Dynamic)
-			delete attribute;
-	}
 }
 
 //..............................................................................

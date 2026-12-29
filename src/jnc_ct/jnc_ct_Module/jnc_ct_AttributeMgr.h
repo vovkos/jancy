@@ -53,7 +53,11 @@ public:
 	createAttributeBlock();
 
 	AttributeBlock*
-	createDynamicAttributeBlock(ModuleItemDecl* decl);
+	createDynamicAttributeBlock(
+		AttributeBlock* staticBlock,
+		const Variant* valueArray,
+		size_t valueCount
+	);
 };
 
 //..............................................................................

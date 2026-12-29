@@ -72,13 +72,9 @@ AttributeBlock::markOpaqueGcRoots(jnc::GcHeap* gcHeap) {
 
 	// dynamic values must be marked even if no rtl::Attribute wrapper is created yet
 
-	const sl::Array<ct::Attribute*>& attributeArray = m_item->getAttributeArray();
-	size_t count = attributeArray.getCount();
-	for (size_t i = 0; i < count; i++) {
-		ct::Attribute* attribute = attributeArray[i];
-		if (attribute->getFlags() & ct::AttributeFlag_Dynamic)
-			gcHeap->markVariant(attribute->getVariant());
-	}
+	size_t count = m_item->getDynamicAttributeCount();
+	for (size_t i = 0; i < count; i++)
+		gcHeap->markVariant(m_item->getDynamicAttribute(i)->getVariant());
 }
 
 //..............................................................................
