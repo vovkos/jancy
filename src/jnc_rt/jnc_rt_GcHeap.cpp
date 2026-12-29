@@ -975,16 +975,21 @@ GcHeap::leaveNoCollectRegion(bool canCollectNow) {
 }
 
 void
-GcHeap::safePoint() {
+GcHeap::safePoint() { // see ct::OperatorMgr::gcSafePoint
 #ifdef _JNC_DEBUG
 	GcMutatorThread* thread = getCurrentGcMutatorThread();
 	ASSERT(thread && thread->m_waitRegionLevel == 0); // otherwise we may finish handshake prematurely
 #endif
 
-	if (!(m_flags & Flag_SimpleSafePoint))
-		sys::atomicXchg((volatile int32_t*)m_guardPage.p(), 0); // we need a fence, hence atomicXchg
-	else if (m_state == State_StopTheWorld)
-		parkAtSafePoint(); // parkAtSafePoint will force a fence with atomicDec
+	if (!(m_flags & Flag_SimpleSafePoint)) {
+		// compiler-only fences are enough
+		std::atomic_signal_fence(std::memory_order_seq_cst); // compiler memory fence
+		sys::atomicLoad((volatile int32_t*)m_guardPage.p());
+		// volatile read from guard page parks thread here for GC run
+		// parkAtSafePoint will force a CPU fence with atomicDec
+		std::atomic_signal_fence(std::memory_order_seq_cst); // compiler memory fence
+	} else if (m_state == State_StopTheWorld)
+		parkAtSafePoint(); // parkAtSafePoint will force a CPU fence with atomicDec
 }
 
 void

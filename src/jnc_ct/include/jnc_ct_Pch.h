@@ -224,9 +224,11 @@ typedef DINode::DIFlags DIFlags;
 #if (LLVM_VERSION_MAJOR < 5)
 typedef SynchronizationScope SynchronizationScope_vn;
 const SynchronizationScope DefaultSynchronizationScope_vn = CrossThread;
+const SynchronizationScope SingleThreadSynchronizationScope_vn = SingleThread;
 #else
 typedef SyncScope::ID SynchronizationScope_vn;
 const SyncScope::ID DefaultSynchronizationScope_vn = llvm::SyncScope::System;
+const SyncScope::ID SingleThreadSynchronizationScope_vn = llvm::SyncScope::SingleThread;
 #endif
 
 #if (LLVM_VERSION_MAJOR >= 8)

@@ -616,23 +616,23 @@ OperatorMgr::gcSafePoint() {
 		Function* function = m_module->m_functionMgr.getStdFunction(StdFunc_GcSafePoint);
 		m_module->m_llvmIrBuilder.createCall(function, function->getType(), NULL);
 	} else {
+#if (LLVM_VERSION < 0x030900)
+		llvm::AtomicOrdering orderingKind = llvm::SequentiallyConsistent;
+#else
+		llvm::AtomicOrdering orderingKind = llvm::AtomicOrdering::SequentiallyConsistent;
+#endif
+
 		Variable* variable = m_module->m_variableMgr.getStdVariable(StdVariable_GcSafePointTrigger);
+		Type* type = m_module->m_typeMgr.getPrimitiveType(TypeKind_IntPtr);
 
 		Value ptrValue;
-		Value value = m_module->m_typeMgr.getPrimitiveType(TypeKind_IntPtr)->getZeroValue();
+		Value value;
 		m_module->m_llvmIrBuilder.createLoad(variable, variable->getType(), &ptrValue);
-		m_module->m_llvmIrBuilder.createRmw(
-			llvm::AtomicRMWInst::Xchg,
-			ptrValue,
-			value,
-#if (LLVM_VERSION < 0x030900)
-			llvm::AcquireRelease,
-#else
-			llvm::AtomicOrdering::AcquireRelease,
-#endif
-			llvm::DefaultSynchronizationScope_vn,
-			&value
-		);
+		m_module->m_llvmIrBuilder.createFence(orderingKind, llvm::SingleThreadSynchronizationScope_vn); // compiler fence
+		m_module->m_llvmIrBuilder.createLoad(ptrValue, type, &value, true);
+		// volatile read from guard page parks thread here for GC run
+		// parkAtSafePoint will force a CPU fence with atomicDec
+		m_module->m_llvmIrBuilder.createFence(orderingKind, llvm::SingleThreadSynchronizationScope_vn); // compiler fence
 	}
 }
 

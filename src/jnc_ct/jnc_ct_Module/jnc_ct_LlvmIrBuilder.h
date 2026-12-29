@@ -1019,6 +1019,15 @@ public:
 	}
 #endif
 
+	llvm::FenceInst*
+	createFence(
+		llvm::AtomicOrdering orderingKind,
+		llvm::SynchronizationScope_vn syncKind
+	) {
+		ASSERT(m_llvmIrBuilder);
+		return m_llvmIrBuilder->CreateFence(orderingKind, syncKind);
+	}
+
 	llvm::AtomicRMWInst*
 	createRmw(
 		llvm::AtomicRMWInst::BinOp opKind,

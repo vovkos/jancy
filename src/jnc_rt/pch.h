@@ -17,4 +17,6 @@
 #include "axl_sys_ExceptionError.h"
 #include "axl_sl_CountSort.h"
 
+#include <atomic>
+
 using namespace axl;
