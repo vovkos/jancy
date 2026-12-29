@@ -365,34 +365,42 @@ jnc_isConstructibleType(jnc_Type* type) {
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
-// returns the index of the base type unit; same as jnc.getBitArrayPos in jnc_BitArray.jnc
+// same as jnc.getBitArrayPos in jnc_BitArray.jnc
+
+typedef struct jnc_BitArrayPos jnc_BitArrayPos;
+
+struct jnc_BitArrayPos {
+	size_t m_unitIdx; // of the base type unit
+	uint_t m_bitOffset;
+};
 
 JNC_INLINE
-size_t
-jnc_getBitArrayElementPos(
-	size_t baseTypeBitCount,
+jnc_BitArrayPos
+jnc_getBitArrayPos(
+	size_t baseTypeSize,
 	uint_t firstBitOffset,
 	uint_t bitCount,
 	uint_t ptrTypeFlags,
-	size_t i,
-	uint_t* resultBitOffset
+	size_t i
 ) {
+	size_t baseTypeBitCount = baseTypeSize * 8;
 	bool_t isBigEndian = (ptrTypeFlags & jnc_PtrTypeFlag_BigEndian) != 0; // laid out from the most significant bit down
 	size_t bitOffset = isBigEndian ? baseTypeBitCount - firstBitOffset - bitCount : firstBitOffset;
 	size_t firstUnitElementCount = (baseTypeBitCount - bitOffset) / bitCount;
-	size_t unitIdx = 0;
 
-	if (i < firstUnitElementCount)
+	jnc_BitArrayPos pos;
+	if (i < firstUnitElementCount) {
+		pos.m_unitIdx = 0;
 		bitOffset += i * bitCount;
-	else {
+	} else {
 		size_t unitElementCount = baseTypeBitCount / bitCount;
 		i -= firstUnitElementCount;
-		unitIdx = 1 + i / unitElementCount;
+		pos.m_unitIdx = 1 + i / unitElementCount;
 		bitOffset = i % unitElementCount * bitCount;
 	}
 
-	*resultBitOffset = (uint_t)(isBigEndian ? baseTypeBitCount - bitOffset - bitCount : bitOffset);
-	return unitIdx;
+	pos.m_bitOffset = (uint_t)(isBigEndian ? baseTypeBitCount - bitOffset - bitCount : bitOffset);
+	return pos;
 }
 
 //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
@@ -419,30 +427,30 @@ isConstructibleType(Type* type) {
 
 //..............................................................................
 
+typedef jnc_BitArrayPos BitArrayPos;
+
 inline
-size_t
-getBitArrayElementPos(
-	size_t baseTypeBitCount,
+BitArrayPos
+getBitArrayPos(
+	size_t baseTypeSize,
 	uint_t firstBitOffset,
 	uint_t bitCount,
 	uint_t ptrTypeFlags,
-	size_t i,
-	uint_t* resultBitOffset
+	size_t i
 ) {
-	return jnc_getBitArrayElementPos(baseTypeBitCount, firstBitOffset, bitCount, ptrTypeFlags, i, resultBitOffset);
+	return jnc_getBitArrayPos(baseTypeSize, firstBitOffset, bitCount, ptrTypeFlags, i);
 }
 
 inline
-size_t
-getBitArrayElementPos(
+BitArrayPos
+getBitArrayPos(
 	Type* baseType,
 	uint_t firstBitOffset,
 	uint_t bitCount,
 	uint_t ptrTypeFlags,
-	size_t i,
-	uint_t* resultBitOffset
+	size_t i
 ) {
-	return jnc_getBitArrayElementPos(jnc_Type_getSize(baseType) * 8, firstBitOffset, bitCount, ptrTypeFlags, i, resultBitOffset);
+	return jnc_getBitArrayPos(jnc_Type_getSize(baseType), firstBitOffset, bitCount, ptrTypeFlags, i);
 }
 
 //..............................................................................

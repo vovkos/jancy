@@ -19,26 +19,29 @@ namespace jnc {
 // elements never straddle units: a bit field array has the same layout as a sequence of separate bit fields
 
 struct BitArrayPos {
-	size_t m_unitIdx;
-	size_t m_bitOffset;
+	size_t m_unitIdx; // of the base type unit
+	uint_t m_bitOffset;
 }
 
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
 BitArrayPos getBitArrayPos(
-	size_t baseTypeBitCount,
-	size_t bitOffset, // of the first element
-	size_t bitCount,
+	size_t baseTypeSize,
+	uint_t firstBitOffset,
+	uint_t bitCount,
 	uint_t ptrTypeFlags,
 	size_t i
 ) {
-	bool isBigEndian = (ptrTypeFlags & PtrTypeFlags.BigEndian) != 0;
-	if (isBigEndian) // big-endian bit fields are laid out from the most significant bit down
-		bitOffset = baseTypeBitCount - bitOffset - bitCount;
+	size_t baseTypeBitCount = baseTypeSize * 8;
+	bool isBigEndian = (ptrTypeFlags & PtrTypeFlags.BigEndian) != 0; // laid out from the most significant bit down
+	size_t bitOffset = isBigEndian ? baseTypeBitCount - firstBitOffset - bitCount : firstBitOffset;
+	size_t firstUnitElementCount = (baseTypeBitCount - bitOffset) / bitCount;
 
 	BitArrayPos pos;
-	size_t firstUnitElementCount = (baseTypeBitCount - bitOffset) / bitCount;
-	if (i < firstUnitElementCount)
+	if (i < firstUnitElementCount) {
+		pos.m_unitIdx = 0;
 		bitOffset += i * bitCount;
-	else {
+	} else {
 		size_t unitElementCount = baseTypeBitCount / bitCount;
 		i -= firstUnitElementCount;
 		pos.m_unitIdx = 1 + i / unitElementCount;
@@ -71,7 +74,7 @@ T getBitArrayElement<T, P>(
 	size_t i
 ) {
 	checkBitArrayIndex(count, i);
-	BitArrayPos pos = getBitArrayPos(sizeof(T) * 8, bitOffset, bitCount, PtrTraits<P>.PtrFlags, i);
+	BitArrayPos pos = getBitArrayPos(sizeof(T), bitOffset, bitCount, PtrTraits<P>.PtrFlags, i);
 	uint64_t x = (uint64_t)p[pos.m_unitIdx] >> pos.m_bitOffset & (uint64_t)-1 >> (64 - bitCount);
 	if ((T)-1 < 0) { // extend with sign bit
 		uint64_t signBit = (uint64_t)1 << (bitCount - 1);
@@ -122,7 +125,7 @@ void g_bitArray<T, P>.set(
 	T value
 ) {
 	checkBitArrayIndex(count, i);
-	BitArrayPos pos = getBitArrayPos(sizeof(T) * 8, bitOffset, bitCount, PtrTraits<P>.PtrFlags, i);
+	BitArrayPos pos = getBitArrayPos(sizeof(T), bitOffset, bitCount, PtrTraits<P>.PtrFlags, i);
 	uint64_t mask = (uint64_t)-1 >> (64 - bitCount) << pos.m_bitOffset;
 	p += pos.m_unitIdx;
 	*p = *p & ~mask | (uint64_t)value << pos.m_bitOffset & mask;

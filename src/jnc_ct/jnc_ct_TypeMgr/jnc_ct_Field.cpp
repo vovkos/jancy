@@ -76,18 +76,12 @@ void
 Field::layoutBitArray() {
 	ASSERT(isBitArray());
 
-	uint_t bitOffset;
-	m_bitArrayUnitCount = getBitArrayElementPos(m_bitArrayElementCount - 1, &bitOffset) + 1;
+	m_bitArrayUnitCount = getBitArrayPos(m_bitArrayElementCount - 1).m_unitIdx + 1;
 }
 
 uint_t
 Field::getLastBitOffset() {
-	if (!isBitArray())
-		return m_bitOffset;
-
-	uint_t bitOffset;
-	getBitArrayElementPos(m_bitArrayElementCount - 1, &bitOffset);
-	return bitOffset;
+	return isBitArray() ? getBitArrayPos(m_bitArrayElementCount - 1).m_bitOffset : m_bitOffset;
 }
 
 sl::StringRef
@@ -111,12 +105,11 @@ Field::getValueString(
 	for (size_t i = 0; i < m_bitArrayElementCount; i++) {
 		string += separator;
 
-		uint_t bitOffset;
-		size_t unitIdx = getBitArrayElementPos(i, &bitOffset);
+		BitArrayPos pos = getBitArrayPos(i);
 		uint64_t x = DataPtrType::loadBigEndianOrBitFieldValue(
-			(const char*)p + unitIdx * m_type->getSize(),
+			(const char*)p + pos.m_unitIdx * m_type->getSize(),
 			m_type,
-			bitOffset,
+			pos.m_bitOffset,
 			m_bitCount,
 			m_ptrTypeFlags | PtrTypeFlag_BitField
 		);

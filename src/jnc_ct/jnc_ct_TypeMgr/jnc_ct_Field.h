@@ -147,13 +147,10 @@ protected:
 	uint_t
 	getLastBitOffset();
 
-	size_t
-	getBitArrayElementPos(
-		size_t i,
-		uint_t* bitOffset
-	) {
+	BitArrayPos
+	getBitArrayPos(size_t i) {
 		ASSERT(i < m_bitArrayElementCount);
-		return jnc::getBitArrayElementPos(m_type, m_bitOffset, m_bitCount, m_ptrTypeFlags, i, bitOffset);
+		return jnc::getBitArrayPos(m_type, m_bitOffset, m_bitCount, m_ptrTypeFlags, i);
 	}
 };
 

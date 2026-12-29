@@ -50,7 +50,7 @@ class LogSink: jnc.DynamicLayoutSink {
 		m_log = $"$(m_log)$(decl.m_name):$bitOffset:$bitCount[$elementCount]@$offset=";
 
 		for (size_t i = 0; i < elementCount; i++) { // the way sinks are supposed to do it
-			jnc.BitArrayPos pos = jnc.getBitArrayPos(type.m_size * 8, bitOffset, bitCount, ptrTypeFlags, i);
+			jnc.BitArrayPos pos = jnc.getBitArrayPos(type.m_size, bitOffset, bitCount, ptrTypeFlags, i);
 			uint_t x = ((uint8_t const*)p)[pos.m_unitIdx] >> pos.m_bitOffset & (1 << bitCount) - 1;
 			m_log = $"$(m_log)$x";
 		}

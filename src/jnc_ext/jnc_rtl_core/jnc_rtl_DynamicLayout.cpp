@@ -344,19 +344,11 @@ DynamicLayout::addBits(
 		bitOffset = isMerged ? lastBitEnd : 0;
 	}
 
-	uint_t lastBitOffset;
-	size_t lastUnitIdx = getBitArrayElementPos(
-		baseTypeBitCount,
-		(uint_t)bitOffset,
-		bitCount,
-		ptrTypeFlags,
-		elementCount - 1,
-		&lastBitOffset
-	);
+	BitArrayPos lastPos = getBitArrayPos(type, (uint_t)bitOffset, bitCount, ptrTypeFlags, elementCount - 1);
 
 	SizeStatus status = SizeStatus_Complete;
 	size_t offset = m_size;
-	size_t newUnitCount = lastUnitIdx + 1;
+	size_t newUnitCount = lastPos.m_unitIdx + 1;
 	if (isMerged) { // shares the unit with the last bit field, which is complete by now
 		offset -= type->getSize();
 		newUnitCount--;
@@ -373,7 +365,7 @@ DynamicLayout::addBits(
 	}
 
 	m_lastBitFieldType = type;
-	m_lastBitOffset = lastBitOffset;
+	m_lastBitOffset = lastPos.m_bitOffset;
 	m_lastBitCount = bitCount;
 	*resultOffset = offset;
 	*resultBitOffset = (uint_t)bitOffset;

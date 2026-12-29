@@ -217,18 +217,9 @@ DynamicLayoutSectionBuilder::onBitArray(
 	DataPtr ptr
 ) {
 	ct::Type* baseType = type->getItem();
-	size_t unitCount = 0;
-	if (elementCount) {
-		uint_t lastBitOffset;
-		unitCount = 1 + getBitArrayElementPos(
-			baseType,
-			bitOffset,
-			bitCount,
-			ptrTypeFlags,
-			elementCount - 1,
-			&lastBitOffset
-		);
-	}
+	size_t unitCount = elementCount ?
+		getBitArrayPos(baseType, bitOffset, bitCount, ptrTypeFlags, elementCount - 1).m_unitIdx + 1 :
+		0;
 
 	DynamicLayoutSection* section = addSection(DynamicLayoutSectionKind_Array, decl, type, offset, baseType->getSize() * unitCount);
 	section->m_elementCount = elementCount;
