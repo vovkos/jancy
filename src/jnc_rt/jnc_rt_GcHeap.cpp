@@ -94,6 +94,19 @@ GcHeap::getStats(GcStats* stats) {
 	m_lock.lock(); // no need to wait for idle to just get stats
 	*stats = m_stats;
 	m_lock.unlock();
+
+	// add what is not flushed yet (this thread only)
+
+	GcMutatorThread* thread = getCurrentGcMutatorThread();
+	if (!thread)
+		return;
+
+	stats->m_totalAllocSize += thread->m_allocSize;
+	stats->m_currentAllocSize += thread->m_allocSize;
+	stats->m_currentPeriodSize += thread->m_allocSize;
+
+	if (stats->m_currentAllocSize > stats->m_peakAllocSize)
+		stats->m_peakAllocSize = stats->m_currentAllocSize;
 }
 
 GcMutatorThread*
@@ -110,7 +123,7 @@ GcHeap::setSizeTriggers(
 	bool isMutatorThread = waitIdleAndLock();
 
 	m_allocSizeTrigger = allocSizeTrigger;
-	m_periodSizeTrigger = periodSizeTrigger;
+	m_periodSizeTrigger = AXL_MIN(periodSizeTrigger, allocSizeTrigger); // so it's enough to check for period only in addAllocBox
 
 	if (isCollectionTriggered_l())
 		collect_l(isMutatorThread);
@@ -241,6 +254,59 @@ GcHeap::addBoxIfDynamicFrame(Box* box) {
 
 // allocation methods
 
+void
+GcHeap::addAllocBox(
+	Box* box,
+	size_t size
+) {
+	// allocations should only be done in registered mutator threads
+	// otherwise there is risk of loosing new object
+
+	GcMutatorThread* thread = getCurrentGcMutatorThread();
+	ASSERT(thread && !thread->m_waitRegionLevel);
+
+	if (thread->m_allocBoxCount >= GcMutatorThreadAllocBoxStagingLimit ||
+		thread->m_allocSize + size > m_periodSizeTrigger
+	) {
+		waitIdleAndLock();
+		flushAllocBoxes_l(thread);
+		if (isCollectionTriggered_l())
+			collect_l(true);
+		else
+			m_lock.unlock();
+	}
+
+	// no lock is needed: gc only looks here when this thread is parked or waiting
+
+	thread->m_allocBoxArray[thread->m_allocBoxCount++] = box;
+	thread->m_allocSize += size;
+}
+
+void
+GcHeap::flushAllocBoxes_l(GcMutatorThread* thread) {
+	size_t count = thread->m_allocBoxCount;
+	if (!count)
+		return;
+
+	m_allocBoxArray.append(thread->m_allocBoxArray, count);
+
+	for (size_t i = 0; i < count; i++) {
+		Box* box = thread->m_allocBoxArray[i];
+		if (box->m_type->getTypeKind() == TypeKind_Class)
+			addClassBox_l(box);
+	}
+
+	m_stats.m_totalAllocSize += thread->m_allocSize;
+	m_stats.m_currentAllocSize += thread->m_allocSize;
+	m_stats.m_currentPeriodSize += thread->m_allocSize;
+
+	if (m_stats.m_currentAllocSize > m_stats.m_peakAllocSize)
+		m_stats.m_peakAllocSize = m_stats.m_currentAllocSize;
+
+	thread->m_allocBoxCount = 0;
+	thread->m_allocSize = 0;
+}
+
 IfaceHdr*
 GcHeap::tryAllocateClass(ct::ClassType* type) {
 	size_t size = type->getSize();
@@ -250,11 +316,7 @@ GcHeap::tryAllocateClass(ct::ClassType* type) {
 
 	primeClass(box, type);
 	addBoxIfDynamicFrame(box);
-
-	waitIdleAndLockForAlloc();
-	addAllocBox_l(box, size);
-	addClassBox_l(box);
-	m_lock.unlock();
+	addAllocBox(box, size);
 
 	return (IfaceHdr*)(box + 1);
 }
@@ -419,10 +481,7 @@ GcHeap::tryAllocateData(
 	box->m_validator.m_rangeEnd = (char*)box->m_validator.m_rangeBegin + size;
 
 	addBoxIfDynamicFrame((Box*)box);
-
-	waitIdleAndLockForAlloc();
-	addAllocBox_l((Box*)box, size);
-	m_lock.unlock();
+	addAllocBox((Box*)box, size);
 
 	DataPtr ptr;
 	ptr.m_p = box + 1;
@@ -470,10 +529,7 @@ GcHeap::tryAllocateArray(
 	box->m_validator.m_rangeEnd = (char*)box->m_validator.m_rangeBegin + size;
 
 	addBoxIfDynamicFrame((Box*)box);
-
-	waitIdleAndLockForAlloc();
-	addAllocBox_l((Box*)box, size);
-	m_lock.unlock();
+	addAllocBox((Box*)box, size);
 
 	DataPtr ptr;
 	ptr.m_p = box + 1;
@@ -860,6 +916,8 @@ GcHeap::registerMutatorThread(GcMutatorThread* thread) {
 	thread->m_dataPtrValidatorPoolEnd = NULL;
 	thread->m_foreignDataBoxPoolBegin = NULL;
 	thread->m_foreignDataBoxPoolEnd = NULL;
+	thread->m_allocSize = 0;
+	thread->m_allocBoxCount = 0;
 
 	m_mutatorThreadList.insertTail(thread);
 	m_lock.unlock();
@@ -878,6 +936,7 @@ GcHeap::unregisterMutatorThread(GcMutatorThread* thread) {
 	if (thread->m_noCollectRegionLevel) // might be non-zero on exception
 		m_noCollectMutatorThreadCount--;
 
+	flushAllocBoxes_l(thread);
 	m_mutatorThreadList.remove(thread);
 	m_lock.unlock();
 }
@@ -1351,7 +1410,17 @@ GcHeap::collect_l(bool isMutatorThread) {
 
 	JNC_TRACE_GC_COLLECT("   ... GcHeap::collect_l () -- the world is stopped\n");
 
-	// the world is stopped, mark (no lock is needed)
+	// the world is stopped; pick up new boxes (stats are read without waiting for idle)
+
+	m_lock.lock();
+
+	MutatorThreadList::Iterator threadIt = m_mutatorThreadList.getHead();
+	for (; threadIt; threadIt++)
+		flushAllocBoxes_l(*threadIt);
+
+	m_lock.unlock();
+
+	// mark (no lock is needed)
 
 	m_state = State_Mark;
 	m_currentMarkRootArrayIdx = 0;
@@ -1390,7 +1459,7 @@ GcHeap::collect_l(bool isMutatorThread) {
 	const sl::Array<ct::Field*>& tlsRootFieldArray = tlsType->getGcRootFieldArray();
 	size_t tlsRootFieldCount = tlsRootFieldArray.getCount();
 
-	MutatorThreadList::Iterator threadIt = m_mutatorThreadList.getHead();
+	threadIt = m_mutatorThreadList.getHead();
 	for (; threadIt; threadIt++) {
 		GcMutatorThread* thread = *threadIt;
 

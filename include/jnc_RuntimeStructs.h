@@ -89,7 +89,8 @@ struct jnc_Box {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 enum {
-	jnc_BoxIndexLimit = 1 << 20,
+	jnc_BoxIndexLimit                       = 1 << 20,
+	jnc_GcMutatorThreadAllocBoxStagingLimit = 128,
 };
 
 //..............................................................................
@@ -281,6 +282,12 @@ struct jnc_GcMutatorThread {
 	jnc_DataPtrValidator* m_dataPtrValidatorPoolEnd;
 	jnc_DetachedDataBox* m_foreignDataBoxPoolBegin;
 	jnc_DetachedDataBox* m_foreignDataBoxPoolEnd;
+
+	// new boxes are accumulated here first (to avoid locking gc-heap on every allocation)
+
+	size_t m_allocSize;
+	size_t m_allocBoxCount;
+	jnc_Box* m_allocBoxArray[jnc_GcMutatorThreadAllocBoxStagingLimit];
 };
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -413,7 +420,8 @@ const BoxFlag
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 enum {
-	BoxIndexLimit = jnc_BoxIndexLimit,
+	BoxIndexLimit                       = jnc_BoxIndexLimit,
+	GcMutatorThreadAllocBoxStagingLimit = jnc_GcMutatorThreadAllocBoxStagingLimit,
 };
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .

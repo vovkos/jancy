@@ -443,9 +443,6 @@ protected:
 	bool
 	waitIdleAndLock(); // return true if this thread is registered mutator thread
 
-	void
-	waitIdleAndLockForAlloc();
-
 	size_t
 	stopTheWorld_l(bool isMutatorThread);
 
@@ -456,10 +453,13 @@ protected:
 	collect_l(bool isMutatorThread);
 
 	void
-	addAllocBox_l(
+	addAllocBox(
 		Box* box,
 		size_t size
 	);
+
+	void
+	flushAllocBoxes_l(GcMutatorThread* thread);
 
 	void
 	addClassBox_l(Box* box);
@@ -516,39 +516,6 @@ protected:
 	bool
 	abortThrow();
 };
-
-// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-
-inline
-void
-GcHeap::waitIdleAndLockForAlloc() {
-	// allocations should only be done in registered mutator threads
-	// otherwise there is risk of loosing new object
-
-	bool isMutatorThread = waitIdleAndLock();
-	ASSERT(isMutatorThread);
-
-	if (isCollectionTriggered_l()) {
-		collect_l(isMutatorThread);
-		waitIdleAndLock();
-	}
-}
-
-inline
-void
-GcHeap::addAllocBox_l(
-	Box* box,
-	size_t size
-) {
-	m_allocBoxArray.append((Box*)box);
-
-	m_stats.m_totalAllocSize += size;
-	m_stats.m_currentAllocSize += size;
-	m_stats.m_currentPeriodSize += size;
-
-	if (m_stats.m_currentAllocSize > m_stats.m_peakAllocSize)
-		m_stats.m_peakAllocSize = m_stats.m_currentAllocSize;
-}
 
 //..............................................................................
 
