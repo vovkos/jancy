@@ -18,14 +18,27 @@ namespace jnc {
 
 struct PtrTraits<T> {
 	enum {
-		Flags       = sizeof(getClassifier((T)null).classify((T)null)) - 1,
-		IsThin      = Flags & 1,
-		IsConst     = (Flags >> 1) & 1,
-		IsVolatile  = (Flags >> 2) & 1,
-		IsBigEndian = (Flags >> 3) & 1,
+		ClassIdx      = sizeof(getClassifier((T)null).classify((T)null)) - 1,
+		ThinFlag      = (ClassIdx & 1) << ThinBitIdx,
+		ConstFlag     = ((ClassIdx >> 1) & 1) << ConstBitIdx,
+		VolatileFlag  = ((ClassIdx >> 2) & 1) << VolatileBitIdx,
+		BigEndianFlag = ((ClassIdx >> 3) & 1) << BigEndianBitIdx,
+		PtrFlags      = ThinFlag | ConstFlag | VolatileFlag | BigEndianFlag,
+
+		IsThin        = ThinFlag != 0,
+		IsConst       = ConstFlag != 0,
+		IsVolatile    = VolatileFlag != 0,
+		IsBigEndian   = BigEndianFlag != 0,
 	}
 
 protected:
+	enum {
+		ConstBitIdx     = 16, // ConstKind.Const
+		ThinBitIdx      = 21, // DataPtrKind.Thin
+		VolatileBitIdx  = 22, // PtrTypeFlags.Volatile
+		BigEndianBitIdx = 28, // PtrTypeFlags.BigEndian
+	}
+
 	struct Classifier<U> {
 		static char classify(U*)[1];
 		static char classify(U thin*)[2];

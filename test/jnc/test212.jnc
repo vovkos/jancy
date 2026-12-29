@@ -9,6 +9,14 @@ struct S {
 	int m_a;
 }
 
+enum {
+	FlagMask =
+		jnc.DataPtrKind.Thin |
+		jnc.ConstKind.Const |
+		jnc.PtrTypeFlags.Volatile |
+		jnc.PtrTypeFlags.BigEndian,
+}
+
 void check<T>(
 	bool isConst,
 	bool isVolatile,
@@ -19,6 +27,7 @@ void check<T>(
 	assert(jnc.PtrTraits<T>.IsVolatile == isVolatile);
 	assert(jnc.PtrTraits<T>.IsBigEndian == isBigEndian);
 	assert(jnc.PtrTraits<T>.IsThin == isThin);
+	assert(jnc.PtrTraits<T>.PtrFlags == (typeof(T).m_flags & FlagMask));
 }
 
 size_t getOffset<T>(

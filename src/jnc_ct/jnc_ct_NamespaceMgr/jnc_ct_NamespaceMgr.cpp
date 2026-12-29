@@ -203,6 +203,7 @@ NamespaceMgr::addStdItems() {
 		jncNspace->addItem("TypeKindFlags", introImport) &&
 		jncNspace->addItem("TypeFlags", introImport) &&
 		jncNspace->addItem("PtrTypeFlags", introImport) &&
+		jncNspace->addItem("ConstKind", introImport) &&
 		jncNspace->addItem("DataPtrKind", introImport) &&
 		jncNspace->addItem("Type", introImport) &&
 		jncNspace->addItem("DataPtrType", introImport) &&
