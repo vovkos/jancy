@@ -4186,7 +4186,7 @@ Parser::lambdaExpression(
 				(((DataPtrType*)type)->getFlags() & PtrTypeFlag_ConstKindMask) :
 				0;
 
-			result = m_module->m_operatorMgr.prepareOperand(&capture->m_value, OpFlag_LoadArrayRef);
+			result = m_module->m_operatorMgr.prepareOperand(&capture->m_value, OpFlag_KeepEnum | OpFlag_LoadArrayRef);
 			if (!result)
 				return false;
 

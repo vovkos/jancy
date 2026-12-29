@@ -1,0 +1,39 @@
+// by-value captures keep enum types
+
+enum Color {
+	Red = 1,
+	Green,
+}
+
+bitflag enum Flags {
+	A,
+	B,
+}
+
+int toInt(Color color) {
+	return (int)color;
+}
+
+int toInt(Flags flags) {
+	return (int)flags * 10;
+}
+
+int main() {
+	Color color = Color.Green;
+	Flags flags = Flags.A | Flags.B;
+
+	int function* f() = [=] int () {
+		Color c = color;
+		return toInt(c) + toInt(flags);
+	};
+
+	int function* g() = [color, flags] int () {
+		return toInt(color) + toInt(flags);
+	};
+
+	color = Color.Red;
+	flags = 0;
+
+	assert(f() == 32 && g() == 32);
+	return 0;
+}

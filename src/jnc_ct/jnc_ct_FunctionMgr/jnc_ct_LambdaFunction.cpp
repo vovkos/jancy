@@ -78,7 +78,7 @@ LambdaFunction::createImplicitCaptureVariable(Variable* variable) {
 		}
 
 		Value value = getDirectRefType(type, ptrTypeFlags | PtrTypeFlag_Safe);
-		bool result = m_module->m_operatorMgr.prepareOperandType(&value, OpFlag_LoadArrayRef);
+		bool result = m_module->m_operatorMgr.prepareOperandType(&value, OpFlag_KeepEnum | OpFlag_LoadArrayRef);
 		if (!result)
 			return NULL;
 
@@ -295,7 +295,7 @@ LambdaFunction::createFunctionPtrValue(Value* resultValue) {
 			result =
 				value.trySetVariable(capture->m_outerVariable) && // a nested lambda gets captured here
 				((m_flags & FunctionFlag_LambdaByValCaptures) ?
-					m_module->m_operatorMgr.prepareOperand(&value, OpFlag_LoadArrayRef) :
+					m_module->m_operatorMgr.prepareOperand(&value, OpFlag_KeepEnum | OpFlag_LoadArrayRef) :
 					m_module->m_operatorMgr.unaryOperator(UnOpKind_Addr, &value)
 				) &&
 				m_module->m_operatorMgr.getClassField(closureValue, m_closureType, capture->m_field, &fieldValue) &&
