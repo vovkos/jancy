@@ -165,6 +165,7 @@ jnc_Field_getBitCount(jnc_Field* field) {
 }
 
 JNC_EXTERN_C
+JNC_EXPORT_O
 size_t
 jnc_Field_getBitArrayElementCount(jnc_Field* field) {
 	return field->getBitArrayElementCount();
