@@ -59,6 +59,7 @@ add_jancy_tests(
 		representSerialLog
 	FILES
 		EzTapProSession.jnc
+		EzTapProDispatchCode.jnc
 		EzTapPro.jnc
 		../SerialLog/SerialLogRecordCode.jnc
 		../SerialLog/SerialLogRepresenter.jnc
@@ -71,6 +72,7 @@ add_jancy_tests(
 		representFileLog
 	FILES
 		FileSession.jnc
+		FileDispatchCode.jnc
 		FileLogRecordCode.jnc
 		FileLogRepresenter.jnc
 	FINALIZE_TEST File
@@ -81,6 +83,7 @@ add_jancy_tests(
 		representSerialLog
 	FILES
 		SerialTapSession.jnc
+		GenericSerialTapDispatchCode.jnc
 		../SerialLog/SerialLogRecordCode.jnc
 		../SerialLog/SerialLogRepresenter.jnc
 		../SerialLog/SerialLogFilter.jnc
@@ -93,6 +96,7 @@ add_jancy_tests(
 		representSocketLog
 	FILES
 		JLinkRttSession.jnc
+		JLinkRttDispatchCode.jnc
 		JLinkRttLogRecordCode.jnc
 		JLinkRttLogRepresenter.jnc
 		../../common/${_JLINK_OS_SCRIPT}
@@ -106,6 +110,7 @@ add_jancy_tests(
 		representMailslotLog
 	FILES
 		MailslotSession.jnc
+		MailslotDispatchCode.jnc
 		MailslotLogRecordCode.jnc
 		MailslotLogRepresenter.jnc
 	FINALIZE_TEST Mailslot
@@ -117,6 +122,7 @@ add_jancy_tests(
 		detailizeMdnsLog
 	FILES
 		MdnsScannerSession.jnc
+		MdnsScannerDispatchCode.jnc
 		MdnsLogRecordCode.jnc
 		MdnsLogRepresenter.jnc
 	FINALIZE_TEST MdnsScanner
@@ -184,6 +190,7 @@ add_jancy_tests(
 		representPipeServerLog
 	FILES
 		PipeServerSession.jnc
+		PipeServerDispatchCode.jnc
 		PipeServerLogFilter.jnc
 		PipeServerLogRecordCode.jnc
 		PipeServerLogRepresenter.jnc
@@ -266,6 +273,7 @@ add_jancy_tests(
 		ServerSocketLogFilter
 	FILES
 		TcpProxySession.jnc
+		TcpProxyDispatchCode.jnc
 		../SocketLog/SocketLogRecordCode.jnc
 		../SocketLog/SocketLogRepresenter.jnc
 		../SocketLog/ServerSocketLogFilter.jnc
@@ -277,6 +285,7 @@ add_jancy_tests(
 		representProcessLog
 	FILES
 		ProcessSession.jnc
+		ProcessDispatchCode.jnc
 		ProcessLogRecordCode.jnc
 		ProcessLogRepresenter.jnc
 	FINALIZE_TEST Process
@@ -293,6 +302,7 @@ add_jancy_tests(
 		representSocketLog
 	FILES
 		ModbusGatewayMonSession.jnc
+		ModbusGatewayMonDispatchCode.jnc
 		ModbusGatewayMonLogRecordCode.jnc
 		ModbusGatewayMonLogRepresenter.jnc
 		../SocketLog/SocketLogRecordCode.jnc
@@ -383,6 +393,7 @@ if(BUILD_JNC_IO_SSH)
 			representSocketLog
 		FILES
 			SshChannelSession.jnc
+			SshChannelDispatchCode.jnc
 			../SshLog/SshLogRecordCode.jnc
 			../SshLog/SshLogRepresenter.jnc
 			../SocketLog/SocketLogRecordCode.jnc
@@ -523,6 +534,7 @@ if(BUILD_JNC_IO_SSL)
 			representSocketLog
 		FILES
 			SslConnectionSession.jnc
+			SslConnectionDispatchCode.jnc
 			../SslLog/SslLogRecordCode.jnc
 			../SslLog/SslLogRepresenter.jnc
 			../SocketLog/SocketLogRecordCode.jnc
@@ -537,6 +549,7 @@ if(BUILD_JNC_IO_SSL)
 			ServerSocketLogFilter
 		FILES
 			SslServerSession.jnc
+			SslServerDispatchCode.jnc
 			../SslLog/SslLogRecordCode.jnc
 			../SslLog/SslLogRepresenter.jnc
 			../SocketLog/SocketLogRecordCode.jnc
@@ -552,6 +565,7 @@ if(BUILD_JNC_IO_SSL)
 			representSslLog
 		FILES
 			WebSocketClientSession.jnc
+			WebSocketClientDispatchCode.jnc
 			../SslLog/SslLogRecordCode.jnc
 			../SslLog/SslLogRepresenter.jnc
 			../SocketLog/SocketLogRecordCode.jnc
@@ -569,6 +583,7 @@ if(BUILD_JNC_IO_SSL)
 			ServerSocketLogFilter
 		FILES
 			WebSocketServerSession.jnc
+			WebSocketServerDispatchCode.jnc
 			../../common/iox_WebSocket.jnc
 			../../common/ui_WebSocketUi.jnc
 			../WebSocketLog/WebSocketLogRecordCode.jnc
@@ -596,6 +611,7 @@ if(BUILD_JNC_IO_PCAP)
 			layoutEthernetFrame
 		FILES
 			PcapSnifferSession.jnc
+			PcapSnifferDispatchCode.jnc
 			../PcapLog/PcapLogRecordCode.jnc
 			../PcapLog/PcapLogRepresenter.jnc
 			../PcapLog/PcapLogRecordCode.jnc
@@ -626,6 +642,7 @@ if(BUILD_JNC_IO_PCAP)
 			representPcapLog
 		FILES
 			TcpFlowMonSession.jnc
+			TcpFlowMonDispatchCode.jnc
 			TcpDecoder.jnc
 			TcpSequencer.jnc
 			TcpFlowLogFilter.jnc
@@ -644,6 +661,7 @@ if(BUILD_JNC_IO_PCAP)
 			representPcapLog
 		FILES
 			UdpFlowMonSession.jnc
+			UdpFlowMonDispatchCode.jnc
 			UdpDecoder.jnc
 			UdpFlowLogFilter.jnc
 			UdpFlowLogRecordCode.jnc
@@ -746,6 +764,7 @@ if(BUILD_JNC_IO_USB)
 			representFpgaUploaderLog
 		FILES
 			I2cSpiTapSession.jnc
+			I2cSpiTapDispatchCode.jnc
 			I2cSpiTapLogRecordCode.jnc
 			I2cSpiTapLogRepresenter.jnc
 			Decoder.jnc
@@ -775,6 +794,7 @@ if(BUILD_JNC_IO_USB)
 			representFpgaUploaderLog
 		FILES
 			EthernetTapSession.jnc
+			EthernetTapDispatchCode.jnc
 			EthernetTapLogToPcap.jnc
 			EthernetTapLogFilter.jnc
 			EthernetTapLogRecordCode.jnc
@@ -869,6 +889,7 @@ if(BUILD_JNC_IO_USBMON AND USBMON_AVAILABLE)
 			representUsbLog
 		FILES
 			UsbMonSession.jnc
+			UsbMonDispatchCode.jnc
 			../UsbLog/UsbLogRecordCode.jnc
 			../UsbLog/UsbLogRepresenter.jnc
 		FINALIZE_TEST UsbMon
@@ -888,6 +909,7 @@ if(BUILD_JNC_IO_DEVMON AND DEVMON_FOUND)
 			representSerialLog
 		FILES
 			SerialMonSession.jnc
+			SerialMonDispatchCode.jnc
 			SerialMonitor.jnc
 			SerialMonProcessor.jnc
 			SerialMonProcessor_win.jnc
@@ -909,6 +931,7 @@ if(BUILD_JNC_IO_DEVMON AND DEVMON_FOUND)
 			representFileLog
 		FILES
 			SerialMiDumpViewSession.jnc
+			SerialMiDumpViewDispatchCode.jnc
 			SerialMonitor_mi.jnc
 			SerialMonProcessor.jnc
 			SerialMonProcessor_win.jnc
@@ -929,6 +952,7 @@ if(BUILD_JNC_IO_DEVMON AND DEVMON_FOUND)
 			representPipeMonLog
 		FILES
 			PipeMonSession.jnc
+			PipeMonDispatchCode.jnc
 			PipeMonitor.jnc
 			PipeMonLogFilter.jnc
 			PipeMonLogRecordCode.jnc
@@ -944,6 +968,7 @@ if(BUILD_JNC_IO_DEVMON AND DEVMON_FOUND)
 			representMailslotMonLog
 		FILES
 			MailslotMonSession.jnc
+			MailslotMonDispatchCode.jnc
 			MailslotMonitor.jnc
 			MailslotMonLogFilter.jnc
 			MailslotMonLogRecordCode.jnc
@@ -993,6 +1018,7 @@ if(BUILD_JNC_IO_HID)
 				representUsbLog
 			FILES
 				HidMonSession.jnc
+				HidMonDispatchCode.jnc
 				../HidLog/HidLogReportWriter.jnc
 				../HidLog/HidLogRecordCode.jnc
 				../HidLog/HidLogRepresenter.jnc
