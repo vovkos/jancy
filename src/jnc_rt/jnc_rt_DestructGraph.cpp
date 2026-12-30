@@ -19,26 +19,26 @@ namespace rt {
 
 //..............................................................................
 
-DestructGraphNode*
-DestructGraph::getNode(Box* box) {
+size_t
+DestructGraph::getNodeIdx(Box* box) {
 	if (box->m_flags & BoxFlag_Index)
-		return m_nodeArray[box->m_index];
+		return box->m_index;
 	else if (box->m_flags & BoxFlag_Map)
 		return m_nodeMap[box];
 
 	size_t i = m_nodeArray.getCount();
-	DestructGraphNode* node = new DestructGraphNode(box, i);
-	m_nodeArray.append(node);
+	m_nodeArray.setCount(i + 1);
+	m_nodeArray[i].init(box);
 
 	if (i < BoxIndexLimit) {
 		box->m_flags |= BoxFlag_Index;
 		box->m_index = (uint32_t)i;
 	} else {
 		box->m_flags |= BoxFlag_Map;
-		m_nodeMap[box] = node;
+		m_nodeMap[box] = i;
 	}
 
-	return node;
+	return i;
 }
 
 void
@@ -53,27 +53,25 @@ DestructGraph::build(
 	m_nodeMap.clear();
 	m_unsortedEdgeArray.clear();
 
-
 	size_t i = 0;
 	size_t indexedCount = AXL_MIN(count, BoxIndexLimit);
 	for (; i < indexedCount; i++) {
 		Box* box = destructArray[i]->m_box;
-		m_nodeArray[i] = new DestructGraphNode(box, i);
+		m_nodeArray[i].init(box);
 		box->m_flags |= BoxFlag_Index;
 		box->m_index = (uint32_t)i;
 	}
 
 	for (; i < count; i++) {
 		Box* box = destructArray[i]->m_box;
-		DestructGraphNode* node = new DestructGraphNode(box, i);
-		m_nodeArray[i] = node;
+		m_nodeArray[i].init(box);
 		box->m_flags |= BoxFlag_Map;
-		m_nodeMap[box] = node;
+		m_nodeMap[box] = i;
 	}
 
 	for (size_t i = 0; i < count; i++) {
-		m_currentNode = m_nodeArray[i];
-		gcHeap->markClass(m_currentNode->m_box);
+		m_currentNodeIdx = i;
+		gcHeap->markClass(destructArray[i]->m_box);
 	}
 
 	gcHeap->runMarkCycle();
@@ -102,13 +100,11 @@ DestructGraph::cleanup() {
 
 	size_t count = m_nodeArray.getCount();
 	for (size_t i = 0; i < count; i++)
-		m_nodeArray[i]->m_box->m_flags &= ~(BoxFlag_Index | BoxFlag_Map);
-
-	// free nodes
+		m_nodeArray[i].m_box->m_flags &= ~(BoxFlag_Index | BoxFlag_Map);
 
 	m_nodeArray.clear();
 	m_nodeMap.clear();
-	m_currentNode = NULL;
+	m_currentNodeIdx = -1;
 
 	// the rest is non-essential
 }
@@ -132,7 +128,7 @@ DestructGraph::tarjan() {
 	// seed from candidates in the original order to preserves the newest-first order we had before sorting
 
 	for (size_t i = 0; i < m_destructCount; i++) {
-		DestructGraphNode* rootNode = m_nodeArray[i];
+		DestructGraphNode* rootNode = &m_nodeArray[i];
 		if (rootNode->m_tarjanIdx != -1)
 			continue;
 
@@ -149,13 +145,14 @@ DestructGraph::tarjan() {
 
 		while (!m_tarjanDfsStack.isEmpty()) {
 			TarjanDfsFrame* frame = &m_tarjanDfsStack.getBack();
-			DestructGraphNode* node = m_nodeArray[frame->m_nodeIdx];
+			size_t nodeIdx = frame->m_nodeIdx;
+			DestructGraphNode* node = &m_nodeArray[nodeIdx];
 
 			if (frame->m_edgeIdx < frame->m_edgeEndIdx) {
-				size_t dstIdx = m_sortedEdgeArray[frame->m_edgeIdx].m_dstIdx;
+				size_t dstNodeIdx = m_sortedEdgeArray[frame->m_edgeIdx].m_dstNodeIdx;
 				frame->m_edgeIdx++;
 
-				DestructGraphNode* dstNode = m_nodeArray[dstIdx];
+				DestructGraphNode* dstNode = &m_nodeArray[dstNodeIdx];
 				if (dstNode->m_tarjanIdx != -1) {
 					if (dstNode->m_tarjanSccIdx == -1) // still on the tarjan stack
 						node->m_tarjanLowlinkIdx = AXL_MIN(node->m_tarjanLowlinkIdx, dstNode->m_tarjanIdx);
@@ -164,12 +161,12 @@ DestructGraph::tarjan() {
 				}
 
 				dstNode->m_tarjanIdx = dstNode->m_tarjanLowlinkIdx = dfsCounter++;
-				m_tarjanStack.append(dstIdx);
+				m_tarjanStack.append(dstNodeIdx);
 
 				TarjanDfsFrame nextFrame;
-				nextFrame.m_nodeIdx = dstIdx;
-				nextFrame.m_edgeIdx = m_edgeBaseArray[dstIdx];
-				nextFrame.m_edgeEndIdx = m_edgeBaseArray[dstIdx + 1];
+				nextFrame.m_nodeIdx = dstNodeIdx;
+				nextFrame.m_edgeIdx = m_edgeBaseArray[dstNodeIdx];
+				nextFrame.m_edgeEndIdx = m_edgeBaseArray[dstNodeIdx + 1];
 				m_tarjanDfsStack.append(nextFrame); // invalidates frame pointer
 				continue;
 			}
@@ -182,10 +179,10 @@ DestructGraph::tarjan() {
 
 				for (;;) {
 					size_t j = m_tarjanStack.getBackAndPop();
-					m_nodeArray[j]->m_tarjanSccIdx = sccIdx;
+					m_nodeArray[j].m_tarjanSccIdx = sccIdx;
 					m_tarjanSccNodeArray.append(j);
 
-					if (j == node->m_index)
+					if (j == nodeIdx)
 						break;
 				}
 			}
@@ -193,7 +190,7 @@ DestructGraph::tarjan() {
 			m_tarjanDfsStack.pop();
 
 			if (!m_tarjanDfsStack.isEmpty()) {
-				DestructGraphNode* parent = m_nodeArray[m_tarjanDfsStack.getBack().m_nodeIdx];
+				DestructGraphNode* parent = &m_nodeArray[m_tarjanDfsStack.getBack().m_nodeIdx];
 				parent->m_tarjanLowlinkIdx = AXL_MIN(parent->m_tarjanLowlinkIdx, node->m_tarjanLowlinkIdx);
 			}
 		}
@@ -232,7 +229,7 @@ DestructGraph::emit(sl::Array<IfaceHdr*>* destructArray) {
 			continue;
 
 		case 1: { // single candidate
-			Box* box = m_nodeArray[*p0]->m_box;
+			Box* box = m_nodeArray[*p0].m_box;
 			*dst++ = (IfaceHdr*)(box + 1);
 			break;
 			}
@@ -243,7 +240,7 @@ DestructGraph::emit(sl::Array<IfaceHdr*>* destructArray) {
 			std::sort(p0, p, sl::Gt<size_t>());
 
 			for (; p0 < p; p0++) {
-				Box* box = m_nodeArray[*p0]->m_box;
+				Box* box = m_nodeArray[*p0].m_box;
 				*dst++ = (IfaceHdr*)(box + 1);
 				TRACE("    %s\n", box->m_type->getTypeString().sz());
 			}

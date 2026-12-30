@@ -1067,7 +1067,7 @@ void
 GcHeap::markData(Box* box) {
 	weakMark(box); // weak mark anyway -- this way, we can still reach foreign data box pool after replacing validator
 
-	DestructGraphNode* node = m_state == State_BuildDestructGraph ? m_destructGraph.addEdge(box) : NULL; // duplicate edges are ok
+	size_t nodeIdx = m_state == State_BuildDestructGraph ? m_destructGraph.addEdge(box) : -1; // duplicate edges are ok
 	if (box->m_flags & BoxFlag_DataMark)
 		return;
 
@@ -1077,12 +1077,12 @@ GcHeap::markData(Box* box) {
 		return;
 
 	if (box->m_type->getTypeKind() == TypeKind_Class)
-		addRoot(node, box, box->m_type);
+		addRoot(nodeIdx, box, box->m_type);
 	else if (!(box->m_flags & BoxFlag_DynamicArray))
-		addRoot(node, (DataBox*)box + 1, box->m_type);
+		addRoot(nodeIdx, (DataBox*)box + 1, box->m_type);
 	else {
 		size_t count = getDynamicArrayElementCount((DataBox*)box);
-		addRootArray(node, (DataBox*)box + 1, box->m_type, count);
+		addRootArray(nodeIdx, (DataBox*)box + 1, box->m_type, count);
 	}
 }
 
@@ -1111,24 +1111,24 @@ void
 GcHeap::markClass(Box* box) {
 	ASSERT(box->m_type->getTypeKind() == TypeKind_Class);
 
-	DestructGraphNode* node = m_state == State_BuildDestructGraph ? m_destructGraph.addEdge(box) : NULL; // duplicate edges are ok
+	size_t nodeIdx = m_state == State_BuildDestructGraph ? m_destructGraph.addEdge(box) : -1; // duplicate edges are ok
 	if (box->m_flags & BoxFlag_ClassMark)
 		return;
 
 	ASSERT(!(box->m_flags & BoxFlag_Static)); // statics are always marked
 
 	weakMark(box);
-	markClassFields(node, (ClassType*)box->m_type, (IfaceHdr*)(box + 1));
+	markClassFields(nodeIdx, (ClassType*)box->m_type, (IfaceHdr*)(box + 1));
 
 	box->m_flags |= BoxFlag_ClassMark | BoxFlag_DataMark;
 
 	if ((box->m_type->getFlags() & TypeFlag_GcRoot) && !(box->m_flags & BoxFlag_Invalid))
-		addRoot(node, box, box->m_type);
+		addRoot(nodeIdx, box, box->m_type);
 }
 
 void
 GcHeap::markClassFields(
-	DestructGraphNode* parent,
+	size_t parentNodeIdx,
 	ClassType* type,
 	IfaceHdr* ifaceHdr
 ) {
@@ -1140,7 +1140,7 @@ GcHeap::markClassFields(
 	size_t count = classBaseTypeArray.getCount();
 	for (size_t i = 0; i < count; i++) {
 		ct::BaseTypeSlot* slot = classBaseTypeArray[i];
-		markClassFields(parent, (ClassType*)slot->getType(), (IfaceHdr*)(p + slot->getOffset()));
+		markClassFields(parentNodeIdx, (ClassType*)slot->getType(), (IfaceHdr*)(p + slot->getOffset()));
 	}
 
 	// mark class fields in this class
@@ -1153,12 +1153,12 @@ GcHeap::markClassFields(
 		ASSERT(fieldBox->m_type == field->getType());
 		ASSERT(fieldBox->m_type->getTypeKind() == TypeKind_Class);
 
-		DestructGraphNode* fieldNode = m_state == State_BuildDestructGraph ? m_destructGraph.addEdge(parent, fieldBox) : NULL;
+		size_t fieldNodeIdx = m_state == State_BuildDestructGraph ? m_destructGraph.addEdge(parentNodeIdx, fieldBox) : -1;
 		if (fieldBox->m_flags & BoxFlag_ClassMark)
 			continue;
 
 		fieldBox->m_flags |= BoxFlag_ClassMark | BoxFlag_DataMark | BoxFlag_WeakMark;
-		markClassFields(fieldNode, (ClassType*)fieldBox->m_type, (IfaceHdr*)(fieldBox + 1));
+		markClassFields(fieldNodeIdx, (ClassType*)fieldBox->m_type, (IfaceHdr*)(fieldBox + 1));
 	}
 }
 
@@ -1201,14 +1201,14 @@ GcHeap::weakMarkClosureClass(Box* box) {
 
 void
 GcHeap::addRoot(
-	DestructGraphNode* parent,
+	size_t parentNodeIdx,
 	const void* p,
 	ct::Type* type
 ) {
 	ASSERT(p && (m_state == State_Mark || m_state == State_BuildDestructGraph));
 
 	if (type->getFlags() & TypeFlag_GcRoot) {
-		Root root = { parent, p, type };
+		Root root = { parentNodeIdx, p, type };
 		m_markRootArray[m_currentMarkRootArrayIdx].append(root);
 	} else { // dynamic validator or heap variable
 		ASSERT(isDataPtrType(type, DataPtrKind_Thin));
@@ -1232,7 +1232,7 @@ GcHeap::addRoot(
 
 void
 GcHeap::addRootArray(
-	DestructGraphNode* parent,
+	size_t parentNodeIdx,
 	const void* p0,
 	ct::Type* type,
 	size_t count
@@ -1247,7 +1247,7 @@ GcHeap::addRootArray(
 	Root* end = root + count;
 	const char* p = (const char*)p0;
 	for (; root < end; root++, p += type->getSize()) {
-		root->m_parent = parent;
+		root->m_parentNodeIdx = parentNodeIdx;
 		root->m_p = p;
 		root->m_type = type;
 	}
@@ -1734,7 +1734,7 @@ GcHeap::runMarkCycle() {
 				dump.sz()
 			);
 #endif
-			m_destructGraph.m_currentNode = root->m_parent;
+			m_destructGraph.m_currentNodeIdx = root->m_parentNodeIdx;
 			root->m_type->markGcRoots(root->m_p, this);
 		}
 	}

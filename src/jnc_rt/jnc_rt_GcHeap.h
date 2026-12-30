@@ -49,7 +49,7 @@ protected:
 	};
 
 	struct Root {
-		DestructGraphNode* m_parent; // for building destruct graph
+		size_t m_parentNodeIdx; // for building destruct graph
 		const void* m_p;
 		ct::Type* m_type;
 	};
@@ -388,12 +388,12 @@ public:
 		const void* p,
 		ct::Type* type
 	) {
-		addRoot(m_destructGraph.m_currentNode, p, type);
+		addRoot(m_destructGraph.m_currentNodeIdx, p, type);
 	}
 
 	void
 	addRoot(
-		DestructGraphNode* parent,
+		size_t parentNodeIdx,
 		const void* p,
 		ct::Type* type
 	);
@@ -404,12 +404,12 @@ public:
 		ct::Type* type,
 		size_t count
 	) {
-		addRootArray(m_destructGraph.m_currentNode, p, type, count);
+		addRootArray(m_destructGraph.m_currentNodeIdx, p, type, count);
 	}
 
 	void
 	addRootArray(
-		DestructGraphNode* parent,
+		size_t parentNodeIdx,
 		const void* p,
 		ct::Type* type,
 		size_t count
@@ -497,7 +497,7 @@ protected:
 
 	void
 	markClassFields(
-		DestructGraphNode* parent,
+		size_t parentNodeIdx,
 		ClassType* type,
 		IfaceHdr* ifaceHdr
 	);

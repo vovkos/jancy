@@ -22,27 +22,20 @@ namespace rt {
 
 struct DestructGraphNode {
 	Box* m_box;
-	size_t m_index;
-
 	size_t m_tarjanIdx;        // -1 -- not visited yet
 	size_t m_tarjanLowlinkIdx;
 	size_t m_tarjanSccIdx;     // -1 -- still on the tarjan stack
 
-	DestructGraphNode(
-		Box* box,
-		size_t index
-	);
+	void
+	init(Box* box);
 };
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 inline
-DestructGraphNode::DestructGraphNode(
-	Box* box,
-	size_t index
-) {
+void
+DestructGraphNode::init(Box* box) {
 	m_box = box;
-	m_index = index;
 	m_tarjanIdx = -1;
 	m_tarjanLowlinkIdx = -1;
 	m_tarjanSccIdx = -1;
@@ -53,23 +46,11 @@ DestructGraphNode::DestructGraphNode(
 class DestructGraph {
 protected:
 	struct Edge {
-		size_t m_srcIdx;
-		size_t m_dstIdx;
-
-		Edge() {
-			m_srcIdx = m_dstIdx = 0;
-		}
-
-		Edge(
-			size_t srcIdx,
-			size_t dstIdx
-		) {
-			m_srcIdx = srcIdx;
-			m_dstIdx = dstIdx;
-		}
+		size_t m_srcNodeIdx;
+		size_t m_dstNodeIdx;
 
 		operator size_t() const {
-			return m_srcIdx; // sort by the source index for tarjan
+			return m_srcNodeIdx; // sort by the source index for tarjan
 		}
 	};
 
@@ -84,8 +65,8 @@ protected:
 protected:
 	// destruct graph (built via marking during State_BuildDestructGraph)
 
-	sl::AutoPtrArray<DestructGraphNode> m_nodeArray;
-	sl::SimpleHashTable<Box*, DestructGraphNode*> m_nodeMap; // backup for box index overflow
+	sl::Array<DestructGraphNode> m_nodeArray;
+	sl::SimpleHashTable<Box*, size_t> m_nodeMap; // backup for box index overflow
 	sl::Array<Edge> m_unsortedEdgeArray; // edges are added in the order of discovery...
 	sl::Array<Edge> m_sortedEdgeArray; // ...then sorted by source idx
 	sl::Array<size_t> m_edgeBaseArray; // where the node's edges start in sorted edge array
@@ -99,16 +80,16 @@ protected:
 	sl::Array<size_t> m_tarjanSccBaseArray; // where each SCC starts in sccNodeArray
 
 public:
-	DestructGraphNode* m_currentNode;
+	size_t m_currentNodeIdx;
 
 public:
 	DestructGraph() {
-		m_currentNode = NULL;
+		m_currentNodeIdx = -1;
 		m_destructCount = 0;
 	}
 
-	DestructGraphNode*
-	getNode(Box* box);
+	size_t
+	getNodeIdx(Box* box);
 
 	void
 	build(
@@ -125,38 +106,41 @@ public:
 	void
 	cleanup();
 
-	DestructGraphNode*
+	size_t
 	addEdge(Box* box) {
-		return addEdge(m_currentNode, box);
+		return addEdge(m_currentNodeIdx, box);
 	}
 
-	DestructGraphNode*
+	size_t
 	addEdge(
-		DestructGraphNode* parent,
+		size_t parentNodeIdx,
 		Box* box
 	);
 
 	void
 	addEdge(
-		DestructGraphNode* srcNode,
-		DestructGraphNode* dstNode
+		size_t srcNodeIdx,
+		size_t dstNodeIdx
 	) {
-		if (srcNode != dstNode) // skip self-references
-			m_unsortedEdgeArray.append(Edge(srcNode->m_index, dstNode->m_index));
+		if (srcNodeIdx == dstNodeIdx) // skip self-references
+			return;
+
+		Edge edge = { srcNodeIdx, dstNodeIdx };
+		m_unsortedEdgeArray.append(edge);
 	}
 };
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 inline
-DestructGraphNode*
+size_t
 DestructGraph::addEdge(
-	DestructGraphNode* parent,
+	size_t parentNodeIdx,
 	Box* box
 ) {
-	DestructGraphNode* node = getNode(box);
-	addEdge(parent, node);
-	return node;
+	size_t nodeIdx = getNodeIdx(box);
+	addEdge(parentNodeIdx, nodeIdx);
+	return nodeIdx;
 }
 
 //..............................................................................
