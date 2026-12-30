@@ -33,15 +33,8 @@ namespace jnc {
 
 axl::sl::String*
 getTlsStringBuffer() {
-	static size_t slot = sys::getTlsMgr()->createSlot();
-
-	sl::String* oldStringBuffer = (sl::String*)sys::getTlsMgr()->getSlotValuePtr(slot);
-	if (oldStringBuffer)
-		return oldStringBuffer;
-
-	rc::Ptr<sl::String> newStringBuffer = AXL_RC_NEW(rc::Box<sl::String>);
-	sys::getTlsMgr()->setSlotValue(slot, newStringBuffer);
-	return newStringBuffer;
+	static thread_local sl::String stringBuffer;
+	return &stringBuffer;
 }
 
 namespace ct {

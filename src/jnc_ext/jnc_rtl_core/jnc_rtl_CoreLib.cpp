@@ -655,14 +655,14 @@ appendFmtLiteral_a(
 	const char* p,
 	size_t length
 ) {
-	GcHeap* gcHeap = getCurrentThreadGcHeap();
-	ASSERT(gcHeap);
-
 	size_t newLength = fmtLiteral->m_length + length;
 	if (newLength < 64)
 		newLength = 64;
 
 	if (fmtLiteral->m_maxLength < newLength) {
+		GcHeap* gcHeap = getCurrentThreadGcHeap();
+		ASSERT(gcHeap);
+
 		size_t newMaxLength = sl::getAllocSize(newLength);
 
 		DataPtr ptr = gcHeap->tryAllocateBuffer(newMaxLength + 1);
