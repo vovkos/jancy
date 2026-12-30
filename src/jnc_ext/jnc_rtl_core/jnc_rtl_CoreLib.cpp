@@ -663,7 +663,7 @@ appendFmtLiteral_a(
 		GcHeap* gcHeap = getCurrentThreadGcHeap();
 		ASSERT(gcHeap);
 
-		size_t newMaxLength = sl::getAllocSize(newLength);
+		size_t newMaxLength = sl::getPowerOf2Ge(newLength);
 
 		DataPtr ptr = gcHeap->tryAllocateBuffer(newMaxLength + 1);
 		if (!ptr.m_p)

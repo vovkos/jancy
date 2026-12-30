@@ -60,7 +60,7 @@ StringBuilder::reserve(size_t length) {
 	if (length < m_bufferSize)
 		return true;
 
-	size_t bufferSize = sl::getAllocSize(length + 1); // reserve space for null
+	size_t bufferSize = m_length ? sl::getPowerOf2Ge(length + 1) : sl::align<16>(length + 1); // reserve space for null
 	ASSERT(bufferSize > length);
 
 	GcHeap* gcHeap = getCurrentThreadGcHeap();

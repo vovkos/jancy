@@ -274,8 +274,8 @@ getErrorPtr(const err::ErrorHdr* error) {
 }
 
 size_t
-getAllocSize(size_t size) {
-	return sl::getAllocSize(size);
+getPowerOf2Ge(size_t size) {
+	return sl::getPowerOf2Ge(size);
 }
 
 DataPtr
@@ -818,7 +818,7 @@ JNC_DEFINE_LIB(
 )
 
 JNC_BEGIN_LIB_FUNCTION_MAP(jnc_StdLib)
-	JNC_MAP_FUNCTION_Q("std.getAllocSize", getAllocSize)
+	JNC_MAP_FUNCTION_Q("std.getPowerOf2Ge", getPowerOf2Ge)
 	JNC_MAP_FUNCTION_Q("std.getLastError", getLastError)
 	JNC_MAP_FUNCTION_Q("std.setErrno",     setErrno)
 	JNC_MAP_FUNCTION_Q("std.pushErrno",    pushErrno)

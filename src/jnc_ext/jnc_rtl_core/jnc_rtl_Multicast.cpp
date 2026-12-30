@@ -82,7 +82,7 @@ MulticastImpl::setCount(
 	ASSERT(isClassType(type, ClassTypeKind_Multicast));
 
 	FunctionPtrType* targetType = type->getTargetType();
-	size_t maxCount = sl::getAllocSize(count);
+	size_t maxCount = m_count ? sl::getPowerOf2Ge(count) : count;
 	DataPtr ptr = gcHeap->allocateArray(targetType, maxCount);
 
 	if (m_count)

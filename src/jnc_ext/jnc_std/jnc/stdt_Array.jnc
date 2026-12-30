@@ -131,7 +131,7 @@ bool errorcode Array<T>.reserve(size_t count) {
 	if (count <= m_maxCount)
 		return true;
 
-	size_t maxCount = std.getAllocSize(count * sizeof(T)) / sizeof(T);
+	size_t maxCount = m_count ? std.getPowerOf2Ge(count) : count;
 	T* p = new T[maxCount];
 
 	unsafe {

@@ -601,7 +601,7 @@ void sort(
 	LessFunc* lessFunc
 );
 
-size_t getAllocSize(size_t size);
+size_t getPowerOf2Ge(size_t size);
 
 //..............................................................................
 
