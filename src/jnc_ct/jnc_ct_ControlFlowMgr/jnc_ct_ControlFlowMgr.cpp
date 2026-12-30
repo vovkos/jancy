@@ -235,16 +235,13 @@ ControlFlowMgr::deleteUnreachableBlocks() {
 		if (block->m_flags & BasicBlockFlag_Reachable)
 			continue;
 
-		// llvm blocks may have uses even when they are actually unreachable,
-		// and llvm doesn't like to delete values with uses.
-		// hence, we'll simply leave used llvm blocks hanging until the
-		// llvm::UnreachableBlockElim optimization pass
+		// unreachable blocks inside functions are left for llvm (UnreachableBlockElim);
+		// blocks never inserted into a function are invisible to llvm -- delete them here
 
-		if (block->m_llvmBlock->use_empty())
-			if (block->m_function)
-				block->m_llvmBlock->eraseFromParent();
-			else
-				delete block->m_llvmBlock;
+		if (!block->m_function) {
+			ASSERT(block->m_llvmBlock->use_empty()); // a branch to it would fail verification
+			delete block->m_llvmBlock;
+		}
 
 		m_blockList.erase(block);
 	}
