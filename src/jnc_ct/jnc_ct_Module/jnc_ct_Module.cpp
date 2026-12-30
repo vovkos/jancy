@@ -89,7 +89,7 @@ Module::processCompileError(ModuleCompileErrorKind errorKind) {
 		return err::fail("%d errors; error limit reached", m_compileErrorCount);
 
 	if (m_compileErrorCount == 1) // stop code generation after the very first error
-		clearLlvm();
+		disableCodeGen(); // but keep llvm alive till clear() -- ct items still refer to it
 
 	bool result =
 		m_compileErrorHandler &&
@@ -154,6 +154,12 @@ Module::clearLlvm() {
 	m_llvmModule = NULL;
 	m_llvmContext = NULL;
 
+	disableCodeGen();
+}
+
+void
+Module::disableCodeGen() {
+	m_compileFlags |= ModuleCompileFlag_DisableCodeGen;
 	m_compileFlags &= ~(
 		ModuleCompileFlag_DebugInfo |
 		ModuleCompileFlag_GcSafePointInPrologue |
@@ -250,7 +256,6 @@ Module::generateCodeAssist(
 	const sl::StringRef& source
 ) {
 	m_compileFlags |=
-		ModuleCompileFlag_DisableCodeGen |
 		ModuleCompileFlag_IgnoreOpaqueClassTypeInfo |
 		ModuleCompileFlag_KeepTypedefShadow;
 

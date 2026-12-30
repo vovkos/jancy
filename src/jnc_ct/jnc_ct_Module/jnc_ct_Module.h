@@ -166,7 +166,7 @@ public:
 
 	bool
 	hasCodeGen() {
-		return (bool)m_llvmIrBuilder;
+		return !(m_compileFlags & ModuleCompileFlag_DisableCodeGen);
 	}
 
 	bool
@@ -382,6 +382,9 @@ protected:
 
 	void
 	clearLlvm();
+
+	void
+	disableCodeGen();
 
 	bool
 	parseImpl(
