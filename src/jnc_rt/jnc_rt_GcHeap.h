@@ -37,6 +37,10 @@ protected:
 		State_ResumeTheWorld,
 	};
 
+	enum {
+		ShutdownWaitOtherThreadsTimeout = 100, // then re-collect: threads might drop references without ending
+	};
+
 	enum Flag {
 		Flag_SimpleSafePoint         = 0x01,
 		Flag_ShuttingDown            = 0x02,
@@ -106,7 +110,6 @@ protected:
 	volatile size_t m_handshakeCount;
 
 	sys::Event m_destructEvent;
-	sys::NotificationEvent m_noDestructorEvent;
 	sys::Event m_handshakeEvent;
 	sys::NotificationEvent m_resumeEvent;
 
@@ -291,10 +294,7 @@ public:
 	abort();
 
 	void
-	beginShutdown();
-
-	void
-	finalizeShutdown();
+	shutdown(uint_t timeout);
 
 	void
 	registerMutatorThread(GcMutatorThread* thread);
@@ -505,7 +505,10 @@ protected:
 	runMarkCycle();
 
 	void
-	runDestructCycle_l(sl::Array<IfaceHdr*>* destructBuffer);
+	runDestructors_l(sl::Array<IfaceHdr*>* destructBuffer);
+
+	void
+	runStaticDestructors_l();
 
 	void
 	parkAtSafePoint(GcMutatorThread* thread);

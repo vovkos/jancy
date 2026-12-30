@@ -28,18 +28,15 @@ protected:
 		State_ShuttingDown,
 	};
 
-	enum Shutdown {
-		Shutdown_IterationCount    = 6,
-		Shutdown_WaitThreadTimeout = 500, // 3 sec total
+	enum {
+		ShutdownTimeout = 3000, // 3 sec
 	};
 
 protected:
 	sys::Lock m_lock;
 	ct::Module* m_module;
 	State m_state;
-	sys::NotificationEvent m_noThreadEvent;
 	size_t m_tlsSize;
-	sl::List<Tls, GetTlsLink> m_tlsList;
 	GcHeap m_gcHeap;
 
 public:

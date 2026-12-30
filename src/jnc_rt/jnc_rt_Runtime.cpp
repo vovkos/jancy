@@ -24,7 +24,6 @@ Runtime::Runtime() {
 	m_state = State_Idle;
 	m_module = NULL;
 	m_userData = NULL;
-	m_noThreadEvent.signal();
 }
 
 bool
@@ -34,7 +33,6 @@ Runtime::startup(ct::Module* module) {
 	m_tlsSize = module->m_variableMgr.getTlsStructType()->getSize();
 	m_module = module;
 	m_state = State_Running;
-	m_noThreadEvent.signal();
 
 	ct::Function* constructor = module->getConstructor();
 
@@ -55,19 +53,7 @@ Runtime::shutdown() {
 	m_state = State_ShuttingDown;
 	m_lock.unlock();
 
-	m_gcHeap.beginShutdown();
-
-	for (size_t i = 0; i < Shutdown_IterationCount; i++) {
-		m_gcHeap.collect();
-
-		bool result = m_noThreadEvent.wait(Shutdown_WaitThreadTimeout); // wait for other threads
-		if (result)
-			break;
-	}
-
-	m_gcHeap.finalizeShutdown();
-
-	ASSERT(m_tlsList.isEmpty());
+	m_gcHeap.shutdown(ShutdownTimeout);
 	m_state = State_Idle;
 }
 
@@ -127,17 +113,10 @@ Runtime::initializeCallSite(CallSite* callSite) {
 		callSite->m_tls = new (mem::ExtraSize(m_tlsSize)) Tls;
 		memset(callSite->m_tls, 0, sizeof(Tls) + m_tlsSize);
 		callSite->m_tls->m_runtime = this;
-		m_gcHeap.registerMutatorThread(&callSite->m_tls->m_gcMutatorThread); // register with GC heap first
+		m_gcHeap.registerMutatorThread(&callSite->m_tls->m_gcMutatorThread);
 
 		TlsVariableTable* tlsVariableTable = (TlsVariableTable*)(callSite->m_tls + 1);
 		tlsVariableTable->m_gcShadowStackTop = &callSite->m_gcShadowStackDynamicFrame;
-
-		m_lock.lock();
-		if (m_tlsList.isEmpty())
-			m_noThreadEvent.reset();
-
-		m_tlsList.insertTail(callSite->m_tls);
-		m_lock.unlock();
 	}
 
 	sys::setTlsPtrSlotValue<CallSite>(callSite);
@@ -186,14 +165,6 @@ Runtime::uninitializeCallSite(CallSite* callSite) {
 
 	m_gcHeap.unregisterMutatorThread(&callSite->m_tls->m_gcMutatorThread);
 	sys::setTlsPtrSlotValue<CallSite>(callSite->m_prev);
-
-	m_lock.lock();
-	m_tlsList.remove(callSite->m_tls);
-
-	if (m_tlsList.isEmpty())
-		m_noThreadEvent.signal();
-
-	m_lock.unlock();
 	delete callSite->m_tls;
 }
 

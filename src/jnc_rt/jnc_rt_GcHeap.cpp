@@ -777,26 +777,24 @@ GcHeap::createIntrospectionClass(
 // management
 
 void
-GcHeap::beginShutdown() {
+GcHeap::shutdown(uint_t timeout) {
 	bool isMutatorThread = waitIdleAndLock();
 	ASSERT(!isMutatorThread);
 
 	m_flags |= Flag_ShuttingDown;  // this will prevent boxes from being actually freed
 
-	m_staticRootArray.clear(); // drop static roots
-	m_lock.unlock();
-}
-
-void
-GcHeap::finalizeShutdown() {
-	bool isMutatorThread = waitIdleAndLock();
-	ASSERT(!isMutatorThread && (m_flags & Flag_ShuttingDown));
-
-	// wait for destruct thread
-
-	m_flags |= Flag_TerminateDestructThread;
 	m_destructEvent.signal();
 	m_lock.unlock();
+
+	// the destruct thread finishes when there is nothing left to destruct and no other threads
+
+	bool result = m_destructThread.wait(timeout);
+	if (!result) {
+		waitIdleAndLock();
+		m_flags |= Flag_TerminateDestructThread;
+		m_destructEvent.signal();
+		m_lock.unlock();
+	}
 
 	m_destructThread.waitAndClose();
 
@@ -823,6 +821,7 @@ GcHeap::finalizeShutdown() {
 	ASSERT(
 		!m_noCollectMutatorThreadCount &&
 		!m_waitingMutatorThreadCount &&
+		m_mutatorThreadList.isEmpty() &&
 		m_staticDestructorList.isEmpty() &&
 		m_destructArray.isEmpty() &&
 		m_allocBoxArray.isEmpty() &&
@@ -938,6 +937,10 @@ GcHeap::unregisterMutatorThread(GcMutatorThread* thread) {
 
 	flushAllocBoxes_l(thread);
 	m_mutatorThreadList.remove(thread);
+
+	if (m_flags & Flag_ShuttingDown)
+		m_destructEvent.signal();
+
 	m_lock.unlock();
 }
 
@@ -1738,54 +1741,79 @@ GcHeap::runMarkCycle() {
 }
 
 void
-GcHeap::runDestructCycle_l(sl::Array<IfaceHdr*>* destructBuffer) {
-	while (!m_destructArray.isEmpty()) {
-		*destructBuffer = m_destructArray;
-		m_lock.unlock();
+GcHeap::runDestructors_l(sl::Array<IfaceHdr*>* destructBuffer) {
+	if (m_destructArray.isEmpty())
+		return;
 
-		size_t count = destructBuffer->getCount();
+	*destructBuffer = m_destructArray;
+	m_lock.unlock();
 
-		// avoid registering mutator thread in the tight inner loop below
+	size_t count = destructBuffer->getCount();
 
-		// we can actually go even further and make the whole destructThreadFunc a mutator thread,
-		// but then we have to carefully mark all wait regions (and it won't be a huge gain, anyway)
+	// avoid registering mutator thread in the inner loop below
 
+	JNC_BEGIN_CALL_SITE(m_runtime)
+
+	// DestructGraph emits the array in topological order -- so walk it forward
+
+	for (size_t i = 0; i < count; i++) {
+		IfaceHdr* iface = (*destructBuffer)[i];
+		ct::ClassType* classType = (ct::ClassType*)iface->m_box->m_type;
+		ct::Function* destructor = classType->getDestructor();
+		ASSERT(destructor);
+
+		JNC_TRACE_GC_DESTRUCT("GcHeap::runDestructors_l: destructing %s(%p)\n", classType->getItemName().sz(), iface);
+
+		bool result;
 		JNC_BEGIN_CALL_SITE(m_runtime)
+			callVoidFunction(destructor, iface);
+			iface->m_box->m_flags |= BoxFlag_Invalid;
+		JNC_END_CALL_SITE_EX(&result)
 
-		// DestructGraph emits the array in topological order -- so walk it forward
-
-		for (size_t i = 0; i < count; i++) {
-			IfaceHdr* iface = (*destructBuffer)[i];
-			ct::ClassType* classType = (ct::ClassType*)iface->m_box->m_type;
-			ct::Function* destructor = classType->getDestructor();
-			ASSERT(destructor);
-
-			JNC_TRACE_GC_DESTRUCT("GcHeap::runDestructCycle_l: destructing %s(%p)\n", classType->getItemName().sz(), iface);
-
-			bool result;
-			JNC_BEGIN_CALL_SITE(m_runtime)
-				callVoidFunction(destructor, iface);
-				iface->m_box->m_flags |= BoxFlag_Invalid;
-			JNC_END_CALL_SITE_EX(&result)
-
-			if (!result)
-				TRACE(
-					"-- WARNING: runtime error in %s.destruct(): %s\n",
-					classType->getItemName().sz(),
-					err::getLastErrorDescription().sz()
-				);
+		if (!result)
+			TRACE(
+				"-- WARNING: runtime error in %s.destruct(): %s\n",
+				classType->getItemName().sz(),
+				err::getLastErrorDescription().sz()
+			);
 
 #ifdef JNC_DESTRUCT_DELAY
-			sys::sleep(JNC_DESTRUCT_DELAY);
+		sys::sleep(JNC_DESTRUCT_DELAY);
 #endif
-		}
+	}
 
-		JNC_END_CALL_SITE();
+	JNC_END_CALL_SITE();
 
+	waitIdleAndLock();
+
+	ASSERT(m_destructArray.getCount() >= count);
+	m_destructArray.remove(0, count);
+}
+
+void
+GcHeap::runStaticDestructors_l() {
+	while (!m_staticDestructorList.isEmpty()) {
+		StaticDestructor* destructor = m_staticDestructorList.removeTail();
+		m_lock.unlock();
+
+		bool result;
+		JNC_BEGIN_CALL_SITE(m_runtime)
+			if (!destructor->m_iface)
+				callFunctionImpl_u<void>((void*)destructor->m_staticDestructFunc);
+			else {
+				callFunctionImpl_u<void>((void*)destructor->m_destructFunc, destructor->m_iface);
+				destructor->m_iface->m_box->m_flags |= BoxFlag_Invalid;
+			}
+		JNC_END_CALL_SITE_EX(&result)
+
+		if (!result)
+			TRACE(
+				"-- WARNING: runtime error in a static destructor: %s\n",
+				err::getLastErrorDescription().sz()
+			);
+
+		delete destructor;
 		waitIdleAndLock();
-
-		ASSERT(m_destructArray.getCount() >= count);
-		m_destructArray.remove(0, count);
 	}
 }
 
@@ -1797,53 +1825,34 @@ GcHeap::destructThreadFunc() {
 		m_destructEvent.wait();
 
 		waitIdleAndLock();
-		if (m_flags & Flag_TerminateDestructThread)
+		if (m_flags & Flag_ShuttingDown)
 			break;
 
-		runDestructCycle_l(&destructBuffer);
-
-		if (!m_noCollectMutatorThreadCount)
-			collect_l(false);
-		else
-			m_lock.unlock(); // not now
+		runDestructors_l(&destructBuffer);
+		m_lock.unlock();
 	}
 
-	for (size_t i = 0; i < GcDef_ShutdownIterationLimit; i++) {
-		runDestructCycle_l(&destructBuffer);
+	while (!(m_flags & Flag_TerminateDestructThread)) {
+		m_staticRootArray.clear(); // drop roots before every collect
 
-		while (!m_staticDestructorList.isEmpty()) {
-			StaticDestructor* destructor = m_staticDestructorList.removeTail();
-			m_lock.unlock();
-
-			bool result;
-			JNC_BEGIN_CALL_SITE(m_runtime)
-				if (!destructor->m_iface)
-					callFunctionImpl_u<void>((void*)destructor->m_staticDestructFunc);
-				else {
-					callFunctionImpl_u<void>((void*)destructor->m_destructFunc, destructor->m_iface);
-					destructor->m_iface->m_box->m_flags |= BoxFlag_Invalid;
-				}
-			JNC_END_CALL_SITE_EX(&result)
-
-			if (!result)
-				TRACE(
-					"-- WARNING: runtime error in a static destructor: %s\n",
-					err::getLastErrorDescription().sz()
-				);
-
-			delete destructor;
+		if (!m_noCollectMutatorThreadCount) {
+			collect_l(false);
 			waitIdleAndLock();
 		}
 
-		m_staticRootArray.clear(); // drop roots before every collect
-		collect_l(false);
-
-		waitIdleAndLock();
-
-		if (m_allocBoxArray.isEmpty())
+		if (!m_destructArray.isEmpty())
+			runDestructors_l(&destructBuffer);
+		else if (!m_mutatorThreadList.isEmpty()) {
+			m_lock.unlock();
+			m_destructEvent.wait(ShutdownWaitOtherThreadsTimeout);
+			waitIdleAndLock();
+		} else if (!m_staticDestructorList.isEmpty())
+			runStaticDestructors_l();
+		else
 			break;
 	}
 
+	runStaticDestructors_l(); // if terminated, those are still pending
 	m_lock.unlock();
 }
 

@@ -58,8 +58,6 @@ enum jnc_GcDef {
 	jnc_GcDef_DataPtrValidatorPoolSize = 32,
 	jnc_GcDef_ForeignDataBoxPoolSize   = 16,
 #endif
-
-	jnc_GcDef_ShutdownIterationLimit   = 3,
 };
 
 typedef enum jnc_GcDef jnc_GcDef;
@@ -659,8 +657,7 @@ const GcDef
 	GcDef_AllocSizeTrigger         = jnc_GcDef_AllocSizeTrigger,
 	GcDef_PeriodSizeTrigger        = jnc_GcDef_PeriodSizeTrigger,
 	GcDef_DataPtrValidatorPoolSize = jnc_GcDef_DataPtrValidatorPoolSize,
-	GcDef_ForeignDataBoxPoolSize   = jnc_GcDef_ForeignDataBoxPoolSize,
-	GcDef_ShutdownIterationLimit   = jnc_GcDef_ShutdownIterationLimit;
+	GcDef_ForeignDataBoxPoolSize   = jnc_GcDef_ForeignDataBoxPoolSize;
 
 typedef jnc_GcShadowStackFrameMapOp GcShadowStackFrameMapOp;
 

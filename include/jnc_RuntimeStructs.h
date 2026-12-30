@@ -338,7 +338,6 @@ struct jnc_SjljFrame {
 //..............................................................................
 
 struct jnc_Tls {
-	jnc_ListLink m_link;
 	jnc_Runtime* m_runtime;
 	jnc_GcMutatorThread m_gcMutatorThread;
 
@@ -470,14 +469,6 @@ public:
 	ListLink*
 	operator () (GcMutatorThread* thread) {
 		return &thread->m_link;
-	}
-};
-
-class GetTlsLink {
-public:
-	ListLink*
-	operator () (Tls* tls) {
-		return &tls->m_link;
 	}
 };
 
