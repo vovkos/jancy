@@ -259,10 +259,7 @@ setGcShadowStackFrameMap(
 	GcShadowStackFrameMap* map,
 	GcShadowStackFrameMapOp op
 ) {
-	GcHeap* gcHeap = getCurrentThreadGcHeap();
-	ASSERT(gcHeap);
-
-	gcHeap->setFrameMap(frame, map, op);
+	GcHeap::setFrameMap(frame, map, op);
 }
 
 void

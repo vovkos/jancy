@@ -346,6 +346,7 @@ public:
 	void
 	collect();
 
+	static
 	void
 	setFrameMap(
 		GcShadowStackFrame* frame,
