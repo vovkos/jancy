@@ -182,6 +182,7 @@ Template::instantiateImpl(const sl::ArrayRef<Type*>& argArray) {
 			Typedef* tdef = m_module->m_typeMgr.createTypedef(m_name, type);
 			tdef->m_templateInstance = instance;
 			copyDecl(tdef);
+			tdef->m_flags |= m_flags & ModuleItemFlag_User;
 			instance->m_item = tdef;
 		} else {
 			if (type->getTypeKind() != TypeKind_Function) {
@@ -192,6 +193,7 @@ Template::instantiateImpl(const sl::ArrayRef<Type*>& argArray) {
 			Function* function = m_module->m_functionMgr.createFunction((FunctionType*)type);
 			function->m_templateInstance = instance;
 			copyDecl(function);
+			function->m_flags |= m_flags & ModuleItemFlag_User;
 			function->addUsingSet(m_usingSet);
 			instance->m_item = function;
 
@@ -225,6 +227,7 @@ Template::instantiateImpl(const sl::ArrayRef<Type*>& argArray) {
 
 		// prepare decl info, link, and make it findable right away
 		copyDecl(type);
+		type->m_flags |= m_flags & ModuleItemFlag_User;
 		type->addUsingSet(m_usingSet);
 		instance->m_item = type;
 		type->m_templateInstance = instance;
