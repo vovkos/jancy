@@ -298,7 +298,6 @@ HidRd::getReport(
 	if (i >= count)
 		return NULL;
 
-	Runtime* runtime = getCurrentThreadRuntime();
 	reportArray.setCount(count);
 
 	sl::ConstMapIterator<uint_t, axl::io::HidReport> it = reportMap.getHead();
