@@ -1,0 +1,15 @@
+//..............................................................................
+//
+// I2C/SPI Tap session dispatch codes for IAS (extends I2cSpiTapDispatchCodeBase)
+//
+
+import "I2cSpiTapDispatchCodeBase.jnc"
+
+//..............................................................................
+
+enum I2cSpiTapDispatchCode: I2cSpiTapDispatchCodeBase {
+	Capture = 0x01dd7afd4b4bff00,
+	StopCapture,
+}
+
+//..............................................................................

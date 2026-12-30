@@ -5,6 +5,11 @@
 
 import "io_base.jncx"
 import "io_SocketAddress.jnc"
+import "io_LayoutUtils.jnc"
+import "io_Icmp.jnc"
+import "io_Igmp.jnc"
+import "io_Tcp.jnc"
+import "io_Udp.jnc"
 
 namespace io {
 
@@ -34,57 +39,61 @@ bitflag enum IpFlags: uint16_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "IP",
-	formatDigestFunc = formatIpDigest
+	name = "IP",
+	digestFormatFunc = formatIpDigest,
+	digest = log.Digest.Layer,
+	layerDigestFormatFunc = formatIpLayerDigest,
+	endpointsFormatFunc = formatIpEndpoints,
+	pduSizeFunc = getIpPduSize
 ]
 struct IpHdr {
-	[ displayName = "Header length" ]
+	[ name = "Header length" ]
 	uint8_t m_headerLength : 4;
 
-	[ displayName = "Version" ]
+	[ name = "Version" ]
 	uint8_t m_version      : 4;
 
-	[ displayName = "Type of service" ]
+	[ name = "Type of service" ]
 	uint8_t m_typeOfService;
 
-	[ displayName = "Total length" ]
+	[ name = "Total length" ]
 	bigendian uint16_t m_totalLength;
 
 	[
-		displayName = "Identification",
+		name = "Identification",
 		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_identification;
 
 	[
-		displayName = "Flags",
-		displayType = typeof(IpFlags)
+		name = "Flags",
+		type = typeof(IpFlags)
 	]
 	bigendian uint16_t m_flags          : 3;
 
-	[ displayName = "Fragment offset" ]
+	[ name = "Fragment offset" ]
 	bigendian uint16_t m_fragmentOffset : 13;
 
-	[ displayName = "Time to live" ]
+	[ name = "Time to live" ]
 	uint8_t m_timeToLive;
 
-	[ displayName = "Protocol" ]
+	[ name = "Protocol" ]
 	IpProtocol m_protocol;
 
 	[
-		displayName = "Header checksum",
+		name = "Header checksum",
 		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_headerChecksum;
 
 	[
-		displayName = "Source",
+		name = "Source",
 		stringify
 	]
 	io.Address_ip4 m_srcAddress;
 
 	[
-		displayName = "Destination",
+		name = "Destination",
 		stringify
 	]
 	io.Address_ip4 m_dstAddress;
@@ -97,6 +106,36 @@ string_t formatIpDigest(void const* p) {
 	return $"%1 \u2192 %2" (hdr.m_srcAddress, hdr.m_dstAddress);
 }
 
+string_t formatIpEndpoints(
+	void const* p,
+	uint_t srcPort,
+	uint_t dstPort
+) {
+	IpHdr const* hdr = (IpHdr const*)p;
+	return srcPort == -1 ?
+		$"\e[34m%1\e[m \u2192 \e[34m%2\e[m"(hdr.m_srcAddress, hdr.m_dstAddress) :
+		$"\e[34m%1:%2\e[m \u2192 \e[34m%3:%4\e[m"(hdr.m_srcAddress, srcPort, hdr.m_dstAddress, dstPort);
+}
+
+size_t getIpPduSize(
+	void const* p,
+	size_t size
+) {
+	return size >= sizeof(IpHdr) ? ((IpHdr const*)p).m_totalLength : 0;
+}
+
+// the title of the packet in the log
+
+string_t formatIpLayerDigest(void const* p) {
+	IpHdr const* hdr = (IpHdr const*)p;
+	return $"\e[34m%1\e[m \u2192 \e[34m%2\e[m (proto: \e[34m%3\e[m)%4"(
+		hdr.m_srcAddress,
+		hdr.m_dstAddress,
+		typeof(IpProtocol).getValueString(&hdr.m_protocol),
+		(hdr.m_flags & IpFlags.Mf) || hdr.m_fragmentOffset ? " [FRAGMENTED]" : null
+	);
+}
+
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct IpPseudoHdr {
@@ -105,6 +144,228 @@ struct IpPseudoHdr {
 	uint8_t m_zero;
 	uint8_t m_protocol;
 	bigendian uint16_t m_length;
+}
+
+//..............................................................................
+
+uint_t calcChecksum16(
+	void const* p0,
+	size_t size
+) {
+	uint16_t const* p = (uint16_t const*)p0;
+	void const* end = p0 + (size & ~1);
+
+	uint_t checksum = 0;
+
+	for (; p < end; p++)
+		checksum += *p;
+
+	if (size & 1)
+		checksum += *(uint8_t const*)p;
+
+	return checksum;
+}
+
+uint16_t adjustIpChecksum(uint_t checksum) {
+	checksum = (checksum >> 16) + (checksum & 0xffff);
+	checksum += checksum >> 16;
+	checksum = ~checksum;
+	return *(bigendian uint16_t thin*)&checksum; // bswap16
+}
+
+uint16_t calcIpHdrChecksum(IpHdr const* ipHdr) {
+	size_t size = ipHdr.m_headerLength * 4;
+	size_t maxSize = dynamic sizeof(ipHdr);
+
+	if (size > maxSize)
+		size = maxSize;
+
+	uint_t checksum = calcChecksum16(ipHdr, size);
+	return adjustIpChecksum(checksum);
+}
+
+uint16_t calcTcpUdpChecksum(
+	IpHdr const* ipHdr,
+	void const* p,
+	size_t size
+) {
+	IpPseudoHdr pseudoHdr;
+	pseudoHdr.m_srcAddress = ipHdr.m_srcAddress;
+	pseudoHdr.m_dstAddress = ipHdr.m_dstAddress;
+	pseudoHdr.m_zero = 0;
+	pseudoHdr.m_protocol = ipHdr.m_protocol;
+	pseudoHdr.m_length = size;
+
+	uint_t checksum =
+		calcChecksum16(&pseudoHdr, sizeof(pseudoHdr)) +
+		calcChecksum16(p, size);
+
+	return adjustIpChecksum(checksum);
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+struct IpActions {
+	[ @UpdateLengthAttr	]
+	void updateLength() {
+		IpHdr* ipHdr = getIpHdr();
+		if (ipHdr.m_headerLength < 5)
+			ipHdr.m_headerLength = 5;
+		ipHdr.m_totalLength = dynamic sizeof(ipHdr);
+	}
+
+	[ @UpdateChecksumAttr ]
+	void calcChecksum() {
+		IpHdr* ipHdr = getIpHdr();
+		ipHdr.m_headerChecksum = 0;
+		ipHdr.m_headerChecksum = calcIpHdrChecksum(ipHdr);
+	}
+
+protected:
+	IpHdr* getIpHdr() {
+		return (IpHdr*)this - 1;
+	}
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+struct TcpUdpActionsBase {
+protected:
+	IpHdr* getIpHdr() {
+		return (IpHdr*)((EthernetHdr*)((char*)this - dynamic offsetof(this)) + 1);
+	}
+
+	uint16_t calcChecksum(void const* p) {
+		return calcTcpUdpChecksum(getIpHdr(), p, dynamic sizeof(p));
+	}
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+void layoutIp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+	IpProtocol protocol;
+	bool isFragmented;
+	size_t payloadSize;
+
+	dylayout (layout) {
+		[ @IpHdr, @NetworkLayerAttr ]
+		dyfield ip {
+			[ ungroup ]
+			dyfield IpHdr ipHdr;
+
+			[ ungroup ]
+			dyfield IpActions actions;
+
+			size_t headerLength = ipHdr.m_headerLength * sizeof(uint32_t);
+			if (headerLength > sizeof(IpHdr))
+				layoutIpOptions(layout, headerLength - sizeof(IpHdr));
+
+			protocol = ipHdr.m_protocol;
+			isFragmented = (ipHdr.m_flags & IpFlags.Mf) || ipHdr.m_fragmentOffset;
+			payloadSize = ipHdr.m_totalLength > headerLength ? ipHdr.m_totalLength - headerLength : 0;
+		}
+	}
+
+	payloadSize = getClampedSize(layout, payloadSize, end);
+
+	if (isFragmented) {
+		layoutPayload(layout, "IP payload [FRAGMENTED]", payloadSize);
+		return;
+	}
+
+	size_t payloadEnd = layout.m_size + payloadSize;
+
+	switch (protocol) {
+	case IpProtocol.Icmp:
+		layoutIcmp(layout, payloadSize);
+		break;
+
+	case IpProtocol.Igmp:
+		layoutIgmp(layout, payloadSize);
+		break;
+
+	case IpProtocol.Tcp:
+		layoutTcp(layout, payloadSize);
+		break;
+
+	case IpProtocol.Udp:
+		layoutUdp(layout, payloadSize);
+		break;
+
+	default:
+		layoutPayload(layout, "IP payload", payloadSize);
+	}
+
+	if (layout.m_detailLevel)
+		layoutPayload(layout, "IP payload", getTailSize(layout, payloadEnd)); // unparsed
+}
+
+void layoutIpOptions(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	dylayout (layout) {
+		[
+			@OptionsAttr,
+			name = "IP options"
+		]
+		dyfield options {
+			if (!layout.m_detailLevel || layout.m_bufferSize - layout.m_size < size) // underflows: packet templates grow to fit
+				[
+					name = "Data",
+					binary
+				]
+				dyfield char data[size];
+			else {
+				void const* p = getLayoutPos(layout);
+				void const* end = p + size;
+
+				while (p < end) {
+					IpOptionType type = *(IpOptionType const*)p;
+					if (type == IpOptionType.Eool || type == IpOptionType.Nop) {
+						[ name = "Option" ]
+						dyfield IpOptionType option;
+
+						p++;
+						continue;
+					}
+
+					size_t length = end - p >= 2 ? *(uint8_t const*)(p + 1) : 0;
+					if (length < 2 || length > end - p) {
+						[
+							name = "[MALFORMED]",
+							binary
+						]
+						dyfield char malformed[end - p];
+
+						break;
+					}
+
+					[ name = "Option" ]
+					dyfield option {
+						[ name = "Type" ]
+						dyfield IpOptionType optionType;
+
+						[ name = "Length" ]
+						dyfield uint8_t optionLength;
+
+						if (length > 2)
+							[
+								name = "Data",
+								binary
+							]
+							dyfield char data[length - 2];
+					}
+
+					p += length;
+				}
+			}
+		}
+	}
 }
 
 //..............................................................................

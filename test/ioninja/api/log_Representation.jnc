@@ -132,6 +132,17 @@ opaque class Representation {
 		RetroColorizeFlags flags = 0
 	);
 
+	// ids for deferred bin links \e^!code,offset,@id\e\\ -- unique within the record
+
+	uint_t allocateBinLinkId();
+
+	// defines the length of a deferred bin link issued earlier in the same record
+
+	void defineBinLinkSize(
+		uint_t id,
+		size_t size
+	);
+
 	void addBreak(bool isHardBreak = false) {
 		addPart(PartKind.Break, isHardBreak, null, 0);
 	}

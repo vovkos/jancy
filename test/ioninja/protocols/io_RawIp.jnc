@@ -1,0 +1,47 @@
+//..............................................................................
+//
+// Raw IP packets (no link-layer header)
+//
+
+import "io_LayoutUtils.jnc"
+import "io_Ip.jnc"
+import "io_Ip6.jnc"
+
+namespace io {
+
+//! \addtogroup proto-ip
+//! @{
+
+//..............................................................................
+
+// IPv4 or IPv6 (by the version field)
+
+void layoutRawIp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+	size_t payloadSize = getTailSize(layout, end);
+	uint_t version = payloadSize ? *(uint8_t const*)getLayoutPos(layout) >> 4 : 0;
+
+	switch (version) {
+	case 4:
+		layoutIp(layout, payloadSize);
+		break;
+
+	case 6:
+		layoutIp6(layout, payloadSize);
+		break;
+
+	default:
+		layoutPayload(layout, "RAW payload", payloadSize);
+	}
+
+	layoutLinkLayerTrailer(layout, "RAW trailer", getTailSize(layout, end));
+}
+
+//..............................................................................
+
+//! @}
+
+} // namespace io

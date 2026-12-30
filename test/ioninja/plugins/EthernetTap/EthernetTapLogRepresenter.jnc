@@ -165,7 +165,13 @@ void representPacketDigest(
 	}
 
 	representation.m_lineAttr.m_backColor = ui.StdColor.PastelGray;
-	representEthernetDigest(representation, hdr + 1, hdr.m_size, payloadPreviewIconIdx);
+	representPacketLayoutDigest(
+		representation,
+		io.layoutEthernet,
+		hdr + 1,
+		hdr.m_size - sizeof(uint32_t), // without CRC
+		payloadPreviewIconIdx
+	);
 
 	if (!(hdr.m_flags & EthernetTapPacketFlags.CrcValid)) {
 		representation.m_lineAttr.m_iconIdx = -1;
@@ -181,91 +187,82 @@ void representPacketDetails(
 	size_t size,
 	uint_t foldFlags
 ) {
-	std.Array protoRangeArray;
-	size = representPacketMeta(representation, protoRangeArray, channel, p, size, foldFlags);
-	representation.addBreak();
-	representRawPacketData(representation, protoRangeArray, p, size);
-}
-
-size_t representPacketMeta(
-	log.Representation* representation,
-	std.Array* protoRangeArray,
-	uint_t channel,
-	void const* p,
-	size_t size,
-	uint_t foldFlags
-) {
-	EthernetTapPacketMeta const* meta = (EthernetTapPacketMeta const*)p;
-	EthernetTapPacketHdr const* hdr = &meta.m_hdr;
+	EthernetTapPacketHdr const* hdr = &((EthernetTapPacketMeta const*)p).m_hdr;
 	bool result = checkPacketHdrConsistency(representation, channel, hdr, size);
 	if (!result)
-		return size;
+		return;
+
+	size_t packetSize = sizeof(EthernetTapPacketMeta) + hdr.m_size;
+	if (size > packetSize)
+		size = packetSize;
 
 	representation.m_lineAttr.m_iconIdx = channel ? log.StdLogIcon.TxPacket : log.StdLogIcon.RxPacket;
-	representation.m_lineAttr.m_backColor = ProtoColor.MetaLayer;
+	representPacketLayout(representation, layoutPacket~(,, channel), p, size, foldFlags);
+}
 
-	uint32_t packetId = meta.m_index;
-	size_t dataSize = hdr.m_size - sizeof(uint32_t);
+void layoutPacket(
+	jnc.DynamicLayout* layout,
+	size_t size,
+	uint_t channel
+) {
+	EthernetTapPacketMeta const* packetMeta = (EthernetTapPacketMeta const*)layout.m_p;
+	if (size < sizeof(EthernetTapPacketMeta) + packetMeta.m_hdr.m_size)
+		throw "incomplete Ethernet Tap packet";
 
-	if (!(foldFlags & ProtoFoldFlag.MetaLayer)) {
-		representation.addHyperText(
-			$"[\e^+%1\e[34m+\e[m] \e[1mMETA\e[m Frame #%2 (%3 bytes)%4"(
-			ProtoFoldFlag.MetaLayer,
-			packetId,
-			hdr.m_size,
-			(hdr.m_flags & EthernetTapPacketFlags.CrcValid) ? "" : " [\e[31mINVALID CRC\e[m]"
-		));
-	} else {
-		uint32_t actualCrc = *(uint32_t const*)((void const*)(meta + 1) + dataSize);
-		uint32_t expectedCrc = crc32(hdr + 1, dataSize);
+	size_t dataSize = packetMeta.m_hdr.m_size - sizeof(uint32_t);
+	void const* data = packetMeta + 1;
+	uint32_t actualCrc = *(uint32_t const*)(data + dataSize);
+	uint32_t expectedCrc = crc32(data, dataSize);
+	bool isCrcValid = packetMeta.m_hdr.m_flags & EthernetTapPacketFlags.CrcValid;
 
-		representation.addHyperText(
-			$"[\e^-%1\e[34m-\e[m] \e[1mMETA\e[m\n"
-			$"    Frame number:   \e^!0x%x,%3,%4\e[34m%5\n"
-			$"    Channel number: \e^!0x%x,%7,%8\e[34m%9\n"
-			$"    Size (full):    \e^!0x%x,%11,%12\e[34m%13\n"
-			$"    Size (no CRC):  %14\n"
-			$"    CRC (hardware): \e^!0x%x,%16,%17\e[34m0x%08X\e[m [%19]\n"
-			$"    CRC (software): 0x%08X\e[m [%21]"(
-			ProtoFoldFlag.MetaLayer,
+	string_t digest = $"Frame #%1 (%2 bytes)%3"(
+		packetMeta.m_index,
+		packetMeta.m_hdr.m_size,
+		isCrcValid ? "" : " [\e[31mINVALID CRC\e[m]"
+	);
 
-			NetSnifferLogPartCode.RawPacket,
-			offsetof(EthernetTapPacketMeta.m_index),
-			sizeof(EthernetTapPacketMeta.m_index),
-			packetId,
+	string_t crcString = $"0x%(1;08X) [%2], software: 0x%(3;08X) [%4]"(
+		actualCrc,
+		getValidityString(isCrcValid),
+		expectedCrc,
+		getValidityString(actualCrc == expectedCrc)
+	);
 
-			NetSnifferLogPartCode.RawPacket,
-			offsetof(EthernetTapPacketMeta.m_hdr) + offsetof(EthernetTapPacketHdr.m_flags),
-			sizeof(EthernetTapPacketHdr.m_flags),
-			channel + 1,
+	dylayout (layout) {
+		[
+			@io.MetaLayerAttr,
+			name = "META",
+			digestFormatFunc = getBoundString~(,,, digest)
+		]
+		dyfield meta {
+			[ name = "Frame number" ]
+			dyfield uint32_t index;
 
-			NetSnifferLogPartCode.RawPacket,
-			offsetof(EthernetTapPacketMeta.m_hdr) + offsetof(EthernetTapPacketHdr.m_size),
-			sizeof(EthernetTapPacketHdr.m_size),
-			hdr.m_size,
+			[ name = "Size (full)" ]
+			dyfield uint16_t frameSize;
 
-			dataSize,
+			[ name = "Reserved" ]
+			dyfield uint8_t reserved;
 
-			NetSnifferLogPartCode.RawPacket,
-			sizeof(EthernetTapPacketMeta) + dataSize,
-			sizeof(uint32_t),
-			actualCrc,
-
-			getValidityString(hdr.m_flags & EthernetTapPacketFlags.CrcValid),
-
-			expectedCrc,
-			getValidityString(actualCrc == expectedCrc)
-		));
+			[
+				name = "Channel number",
+				formatFunc = getBoundString~(,,, $"$(channel + 1)")
+			]
+			dyfield uint8_t flags;
+		}
 	}
 
-	ProtoRange range = { 0, sizeof(EthernetTapPacketMeta), ProtoColor.MetaLayer };
-	protoRangeArray.append(range);
+	io.layoutEthernet(layout, dataSize);
 
-	range = { sizeof(EthernetTapPacketMeta) + dataSize, sizeof(uint32_t), ProtoColor.MetaLayer };
-	protoRangeArray.append(range);
-
-	representEthernetDetails(representation, protoRangeArray, hdr + 1, dataSize, sizeof(EthernetTapPacketMeta), foldFlags);
-	return sizeof(EthernetTapPacketMeta) + hdr.m_size;
+	dylayout (layout) {
+		[
+			name = "CRC",
+			nameStyle = "\e[1m",
+			backColor = io.ProtoColor.MetaLayer,
+			formatFunc = getBoundString~(,,, crcString)
+		]
+		dyfield uint32_t crc;
+	}
 }
 
 //..............................................................................

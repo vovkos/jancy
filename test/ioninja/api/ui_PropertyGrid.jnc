@@ -129,35 +129,6 @@ opaque class ComboProperty: Property {
 
 //..............................................................................
 
-struct FlagPropertyOption {
-	string_t m_text;
-	uint_t m_value;
-}
-
-// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-
-opaque class FlagProperty: Property {
-	uint_t bindable autoget property m_value;
-
-	construct(string_t name);
-	destruct();
-
-	void setOptions(
-		FlagPropertyOption const* optionArray,
-		size_t count
-	);
-}
-
-//..............................................................................
-
-class ColorProperty: Property {
-	uint_t bindable autoget property m_value;
-
-	construct(string_t name);
-}
-
-//..............................................................................
-
 class ActionProperty: Property {
 	function* m_onAction();
 
@@ -326,38 +297,6 @@ class PropertyGrid: Widget {
 		return createComboProperty(,, name, placeholderText, toolTip, optionArray, count);
 	}
 
-	FlagProperty* createFlagProperty(
-		Property* parentProp = null,
-		Property* beforeProp = null,
-		string_t name,
-		string_t toolTip = null,
-		FlagPropertyOption const* optionArray,
-		size_t count
-	);
-
-	FlagProperty* createFlagProperty(
-		string_t name,
-		string_t toolTip = null,
-		FlagPropertyOption const* optionArray,
-		size_t count
-	) {
-		return createFlagProperty(,, name, toolTip, optionArray, count);
-	}
-
-	ColorProperty* createColorProperty(
-		Property* parentProp = null,
-		Property* beforeProp = null,
-		string_t name,
-		string_t toolTip = null
-	);
-
-	ColorProperty* createColorProperty(
-		string_t name,
-		string_t toolTip = null
-	) {
-		return createColorProperty(,, name, toolTip);
-	}
-
 	ActionProperty* createActionProperty(
 		Property* parentProp = null,
 		Property* beforeProp = null,
@@ -486,31 +425,6 @@ ComboProperty* PropertyGrid.createComboProperty(
 	if (count)
 		prop.setOptions(optionArray, count);
 
-	finalizeCreateProperty(prop, parentProp, beforeProp, toolTip);
-	return prop;
-}
-
-FlagProperty* PropertyGrid.createFlagProperty(
-	Property* parentProp,
-	Property* beforeProp,
-	string_t name,
-	string_t toolTip,
-	FlagPropertyOption const* optionArray,
-	size_t count
-) {
-	FlagProperty* prop = new FlagProperty(name);
-	prop.setOptions(optionArray, count);
-	finalizeCreateProperty(prop, parentProp, beforeProp, toolTip);
-	return prop;
-}
-
-ColorProperty* PropertyGrid.createColorProperty(
-	Property* parentProp,
-	Property* beforeProp,
-	string_t name,
-	string_t toolTip
-) {
-	ColorProperty* prop = new ColorProperty(name);
 	finalizeCreateProperty(prop, parentProp, beforeProp, toolTip);
 	return prop;
 }

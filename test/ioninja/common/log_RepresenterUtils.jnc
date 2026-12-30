@@ -1,0 +1,345 @@
+import "jnc_BitArray.jnc"
+
+namespace log {
+
+//..............................................................................
+
+typedef string_t ToStringFunc(void const* p);
+
+typedef string_t ToStringFuncEx(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl
+);
+
+// the ports are -1 if not known
+
+typedef string_t EndpointsToStringFunc(
+	void const* p,
+	uint_t srcPort,
+	uint_t dstPort
+);
+
+// the full size of a PDU, according to its header; 0 if the header is incomplete
+
+typedef size_t PduSizeFunc(
+	void const* p,
+	size_t size
+);
+
+// the layer with addresses (e.g., IP) below a protocol layer
+
+struct LayerEndpoints {
+	void const* m_p; // null if there is no such layer
+	size_t m_pduSize; // could be more than what is captured
+	EndpointsToStringFunc thin* m_formatFunc;
+
+	string_t format(
+		uint_t srcPort = -1,
+		uint_t dstPort = -1
+	) const {
+		return m_formatFunc(m_p, srcPort, dstPort);
+	}
+
+	// the size of the PDU past the header of the upper layer
+
+	size_t getDataSize(void const* data) const {
+		size_t offset = data - m_p;
+		return m_pduSize > offset ? m_pduSize - offset : 0;
+	}
+}
+
+typedef string_t LayerToStringFunc(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl,
+	LayerEndpoints const* endpoints
+);
+
+typedef string_t BitFieldToStringFunc(
+	void const* p,
+	uint_t bitOffset,
+	uint_t bitCount
+);
+
+typedef string_t BitFieldToStringFuncEx(
+	void const* p,
+	uint_t bitOffset,
+	uint_t bitCount,
+	jnc.ModuleItemDecl* decl
+);
+
+typedef string_t IndexToStringFunc(size_t index);
+
+typedef void DynamicLayoutFunc(jnc.DynamicLayout* layout);
+
+// values of the "digest" attribute; without flags, a "name: value" line below the title
+
+bitflag enum Digest {
+	Title,     // "name value" in the title
+	ValueOnly, // no name
+	TitleValue = Title | ValueOnly,
+	Layer,     // a protocol layer; the innermost one makes the title
+}
+
+string_t stdIndexToString(size_t index) {
+	return $"[%1]"(index);
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// bin links extend until \e^) or the end of line
+
+string_t getBinLink(
+	uint_t partCode,
+	size_t offset,
+	size_t size
+) {
+	return $"\e^(!%1,%2,%3\e\\"(partCode, offset, size);
+}
+
+// the size is defined later with Representation.defineBinLinkSize
+
+string_t getDeferredBinLink(
+	uint_t partCode,
+	size_t offset,
+	uint_t id
+) {
+	return $"\e^(!%1,%2,@%3\e\\"(partCode, offset, id);
+}
+
+string_t getDisplayName(jnc.ModuleItemDecl safe* decl) {
+	string_t name = decl.getAttributeValue("name");
+	if (!name)
+		name = decl.m_name;
+
+	string_t attr = decl.getAttributeValue("nameStyle");
+	return attr ? $"%1%2\e[m"(attr, name) : name;
+}
+
+string_t getDigest(
+	jnc.ModuleItemDecl safe* decl,
+	void const* p,
+	size_t size
+) {
+	ToStringFuncEx* formatFunc = decl.getAttributeValue("digestFormatFunc");
+	return formatFunc ? formatFunc(p, size, decl) : null;
+}
+
+// a digestFormatFunc for payloads
+
+string_t formatSizeDigest(
+	void const* p,
+	size_t size
+) {
+	return $"%1 bytes"(size);
+}
+
+jnc.DataPtrType* getStoragePtrType(
+	jnc.Type safe* type,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	uint_t bitOffset,
+	uint_t bitCount
+) {
+	return (ptrTypeFlags & jnc.PtrTypeFlags.BitField) ?
+		type.getDataPtrType(bitOffset, bitCount,,, ptrTypeFlags) :
+		type.getDataPtrType(,, ptrTypeFlags);
+}
+
+// the "type" attribute only affects the value string, not the size or the layout
+
+jnc.Type* getDisplayType(
+	jnc.ModuleItemDecl safe* decl,
+	string_t attributeName,
+	jnc.Type safe* type
+) {
+	jnc.Type* displayType = decl.getAttributeValue(attributeName);
+	return displayType ? displayType : type;
+}
+
+string_t getBitFieldValueString(
+	jnc.ModuleItemDecl safe* decl,
+	jnc.Type safe* type,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	uint_t bitOffset,
+	uint_t bitCount,
+	void const* p
+) {
+	BitFieldToStringFuncEx* formatFunc = decl.getAttributeValue("formatFunc");
+	if (formatFunc)
+		return formatFunc(p, bitOffset, bitCount, decl);
+
+	string_t formatSpec = decl.getAttributeValue("formatSpec");
+	jnc.Type* displayType = getDisplayType(decl, "type", type);
+	jnc.DataPtrType* ptrType = type.getDataPtrType(bitOffset, bitCount,,, ptrTypeFlags);
+	return displayType.getValueString(ptrType.load(p), formatSpec);
+}
+
+string_t getValueString(
+	jnc.ModuleItemDecl safe* decl,
+	jnc.Type safe* type,
+	jnc.PtrTypeFlags ptrTypeFlags = 0,
+	uint_t bitOffset = 0,
+	uint_t bitCount = 0,
+	void const* p
+) {
+	if (ptrTypeFlags & jnc.PtrTypeFlags.BitField)
+		return getBitFieldValueString(decl, type, ptrTypeFlags, bitOffset, bitCount, p);
+
+	ToStringFuncEx* formatFunc = decl.getAttributeValue("formatFunc");
+	if (formatFunc)
+		return formatFunc(p, type.m_size, decl);
+
+	string_t formatSpec = decl.getAttributeValue("formatSpec");
+	jnc.Type* displayType = getDisplayType(decl, "type", type);
+	if (!(ptrTypeFlags & jnc.PtrTypeFlags.BigEndian))
+		return displayType.getValueString(p, formatSpec);
+
+	jnc.DataPtrType* ptrType = type.getDataPtrType(,, ptrTypeFlags);
+	return displayType.getValueString(ptrType.load(p), formatSpec);
+}
+
+// array elements: attributes are looked up once per array, not per element
+
+ToStringFunc* getElementValueStringFunc(
+	jnc.ModuleItemDecl safe* decl,
+	jnc.Type safe* type,
+	jnc.PtrTypeFlags ptrTypeFlags = 0
+) {
+	ToStringFuncEx* formatFunc = decl.getAttributeValue("elementFormatFunc");
+	if (formatFunc)
+		return formatFunc~(, type.m_size, decl);
+
+	string_t formatSpec = decl.getAttributeValue("elementFormatSpec");
+	jnc.Type* displayType = getDisplayType(decl, "elementType", type);
+	if (!(ptrTypeFlags & jnc.PtrTypeFlags.BigEndian)) {
+		// choose the correct overload
+		typedef string_t GetValueStringFunc(
+			void const* p,
+			string_t formatSpec
+		) const;
+
+		GetValueStringFunc* func = displayType.getValueString;
+		return func~(, formatSpec);
+	}
+
+	jnc.DataPtrType* ptrType = type.getDataPtrType(,, ptrTypeFlags);
+	return [=] string_t (void const* p) {
+		return displayType.getValueString(ptrType.load(p), formatSpec);
+	};
+}
+
+// bitOffset is that of the element, and p points to its unit
+
+BitFieldToStringFunc* getBitElementValueStringFunc(
+	jnc.ModuleItemDecl safe* decl,
+	jnc.Type safe* type,
+	jnc.PtrTypeFlags ptrTypeFlags
+) {
+	BitFieldToStringFuncEx* formatFunc = decl.getAttributeValue("elementFormatFunc");
+	if (formatFunc)
+		return formatFunc~(,,, decl);
+
+	string_t formatSpec = decl.getAttributeValue("elementFormatSpec");
+	jnc.Type* displayType = getDisplayType(decl, "elementType", type);
+	return [=] string_t (void const* p, uint_t bitOffset, uint_t bitCount) {
+		jnc.DataPtrType* ptrType = type.getDataPtrType(bitOffset, bitCount,,, ptrTypeFlags);
+		return displayType.getValueString(ptrType.load(p), formatSpec);
+	};
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// bit arrays occupy whole units of the base type
+
+size_t getBitArraySize(
+	jnc.Type safe* type,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	uint_t bitOffset,
+	uint_t bitCount,
+	size_t elementCount
+) {
+	if (!elementCount)
+		return 0;
+
+	jnc.BitArrayPos lastPos = jnc.getBitArrayPos(
+		type.m_size,
+		bitOffset,
+		bitCount,
+		ptrTypeFlags,
+		elementCount - 1
+	);
+
+	return (lastPos.m_unitIdx + 1) * type.m_size;
+}
+
+size_t getFieldSize(jnc.Field* field) {
+	return field.m_bitArrayElementCount ?
+		getBitArraySize(
+			field.m_type,
+			field.m_ptrTypeFlags,
+			field.m_bitOffset,
+			field.m_bitCount,
+			field.m_bitArrayElementCount
+		) :
+		field.m_type.m_size;
+}
+
+// like other arrays in structs, represented with a single value
+
+string_t getBitArrayFieldValueString(
+	jnc.Field* field,
+	void const* p,
+	size_t size
+) {
+	ToStringFuncEx* formatFunc = field.getAttributeValue("formatFunc");
+	return formatFunc ?
+		formatFunc(p, size, field) :
+		field.getValueString(p, field.getAttributeValue("formatSpec"));
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+string_t getLayoutErrorString(
+	jnc.DynamicLayout* layout,
+	std.Error const* error
+) {
+	return layout.m_isIncomplete ?
+		getIncompletePacketString(layout.m_bufferSize, layout.m_size) :
+		$"Malformed packet: \e[34m%1"(error.m_description);
+}
+
+string_t getIncompletePacketString(
+	size_t size,
+	size_t fullSize
+) {
+	return $"Incomplete packet: \e[34m%1\e[m of \e[34m%2\e[m bytes"(size, fullSize);
+}
+
+void representLayoutError(
+	Representation* representation,
+	string_t error
+) {
+	representation.m_lineAttr.m_backColor = StdLogColor.Warning;
+	representation.m_lineAttr.m_iconIdx = StdLogIcon.Warning;
+	representation.addHyperText(error);
+}
+
+// a single gray line of hex + ASCII, below a packet digest
+
+void representPayloadPreview(
+	Representation* representation,
+	void const* p,
+	size_t size,
+	int iconIdx = -1
+) {
+	representation.m_lineAttr.m_iconIdx = iconIdx;
+	representation.m_lineAttr.m_flags = LineAttrFlags.TileIcon;
+	representation.m_lineAttr.m_textColor = ui.StdColor.BrightBlack;
+	representation.m_lineAttr.m_backColor = ui.ColorFlags.Undefined;
+	representation.addBinPreview(p, size);
+}
+
+//..............................................................................
+
+} // namespace log

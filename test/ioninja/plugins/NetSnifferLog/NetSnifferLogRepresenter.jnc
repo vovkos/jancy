@@ -7,6 +7,8 @@ import "io_pcap.jncx"
 import "log_Representation.jnc"
 import "log_Writer.jnc"
 import "log_RepresentStruct.jnc"
+import "log_DynamicLayoutRepresenter.jnc"
+import "log_DynamicLayoutDigestRepresenter.jnc"
 import "std_Array.jnc"
 import "Protocols.jnc"
 
@@ -23,13 +25,13 @@ bool representNetSnifferLog(
 	case NetSnifferLogRecordCode.EthernetPacket:
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Packet;
 		representation.m_lineAttr.m_backColor = ui.StdColor.PastelGray;
-		representEthernetDigest(representation, p, size);
+		representPacketLayoutDigest(representation, io.layoutEthernet, p, size);
 		break;
 
 	case NetSnifferLogRecordCode.InjectedEthernetPacket:
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.TxPacket;
 		representation.m_lineAttr.m_backColor = ui.StdColor.PastelGray;
-		representEthernetDigest(representation, p, size, log.StdLogIcon.Tx);
+		representPacketLayoutDigest(representation, io.layoutEthernet, p, size, log.StdLogIcon.Tx);
 		break;
 
 	case NetSnifferLogRecordCode.Packet:
@@ -102,32 +104,12 @@ void representPacketDigest(
 	io.PcapLinkType linkType = *(io.PcapLinkType const*)p;
 	p += sizeof(io.PcapLinkType);
 	size -= sizeof(io.PcapLinkType);
-	representPacketDigest(representation, linkType, p, size);
-}
 
-void representPacketDigest(
-	log.Representation* representation,
-	io.PcapLinkType linkType,
-	void const* p,
-	size_t size,
-	int payloadPreviewIconIdx = -1
-) {
-	switch (linkType) {
-	case io.PcapLinkType.Loopback:
-		representLoopbackDigest(representation, p, size, payloadPreviewIconIdx);
-		break;
-
-	case io.PcapLinkType.Ethernet:
-		representEthernetDigest(representation, p, size, payloadPreviewIconIdx);
-		break;
-
-	case io.PcapLinkType.Raw:
-		representRawDigest(representation, p, size, payloadPreviewIconIdx);
-		break;
-
-	default:
+	PacketLayoutFunc thin* layoutFunc = getPacketLayoutFunc(linkType);
+	if (layoutFunc)
+		representPacketLayoutDigest(representation, layoutFunc, p, size, payloadPreviewIconIdx);
+	else
 		representUnsupportedLinkType(representation, linkType);
-	}
 }
 
 void representPacketDetails(
@@ -140,27 +122,32 @@ void representPacketDetails(
 	p += sizeof(io.PcapLinkType);
 	size -= sizeof(io.PcapLinkType);
 
-	std.Array protoRangeArray;
-
-	switch (linkType) {
-	case io.PcapLinkType.Loopback:
-		representLoopbackDetails(representation, protoRangeArray, p, size, 0, foldFlags);
-		break;
-
-	case io.PcapLinkType.Ethernet:
-		representEthernetDetails(representation, protoRangeArray, p, size, 0, foldFlags);
-		break;
-
-	case io.PcapLinkType.Raw:
-		representRawDetails(representation, protoRangeArray, p, size, 0, foldFlags);
-		break;
-
-	default:
+	PacketLayoutFunc thin* layoutFunc = getPacketLayoutFunc(linkType);
+	if (!layoutFunc) {
 		representUnsupportedLinkType(representation, linkType);
+		representation.addBreak();
+		representation.m_lineAttr.m_backColor = ui.ColorFlags.Undefined;
+		representation.addBin(p, size);
+		return;
 	}
 
-	representation.addBreak();
-	representRawPacketData(representation, protoRangeArray, p, size);
+	representPacketLayout(representation, layoutFunc, p, size, foldFlags);
+}
+
+PacketLayoutFunc thin* getPacketLayoutFunc(io.PcapLinkType linkType) {
+	switch (linkType) {
+	case io.PcapLinkType.Loopback:
+		return io.layoutLoopback;
+
+	case io.PcapLinkType.Ethernet:
+		return io.layoutEthernet;
+
+	case io.PcapLinkType.Raw:
+		return io.layoutRawIp;
+
+	default:
+		return null;
+	}
 }
 
 void representUnsupportedLinkType(
@@ -172,74 +159,26 @@ void representUnsupportedLinkType(
 	representation.addHyperText($"Unsupported link type: \e[34m%1"(typeof(io.PcapLinkType).getValueString(&linkType)));
 }
 
-void representRawPacketData(
+void representPacketLayoutDigest(
 	log.Representation* representation,
-	std.Array const* protoRangeArray,
-	void const* p,
-	size_t size
-) {
-	representation.m_lineAttr.m_textColor = ui.StdColor.Black;
-	representation.m_lineAttr.m_backColor = ui.ColorFlags.Undefined;
-	representation.addBin(NetSnifferLogPartCode.RawPacket, p, size);
-
-	ui.TextAttr attr;
-	attr.m_backColor = ui.ColorFlags.Undefined;
-	attr.m_textColor = ui.ColorFlags.Undefined;
-
-	size_t protoCount = protoRangeArray.m_count;
-	for (size_t i = 0; i < protoCount; i++) {
-		ProtoRange range = protoRangeArray[i];
-		attr.m_backColor = range.m_color;
-		representation.retroColorize(range.m_offset - size, range.m_size, attr);
-	}
-}
-
-void representPayload(
-	log.Representation* representation,
-	std.Array* protoRangeArray,
-	string_t name,
-	void const* p,
-	size_t size,
-	size_t baseOffset,
-	uint_t foldFlags,
-	uint_t payloadFoldFlag,
-	uint_t color
-) {
-	representation.m_lineAttr.m_backColor = color;
-
-	ProtoRange range = { baseOffset, size, color };
-	protoRangeArray.append(range);
-
-	if (foldFlags & payloadFoldFlag) {
-		representation.addHyperText(
-			$"[\e^-%1\e[34m-\e[m] \e[1m%2\e[m Payload"(
-			payloadFoldFlag,
-			name
-		));
-
-		representation.m_lineAttr.m_backColor = color;
-		representation.addBin(p, size);
-	} else {
-		representation.addHyperText(
-			$"[\e^+%1\e[34m+\e[m] \e[1m%2\e[m Payload (%3 bytes)"(
-			payloadFoldFlag,
-			name,
-			size
-		));
-	}
-}
-
-void representPayloadPreview(
-	log.Representation* representation,
+	PacketLayoutFunc* layoutFunc,
 	void const* p,
 	size_t size,
 	int payloadPreviewIconIdx = -1
 ) {
-	representation.m_lineAttr.m_iconIdx = payloadPreviewIconIdx;
-	representation.m_lineAttr.m_flags = log.LineAttrFlags.TileIcon;
-	representation.m_lineAttr.m_textColor = ui.StdColor.BrightBlack;
-	representation.m_lineAttr.m_backColor = ui.ColorFlags.Undefined;
-	representation.addBinPreview(p, size);
+	log.DynamicLayoutDigestRepresenter representer(representation);
+	representer.represent(layoutFunc~(, size), p, size,, payloadPreviewIconIdx);
+}
+
+void representPacketLayout(
+	log.Representation* representation,
+	PacketLayoutFunc* layoutFunc,
+	void const* p,
+	size_t size,
+	uint_t foldFlags
+) {
+	log.DynamicLayoutRepresenter representer(representation, foldFlags);
+	representer.represent(layoutFunc~(, size), p, size);
 }
 
 //..............................................................................

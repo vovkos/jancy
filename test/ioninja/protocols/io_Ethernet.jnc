@@ -3,6 +3,12 @@
 // Ethernet II / Ethernet IEEE 802.3 defitions
 //
 
+import "io_LayoutUtils.jnc"
+import "io_Llc.jnc"
+import "io_Arp.jnc"
+import "io_Ip.jnc"
+import "io_Ip6.jnc"
+
 namespace io {
 
 //! \addtogroup proto-ethernet
@@ -74,7 +80,7 @@ enum EthernetType: uint16_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct EthernetAddress {
-	[ displayName = "MAC" ]
+	[ name = "MAC" ]
 	uint8_t m_mac[6];
 
 	string_t getString() const {
@@ -96,10 +102,8 @@ bool errorcode EthernetAddress.parse(string_t s) {
 	if (s !~
 		"(?i)^\s*([0-9a-f]+):([0-9a-f]+):([0-9a-f]+):"
 		"([0-9a-f]+):([0-9a-f]+):([0-9a-f]+)"
-	) {
-		std.setError("invalid MAC");
-		return false;
-	}
+	)
+		return std.fail("invalid MAC");
 
 	m_mac[0] = strtoul($1,, 16);
 	m_mac[1] = strtoul($2,, 16);
@@ -113,24 +117,26 @@ bool errorcode EthernetAddress.parse(string_t s) {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "ETHERNET II",
-	formatDigestFunc = formatEthernetDigest
+	name = "ETHERNET II",
+	digestFormatFunc = formatEthernetDigest,
+	digest = log.Digest.Layer,
+	layerDigestFormatFunc = formatEthernetLayerDigest
 ]
 struct EthernetHdr {
 	[
-		displayName = "Destination",
+		name = "Destination",
 		stringify
 	]
 	EthernetAddress m_dstAddress;
 
 	[
-		displayName = "Source",
+		name = "Source",
 		stringify
 	]
 	EthernetAddress m_srcAddress;
 
 	[ 
-		displayName = "Type",
+		name = "Type",
 		formatSpec = "0x%04X"
 	]
 	bigendian EthernetType m_type;
@@ -139,23 +145,25 @@ struct EthernetHdr {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "ETHERNET IEEE 802.3",
-	formatDigestFunc = formatEthernetDigest
+	name = "ETHERNET IEEE 802.3",
+	digestFormatFunc = formatEthernetDigest,
+	digest = log.Digest.Layer,
+	layerDigestFormatFunc = formatEthernetLayerDigest
 ]
 struct EthernetHdr_ieee8023 {
 	[
-		displayName = "Destination",
+		name = "Destination",
 		stringify
 	]
 	EthernetAddress m_dstAddress;
 
 	[
-		displayName = "Source",
+		name = "Source",
 		stringify
 	]
 	EthernetAddress m_srcAddress;
 
-	[ displayName = "Length" ]
+	[ name = "Length" ]
 	bigendian uint16_t m_length;
 }
 
@@ -164,6 +172,88 @@ struct EthernetHdr_ieee8023 {
 string_t formatEthernetDigest(void const* p) {
 	EthernetHdr const* hdr = (EthernetHdr const*)p;
 	return $"%1 \u2192 %2"(hdr.m_srcAddress, hdr.m_dstAddress);
+}
+
+// the title of the packet in the log
+
+string_t formatEthernetLayerDigest(void const* p) {
+	EthernetHdr const* hdr = (EthernetHdr const*)p;
+	string_t addresses = $"\e[34m%1\e[m \u2192 \e[34m%2\e[m"(hdr.m_srcAddress, hdr.m_dstAddress);
+	return hdr.m_type <= EthernetType.Ieee8023 ?
+		$"%1 (\e[34m%2\e[m bytes)"(addresses, (uint16_t)hdr.m_type) :
+		$"%1 (type: \e[34m%2\e[m)"(addresses, typeof(EthernetType).getValueString(hdr.m_type, "0x%04X"));
+}
+
+//..............................................................................
+
+// Ethernet II or IEEE 802.3 (by the type/length field)
+
+void layoutEthernet(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	bool isIeee8023 =
+		layout.m_bufferSize - layout.m_size >= sizeof(EthernetHdr) &&
+		((EthernetHdr const*)getLayoutPos(layout)).m_type <= EthernetType.Ieee8023;
+
+	if (isIeee8023)
+		layoutIeee8023(layout, size);
+	else
+		layoutEthernetII(layout, size);
+}
+
+void layoutEthernetII(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+	EthernetType type;
+
+	dylayout (layout) {
+		[ @EthernetHdr, @LinkLayerAttr ]
+		dyfield EthernetHdr ethernetHdr;
+
+		type = ethernetHdr.m_type;
+	}
+
+	size_t payloadSize = getTailSize(layout, end);
+
+	switch (type) {
+	case EthernetType.Ip:
+		layoutIp(layout, payloadSize);
+		break;
+
+	case EthernetType.Ip6:
+		layoutIp6(layout, payloadSize);
+		break;
+
+	case EthernetType.Arp:
+		layoutArp(layout, payloadSize);
+		break;
+
+	default:
+		layoutPayload(layout, "ETHERNET payload", payloadSize);
+	}
+
+	layoutLinkLayerTrailer(layout, "ETHERNET trailer", getTailSize(layout, end));
+}
+
+void layoutIeee8023(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+	size_t length;
+
+	dylayout (layout) {
+		[ @EthernetHdr_ieee8023, @LinkLayerAttr ]
+		dyfield EthernetHdr_ieee8023 ieee8023Hdr;
+
+		length = ieee8023Hdr.m_length;
+	}
+
+	layoutLlc(layout, getClampedSize(layout, length, end));
+	layoutLinkLayerTrailer(layout, "ETHERNET trailer", getTailSize(layout, end));
 }
 
 //..............................................................................

@@ -16,6 +16,7 @@ import "log_ThroughputCalc.jnc"
 import "log_ChecksumCalc.jnc"
 import "std_Buffer.jnc"
 import "SerialLog/SerialLogRecordCode.jnc"
+import "doc_SerialDispatchImpl.jnc"
 
 //..............................................................................
 
@@ -28,7 +29,11 @@ class SerialPort {
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
-class SerialTapSession: doc.Session {
+class SerialTapSession:
+	doc.Session,
+	doc.SerialDispatchImpl<SerialTapSession> {
+	friend doc.SerialDispatchImpl;
+
 protected:
 	enum Defaults {
 		BaudRate     = 38400,
@@ -121,6 +126,12 @@ public:
 	override bool errorcode applyProperties();
 	override void restoreDefaultProperties();
 
+	override bool errorcode dispatch(
+		uint64_t code,
+		variant_t in,
+		variant_t* out
+	);
+
 protected:
 	void onPortComboEnter() {
 		try open();
@@ -140,13 +151,6 @@ protected:
 	void createUi();
 	void enumeratePorts();
 	void flipDteDce();
-
-	ui.ComboBox* createSerialSettingComboBox(
-		string_t labelText,
-		ui.EnumPropertyOption const* optionTable,
-		size_t optionCount,
-		function* onChanged()
-	);
 
 	bool errorcode configurePort(SerialPort* port);
 	void waitSerialEvents(SerialPort* port);
@@ -322,27 +326,10 @@ void SerialTapSession.createUi() {
 
 	m_pluginHost.m_propertyGrid.resizeNameColumnToContents();
 	m_pluginHost.m_informationGrid.resizeNameColumnToContents();
+	m_pluginHost.resizeFormToContents(ui.SizePolicy.Minimum);
 
 	enumeratePorts();
 	m_uiReactor.start();
-}
-
-ui.ComboBox* SerialTapSession.createSerialSettingComboBox(
-	string_t labelText,
-	ui.EnumPropertyOption const* optionTable,
-	size_t optionCount,
-	function* onChanged()
-) {
-	m_pluginHost.m_toolBar.addLabel(labelText);
-	ui.ComboBox* comboBox = m_pluginHost.m_toolBar.addComboBox();
-
-	for (size_t i = 0; i < optionCount; i++)
-		comboBox.addItem(optionTable[i].m_text, optionTable[i].m_value);
-
-	comboBox.adjustSizeToContents();
-	bindingof(comboBox.m_currentIndex) += onChanged;
-
-	return comboBox;
 }
 
 void SerialTapSession.enumeratePorts() {
@@ -406,10 +393,8 @@ bool errorcode SerialTapSession.open() {
 	m_dtePort.m_name = m_dtePortCombo.m_currentText;
 	m_dcePort.m_name = m_dcePortCombo.m_currentText;
 
-	if (strcmp(m_dtePort.m_name, m_dcePort.m_name) == 0) {
-		std.setError("DTE and DCE ports cannot be the same");
-		throw;
-	}
+	if (strcmp(m_dtePort.m_name, m_dcePort.m_name) == 0)
+		throw "DTE and DCE ports cannot be the same";
 
 	configurePort(m_dtePort);
 	configurePort(m_dcePort);
@@ -732,6 +717,80 @@ reactor SerialTapSession.m_uiReactor {
 	updateLineInfoValue(InfoId.Rts, m_dcePort.m_serialStatusLines & io.SerialStatusLines.Cts);
 	updateLineInfoValue(InfoId.Dsr, m_dtePort.m_serialStatusLines & io.SerialStatusLines.Dsr);
 	updateLineInfoValue(InfoId.Cts, m_dtePort.m_serialStatusLines & io.SerialStatusLines.Cts);
+}
+
+bool errorcode SerialTapSession.dispatch(
+	uint64_t code,
+	variant_t in,
+	variant_t* out
+) {
+	switch (code) {
+	case GenericSerialTapDispatchCode.GetBaudRate:
+	case GenericSerialTapDispatchCode.SetBaudRate:
+	case GenericSerialTapDispatchCode.GetDataBits:
+	case GenericSerialTapDispatchCode.SetDataBits:
+	case GenericSerialTapDispatchCode.GetParity:
+	case GenericSerialTapDispatchCode.SetParity:
+	case GenericSerialTapDispatchCode.GetStopBits:
+	case GenericSerialTapDispatchCode.SetStopBits:
+		return dispatchSerial(code, in, out);
+
+	case GenericSerialTapDispatchCode.GetDtr:
+		*out = (m_dcePort.m_serialStatusLines & io.SerialStatusLines.Dsr) != 0;
+		break;
+
+	case GenericSerialTapDispatchCode.GetRts:
+		*out = (m_dcePort.m_serialStatusLines & io.SerialStatusLines.Cts) != 0;
+		break;
+
+	case GenericSerialTapDispatchCode.GetStatusLines:
+		*out = m_dtePort.m_serialStatusLines;
+		break;
+
+	case GenericSerialTapDispatchCode.GetDtePortName:
+		*out = m_dtePortCombo.m_currentText;
+		break;
+
+	case GenericSerialTapDispatchCode.SetDtePortName:
+		m_dtePortCombo.m_editText = in;
+		break;
+
+	case GenericSerialTapDispatchCode.GetDcePortName:
+		*out = m_dcePortCombo.m_currentText;
+		break;
+
+	case GenericSerialTapDispatchCode.SetDcePortName:
+		m_dcePortCombo.m_editText = in;
+		break;
+
+	case GenericSerialTapDispatchCode.GetReadMode:
+		*out = m_readModeProp.m_value;
+		break;
+
+	case GenericSerialTapDispatchCode.SetReadMode:
+		m_readModeProp.m_value = in;
+		break;
+
+	case GenericSerialTapDispatchCode.GetReadInterval:
+		*out = m_readIntervalProp.m_value;
+		break;
+
+	case GenericSerialTapDispatchCode.SetReadInterval:
+		m_readIntervalProp.m_value = in;
+		break;
+
+	case GenericSerialTapDispatchCode.Open:
+		return open();
+
+	case GenericSerialTapDispatchCode.Close:
+		close();
+		break;
+
+	default:
+		return std.fail("unsupported dispatch code");
+	}
+
+	return true;
 }
 
 //..............................................................................

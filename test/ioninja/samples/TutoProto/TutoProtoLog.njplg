@@ -11,7 +11,9 @@ group       =
 guid        = 1e4a28b5-387e-4a3f-bb59-9e0bbdf21020
 small-icon  = images/plugin-16x16.png
 
-log-representer-func = representTutoProtoLog
+log-representer-func  = representTutoProtoLog
+log-detailizer-func   = detailizeTutoProtoLog
+log-detail-fold-flags = 0x7f  # details expanded by default
 
 [scripts]
 
@@ -21,4 +23,6 @@ TutoProto.jnc
 
 [records]
 
-81d6bd8b5d4587f0  # InBandCommand
+81d6bd8b5d4587f0  # Packet_0
+01d6bd8b5d4587f1  # Packet
+81d6bd8b5d4587f2  # PacketDetails

@@ -7,27 +7,28 @@ import "Decoder.jnc"
 
 //..............................................................................
 
-string_t const I2cTapFirmwareFileName = __DIR__ "/firmware/i2c.rpd";
+string_t const I2cTapFirmwareFileName = __DIR__ "/firmware/i2c-2.0.rpd";
 
 class I2cDecoder: Decoder {
 protected:
 	enum Code {
-		Padding         = 0xff,
-		BufferOverflow  = 0xaa,
-		Start           = 0,
-		StartDataHi,    // 1
-		DataHi,         // 2
-		DataLoAck,      // 3
-		DataLoNack,     // 4
-		DataLoAckStop,  // 5
-		DataLoNackStop, // 6
-		Stop,           // 7
+		BufferOverflow  = 0xff,
+		Padding         = 0,
+		Start,          // 1
+		StartDataHi,    // 2
+		DataHi,         // 3
+		DataLoAck,      // 4
+		DataLoNack,     // 5
+		DataLoAckStop,  // 6
+		DataLoNackStop, // 7
+		Stop,           // 8
 	}
 
 	enum State {
 		Idle,
 		Transaction,
 		DataHi,
+		Resync, // after buffer overflow or unexpected code: drop codes until start/high nibble/stop
 	}
 
 	enum AddressState {
@@ -60,6 +61,11 @@ protected:
 	static bool isAddress10Bit(uchar_t c) {
 		return (c & 0xf8) == 0xf0;
 	}
+
+	static bool isExpectedCode(
+		uchar_t code,
+		State state
+	);
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -80,7 +86,7 @@ void I2cDecoder.decode(
 	void const thin* p0,
 	size_t size
 ) {
-	static uint64_t dataRecordCodeTable[2][2] = {
+	static uint64_t recordCodeTable[2][2] = {
 		{ I2cSpiTapLogRecordCode.I2cTxNack, log.StdRecordCode.Tx, },
 		{ I2cSpiTapLogRecordCode.I2cRxNack, log.StdRecordCode.Rx, },
 	}
@@ -99,37 +105,71 @@ void I2cDecoder.decode(
 			continue;
 
 		case Code.BufferOverflow:
+			if (data > m_buffer.m_p) { // flush
+				m_logWriter.write(timestamp, recordCodeTable[m_isRead][m_ack], m_buffer.m_p, data - (uchar_t*)m_buffer.m_p);
+				data = m_buffer.m_p;
+			}
+
+			if (m_state == State.DataHi)
+				m_logWriter.write(timestamp, I2cSpiTapLogRecordCode.IncompleteByte);
+
 			m_logWriter.write(timestamp, I2cSpiTapLogRecordCode.FpgaBufferOverflow);
+			m_addressState = AddressState.Idle;
+			m_state = State.Resync;
 			continue;
 		}
 
 		uchar_t code = (c & 0xf0) >> 4;
+		if (m_state == State.Resync) { // drop everything but start/high nibble/stop
+			switch (code) {
+			case Code.Start:
+			case Code.StartDataHi:
+			case Code.DataHi:
+			case Code.Stop:
+				m_state = State.Transaction;
+				break;
+
+			default:
+				continue;
+			}
+		} else if (!isExpectedCode(code, m_state)) {
+			if (data > m_buffer.m_p) { // flush
+				m_logWriter.write(timestamp, recordCodeTable[m_isRead][m_ack], m_buffer.m_p, data - (uchar_t*)m_buffer.m_p);
+				data = m_buffer.m_p;
+			}
+
+			writeLogUnexpectedCode(timestamp, code, m_state);
+			m_addressState = AddressState.Idle;
+			m_state = State.Resync;
+			continue;
+		}
+
 		switch (code) {
 		case Code.Start:
-			size = data - (uchar_t*)m_buffer.m_p;
-			if (size)
-				m_logWriter.write(timestamp, dataRecordCodeTable[m_isRead][m_ack], m_buffer.m_p, size);
+			if (data > m_buffer.m_p) { // flush
+				m_logWriter.write(timestamp, recordCodeTable[m_isRead][m_ack], m_buffer.m_p, data - (uchar_t*)m_buffer.m_p);
+				data = m_buffer.m_p;
+			}
 
 			uint_t bitCount = c & 0x0f;
 			if (bitCount) {
 				*m_bitCount = bitCount;
-				m_logWriter.write(timestamp, I2cSpiTapLogRecordCode.IncompleteByte, m_bitCount, sizeof(uint_t));
+				m_logWriter.write(timestamp, I2cSpiTapLogRecordCode.IncompleteByteEx, m_bitCount, sizeof(uint_t));
 			}
 
 			m_logWriter.write(timestamp, I2cSpiTapLogRecordCode.I2cStart);
-			data = m_buffer.m_p;
 			m_addressState = AddressState.PreAddress;
 			m_state = State.Transaction;
 			break;
 
 		case Code.StartDataHi:
-			size = data - (uchar_t*)m_buffer.m_p;
-			if (size)
-				m_logWriter.write(timestamp, dataRecordCodeTable[m_isRead][m_ack], m_buffer.m_p, size);
+			if (data > m_buffer.m_p) { // flush
+				m_logWriter.write(timestamp, recordCodeTable[m_isRead][m_ack], m_buffer.m_p, data - (uchar_t*)m_buffer.m_p);
+				data = m_buffer.m_p;
+			}
 
 			m_logWriter.write(timestamp, I2cSpiTapLogRecordCode.I2cStart);
 			m_data = c << 4;
-			data = m_buffer.m_p;
 			m_addressState = AddressState.PreAddress;
 			m_state = State.DataHi;
 			break;
@@ -143,18 +183,7 @@ void I2cDecoder.decode(
 		case Code.DataLoNack:
 		case Code.DataLoAckStop:
 		case Code.DataLoNackStop:
-			if (m_state != State.DataHi) {
-				size = data - (uchar_t*)m_buffer.m_p;
-				if (size) {
-					m_logWriter.write(timestamp, dataRecordCodeTable[m_isRead][m_ack], m_buffer.m_p, size);
-					data = m_buffer.m_p;
-				}
-
-				writeLogUnexpectedCode(timestamp, code, m_state);
-				m_addressState = AddressState.Idle;
-			}
-
-			bool ack = code & 1;
+			bool ack = !(code & 1); // ack codes are even
 			bool stop = code >= Code.DataLoAckStop;
 
 			m_data |= (c & 0x0f);
@@ -184,9 +213,8 @@ void I2cDecoder.decode(
 				if (data < lastData && ack == m_ack) {
 					*data++ = m_data;
 				} else {
-					size = data - (uchar_t*)m_buffer.m_p;
-					if (size) {
-						m_logWriter.write(timestamp, dataRecordCodeTable[m_isRead][m_ack], m_buffer.m_p, size);
+					if (data > m_buffer.m_p) { // flush
+						m_logWriter.write(timestamp, recordCodeTable[m_isRead][m_ack], m_buffer.m_p, data - (uchar_t*)m_buffer.m_p);
 						data = m_buffer.m_p;
 					}
 
@@ -198,9 +226,8 @@ void I2cDecoder.decode(
 			if (!stop) {
 				m_state = State.Transaction;
 			} else {
-				size = data - (uchar_t*)m_buffer.m_p;
-				if (size) {
-					m_logWriter.write(timestamp, dataRecordCodeTable[m_isRead][m_ack], m_buffer.m_p, size);
+				if (data > m_buffer.m_p) { // flush
+					m_logWriter.write(timestamp, recordCodeTable[m_isRead][m_ack], m_buffer.m_p, data - (uchar_t*)m_buffer.m_p);
 					data = m_buffer.m_p;
 				}
 
@@ -211,16 +238,15 @@ void I2cDecoder.decode(
 			break;
 
 		case Code.Stop:
-			size = data - (uchar_t*)m_buffer.m_p;
-			if (size) {
-				m_logWriter.write(timestamp, dataRecordCodeTable[m_isRead][m_ack], m_buffer.m_p, size);
+			if (data > m_buffer.m_p) { // flush
+				m_logWriter.write(timestamp, recordCodeTable[m_isRead][m_ack], m_buffer.m_p, data - (uchar_t*)m_buffer.m_p);
 				data = m_buffer.m_p;
 			}
 
 			uint_t bitCount = c & 0x0f;
 			if (bitCount) {
 				*m_bitCount = bitCount;
-				m_logWriter.write(timestamp, I2cSpiTapLogRecordCode.IncompleteByte, m_bitCount, sizeof(uint_t));
+				m_logWriter.write(timestamp, I2cSpiTapLogRecordCode.IncompleteByteEx, m_bitCount, sizeof(uint_t));
 				m_logWriter.write(timestamp, I2cSpiTapLogRecordCode.I2cStop);
 			} else {
 				m_logWriter.write(
@@ -236,9 +262,30 @@ void I2cDecoder.decode(
 		}
 	}
 
-	size = data - (uchar_t*)m_buffer.m_p;
-	if (size)
-		m_logWriter.write(timestamp, dataRecordCodeTable[m_isRead][m_ack], m_buffer.m_p, size);
+	if (data > m_buffer.m_p) // flush
+		m_logWriter.write(timestamp, recordCodeTable[m_isRead][m_ack], m_buffer.m_p, data - (uchar_t*)m_buffer.m_p);
+}
+
+bool I2cDecoder.isExpectedCode(
+	uchar_t code,
+	State state
+) {
+	switch (code) {
+	case Code.Start:
+	case Code.StartDataHi:
+	case Code.DataHi:
+	case Code.Stop:
+		return true;
+
+	case Code.DataLoAck:
+	case Code.DataLoNack:
+	case Code.DataLoAckStop:
+	case Code.DataLoNackStop:
+		return state == State.DataHi;
+
+	default:
+		return false;
+	}
 }
 
 //..............................................................................

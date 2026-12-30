@@ -3,6 +3,8 @@
 // IGMP (Internet group management protocol) defitions
 //
 
+import "io_LayoutUtils.jnc"
+
 namespace io {
 
 //! \addtogroup proto-igmp
@@ -21,27 +23,28 @@ enum IgmpType: uint8_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "IGMP",
-	formatDigestFunc = formatIgmpDigest
+	name = "IGMP",
+	digestFormatFunc = formatIgmpDigest,
+	digest = log.Digest.Layer
 ]
 struct IgmpHdr {
 	[
-		displayName = "Type",
+		name = "Type",
 		formatSpec = "0x%02X"
 	]
 	IgmpType m_type;
 
-	[ displayName = "Max resp time" ]
+	[ name = "Max resp time" ]
 	uint8_t m_maxRespTime;
 
 	[
-		displayName = "Checksum",
+		name = "Checksum",
 		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_checksum;
 
 	[
-		displayName = "Group address",
+		name = "Group address",
 		stringify
 	]
 	io.Address_ip4 m_groupAddress;
@@ -52,6 +55,22 @@ struct IgmpHdr {
 string_t formatIgmpDigest(void const* p) {
 	IgmpHdr const* hdr = (IgmpHdr const*)p;
 	return typeof(IgmpType).getValueName(&hdr.m_type);
+}
+
+//..............................................................................
+
+void layoutIgmp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+
+	dylayout (layout) {
+		[ @IgmpHdr, @TransportLayerAttr ]
+		dyfield IgmpHdr igmpHdr;
+	}
+
+	layoutPayload(layout, "IGMP payload", getTailSize(layout, end));
 }
 
 //..............................................................................

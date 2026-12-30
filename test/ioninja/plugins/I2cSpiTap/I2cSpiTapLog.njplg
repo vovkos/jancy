@@ -28,7 +28,7 @@ I2cSpiTapLogRecordCode.jnc
 01d487bb6423b802  # CaptureStopped
 01d487bb6423b803  # CaptureError
 01d487bb6423b804  # UnexpectedCode
-01d487bb6423b805  # IncompleteByte
+01d487bb6423b805  # IncompleteByteEx
 01d487bb6423b806  # FpgaBufferOverflow
 01d487bb6423b81c  # CypressBufferCleared
 01d487bb6423b80f  # I2cStart
@@ -40,3 +40,5 @@ I2cSpiTapLogRecordCode.jnc
 01d487bb6423b815  # I2cRxNack
 01d487bb6423b816  # SpiStart
 01d487bb6423b817  # SpiStop
+01d487bb6423b81f  # SpiCsChanged
+01d487bb6423b820  # IncompleteByte

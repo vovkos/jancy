@@ -15,17 +15,21 @@ namespace iox {
 
 enum FpgaUploaderState {
 	Idle,
-	QueryingVersion, // remote: queryVersion()
-	CheckingVersion, // remote: is the firmware up-to-date?
+
+	// remote checks (over SSH/over RDV)
+
+	QueryingHwcVersion, // queryVersion(): ioninja-hwc first...
+	QueryingRpdVersion, // ... then firmware version
+	CheckingIfUpToDate, // update(): is the firmware up-to-date?
 
 	// from here on, the firmware is being updated
 
-	Preparing,       // local: pre-erase status check
-	Sending,         // remote: sending the file to ioninja-hwc
+	Preparing,          // local: pre-erase status check
+	Sending,            // remote: sending the file to ioninja-hwc
 	Erasing,
 	Writing,
 	Loading,
-	Verifying,       // remote: did the new firmware boot?
+	Verifying,          // remote: did the new firmware boot?
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -41,8 +45,9 @@ public:
 
 	static string_t const m_stateStringTable[] = {
 		"Idle",
+		"Querying ioninja-hwc version...",
 		"Querying firmware version...",
-		"Checking firmware version...",
+		"Checking if firmware version up-to-date...",
 		"Preparing...",
 		"Sending firmware file...",
 		"Erasing flash memory...",

@@ -3,6 +3,8 @@
 // ICMP (Internet control message protocol) packets
 //
 
+import "io_LayoutUtils.jnc"
+
 namespace io {
 
 //! \addtogroup proto-icmp
@@ -32,26 +34,27 @@ enum IcmpType: uint8_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "ICMP",
-	formatDigestFunc = formatIcmpDigest
+	name = "ICMP",
+	digestFormatFunc = formatIcmpDigest,
+	digest = log.Digest.Layer
 ]
 struct IcmpHdr {
-	[ displayName = "Type" ]
+	[ name = "Type" ]
 	IcmpType m_type;
 
-	[ displayName = "Code" ]
+	[ name = "Code" ]
 	uint8_t m_code;
 
 	[
-		displayName = "Checksum",
+		name = "Checksum",
 		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_checksum;
 
-	[ displayName = "Identifier" ]
+	[ name = "Identifier" ]
 	bigendian uint16_t m_id;
 
-	[ displayName = "Sequence number" ]
+	[ name = "Sequence number" ]
 	bigendian uint16_t m_seqNumber;
 }
 
@@ -60,6 +63,44 @@ struct IcmpHdr {
 string_t formatIcmpDigest(void const* p) {
 	IcmpHdr const* hdr = (IcmpHdr const*)p;
 	return typeof(IcmpType).getValueName(&hdr.m_type);
+}
+
+//..............................................................................
+
+struct IcmpActions {
+	[ @UpdateChecksumAttr ]
+	void updateChecksum() {
+		IcmpHdr* icmpHdr = getIcmpHdr();
+		icmpHdr.m_checksum = 0;
+		icmpHdr.m_checksum = adjustIpChecksum(calcChecksum16(icmpHdr, dynamic sizeof(icmpHdr)));
+	}
+
+protected:
+	IcmpHdr* getIcmpHdr() {
+		return (IcmpHdr*)this - 1;
+	}
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+void layoutIcmp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+
+	dylayout (layout) {
+		[ @IcmpHdr, @TransportLayerAttr ]
+		dyfield icmp {
+			[ ungroup ]
+			dyfield IcmpHdr icmpHdr;
+
+			[ ungroup ]
+			dyfield IcmpActions actions;
+		}
+	}
+
+	layoutPayload(layout, "ICMP payload", getTailSize(layout, end));
 }
 
 //..............................................................................

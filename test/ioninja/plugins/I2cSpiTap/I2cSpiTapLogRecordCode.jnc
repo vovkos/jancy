@@ -16,7 +16,8 @@ enum I2cSpiTapLogRecordCode: uint64_t {
 	CaptureStopped            = 0x01d487bb6423b802,
 	CaptureError              = 0x01d487bb6423b803,
 	UnexpectedCode            = 0x01d487bb6423b804,
-	IncompleteByte            = 0x01d487bb6423b805,
+	IncompleteByteEx          = 0x01d487bb6423b805, // with bitcount
+	IncompleteByte            = 0x01d487bb6423b820, // no bitcount
 	FpgaBufferOverflow        = 0x01d487bb6423b806,
 	CypressBufferCleared      = 0x01d487bb6423b81c,
 
@@ -30,11 +31,18 @@ enum I2cSpiTapLogRecordCode: uint64_t {
 
 	SpiStart                  = 0x01d487bb6423b816,
 	SpiStop                   = 0x01d487bb6423b817,
+	SpiCsChanged              = 0x01d487bb6423b81f,
+	SpiWaitingForCs           = 0x01d487bb6423b822,
 }
 
 enum I2cSpiTapLogPartCode: uint64_t {
 	I2cStartBegin = I2cSpiTapLogRecordCode.I2cStart | log.PartCodeFlags.MergeableForward,
 	I2cStartEnd   = I2cSpiTapLogRecordCode.I2cStart | log.PartCodeFlags.MergeableBackward,
+}
+
+struct SpiCsChangedParams {
+	uint8_t m_cs;
+	uint8_t m_mask;
 }
 
 //..............................................................................

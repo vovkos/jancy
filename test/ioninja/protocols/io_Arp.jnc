@@ -3,7 +3,9 @@
 // ARP (address resolution protocol) defitions
 //
 
-import "io_Ethernet.jnc"
+import "io_base.jncx"
+import "io_SocketAddress.jnc"
+import "io_LayoutUtils.jnc"
 
 namespace io {
 
@@ -29,26 +31,28 @@ enum ArpOpcode: uint16_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "ARP",
-	formatDigestFunc = formatArpDigest
+	name = "ARP",
+	digestFormatFunc = formatArpDigest,
+	digest = log.Digest.Layer,
+	layerDigestFormatFunc = formatArpLayerDigest
 ]
 struct ArpHdr {
-	[ displayName = "Hardware type" ]
+	[ name = "Hardware type" ]
 	bigendian ArpHardwareType m_hardwareType;
 
 	[
-		displayName = "Protocol type",
+		name = "Protocol type",
 		formatSpec = "0x%04X"
 	]
 	bigendian EthernetType m_protocolType;
 
-	[ displayName = "Hardware size" ]
+	[ name = "Hardware size" ]
 	uint8_t m_hardwareLength;
 
-	[ displayName = "Protocol size" ]
+	[ name = "Protocol size" ]
 	uint8_t m_protocolLength;
 
-	[ displayName = "Opcode" ]
+	[ name = "Opcode" ]
 	bigendian ArpOpcode m_opcode;
 }
 
@@ -57,6 +61,157 @@ struct ArpHdr {
 string_t formatArpDigest(void const* p) {
 	ArpHdr const* hdr = (ArpHdr const*)p;
 	return typeof(ArpOpcode).getValueName(hdr.m_opcode);
+}
+
+// the title of the packet in the log
+
+string_t formatArpLayerDigest(void const* p) {
+	ArpHdr const* hdr = (ArpHdr const*)p;
+	if (dynamic sizeof(hdr) < sizeof(ArpHdr) + 2 * (hdr.m_hardwareLength + hdr.m_protocolLength))
+		return typeof(ArpOpcode).getValueName(hdr.m_opcode);
+
+	switch (hdr.m_opcode) {
+	case ArpOpcode.Request:
+		return $"\e[34m%1\e[m \u2192 request: who-has \e[34m%2\e[m"(
+			getArpProtocolAddressString(hdr, 0),
+			getArpProtocolAddressString(hdr, 1)
+		);
+
+	case ArpOpcode.Reply:
+		return $"\e[34m%1\e[m \u2192 \e[34m%2\e[m reply: \e[34m%3\e[m"(
+			getArpProtocolAddressString(hdr, 0),
+			getArpProtocolAddressString(hdr, 1),
+			getArpHardwareAddressString(hdr, 0)
+		);
+
+	case ArpOpcode.RequestReverse:
+		return $"\e[34m%1\e[m \u2192 request reverse: who-has \e[34m%2\e[m"(
+			getArpProtocolAddressString(hdr, 0),
+			getArpHardwareAddressString(hdr, 1)
+		);
+
+	case ArpOpcode.ReplyReverese:
+		return $"\e[34m%1\e[m \u2192 \e[34m%2\e[m reply reverse: \e[34m%3\e[m"(
+			getArpHardwareAddressString(hdr, 0),
+			getArpProtocolAddressString(hdr, 1),
+			getArpProtocolAddressString(hdr, 0)
+		);
+
+	default:
+		return typeof(ArpOpcode).getValueString(hdr.m_opcode);
+	}
+}
+
+string_t getArpHardwareAddressString(
+	ArpHdr const* hdr,
+	size_t index
+) {
+	void const* p = hdr + 1;
+	p += index * (hdr.m_hardwareLength + hdr.m_protocolLength);
+
+	switch (hdr.m_hardwareType) {
+	case ArpHardwareType.Ethernet:
+		return hdr.m_hardwareLength >= 6 ? formatEthernetAddress(p) : "[INCOMPLETE-MAC]";
+
+	default:
+		return "[UNKNOWN-HARDWARE]";
+	}
+}
+
+string_t getArpProtocolAddressString(
+	ArpHdr const* hdr,
+	size_t index
+) {
+	void const* p = hdr + 1;
+	p += index * (hdr.m_hardwareLength + hdr.m_protocolLength) + hdr.m_hardwareLength;
+
+	switch (hdr.m_protocolType) {
+	case EthernetType.Ip:
+		return hdr.m_protocolLength >= sizeof(Address_ip4) ? ((Address_ip4 const*)p).getString() : "[INCOMPLETE-IPv4]";
+
+	case EthernetType.Ip6:
+		return hdr.m_protocolLength >= sizeof(Address_ip6) ? ((Address_ip6 const*)p).getString() : "[INCOMPLETE-IPv6]";
+
+	default:
+		return "[UNKNOWN-PROTOCOL]";
+	}
+}
+
+//..............................................................................
+
+void layoutArp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	dylayout (layout) {
+		[ @ArpHdr, @NetworkLayerAttr ]
+		dyfield arp {
+			[ ungroup ]
+			dyfield ArpHdr arpHdr;
+
+			for (size_t i = 0; i < 2; i++) {
+				string_t prefix = i ? "Target" : "Sender";
+				layoutArpHardwareAddress(layout, arpHdr, $"%1 hardware address"(prefix));
+				layoutArpProtocolAddress(layout, arpHdr, $"%1 protocol address"(prefix));
+			}
+		}
+	}
+}
+
+void layoutArpHardwareAddress(
+	jnc.DynamicLayout* layout,
+	ArpHdr const* hdr,
+	string_t name
+) {
+	size_t length = hdr.m_hardwareLength;
+	if (!length)
+		return;
+
+	dylayout (layout) {
+		if (hdr.m_hardwareType == ArpHardwareType.Ethernet && length == sizeof(EthernetAddress))
+			[
+				name = name,
+				stringify
+			]
+			dyfield EthernetAddress address;
+		else
+			[
+				name = name,
+				binary
+			]
+			dyfield char address[length];
+	}
+}
+
+void layoutArpProtocolAddress(
+	jnc.DynamicLayout* layout,
+	ArpHdr const* hdr,
+	string_t name
+) {
+	size_t length = hdr.m_protocolLength;
+	if (!length)
+		return;
+
+	dylayout (layout) {
+		if (hdr.m_protocolType == EthernetType.Ip && length == sizeof(Address_ip4))
+			[
+				name = name,
+				stringify
+			]
+			dyfield Address_ip4 address;
+		else if (hdr.m_protocolType == EthernetType.Ip6 && length == sizeof(Address_ip6))
+			[
+				name = name,
+				stringify
+			]
+			dyfield Address_ip6 address;
+		else
+			[
+				name = name,
+				binary
+			]
+			dyfield char address[length];
+	}
 }
 
 //..............................................................................

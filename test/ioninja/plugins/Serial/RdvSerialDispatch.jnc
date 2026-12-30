@@ -1,0 +1,13 @@
+//..............................................................................
+//
+// Serial over Rendezvous session dispatch interface for IAS
+//
+
+import "ias_SerialDispatchBase.jnc"
+import "ias_RdvDispatchBase.jnc"
+
+//..............................................................................
+
+typedef ias.RdvDispatchBase<ias.SerialDispatchBase<ias.PluginDispatch> > RdvSerialDispatch;
+
+//..............................................................................

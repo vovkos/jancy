@@ -9,9 +9,9 @@ import "io_NetworkAdapter.jnc"
 import "io_Mdns.jnc"
 import "doc_PluginHost.jnc"
 import "sys_Timer.jnc"
-import "std_Array.jnc"
 import "std_Buffer.jnc"
 import "std_HashTable.jnc"
+import "stdt_Array.jnc"
 
 namespace iox {
 
@@ -36,7 +36,7 @@ public:
 		string_t m_hostName;     // SRV target
 		uint16_t m_port;         // SRV port
 		io.SocketAddress m_address; // the responder (reachable via this adapter); port = m_port
-		std.Array m_txtArray;    // string_t entries
+		stdt.Array<string_t> m_txtArray;
 		size_t m_socketIndex;    // the adapter query socket it arrived on
 
 		// keys are case-insensitive; returns null if not found
@@ -55,7 +55,7 @@ protected:
 
 protected:
 	doc.PluginHost* m_pluginHost;
-	std.Array m_socketArray;
+	stdt.Array<QuerySocket*> m_socketArray;
 	std.StringHashTable m_serviceSet; // instance name + address -> true
 	std.StringHashTableIgnoreCase m_queryNameMap; // service name -> as queried
 	sys.Timer m_timer;
@@ -169,10 +169,8 @@ bool errorcode MdnsBrowser.query(
 	Service const* responder,
 	uint_t timeout
 ) {
-	if (!m_isBrowsing || responder.m_socketIndex >= m_socketArray.m_count) {
-		std.setError("mDNS browsing session is not active");
-		return false;
-	}
+	if (!m_isBrowsing || responder.m_socketIndex >= m_socketArray.m_count)
+		return std.fail("mDNS browsing session is not active");
 
 	io.MdnsQueryBuilder queryBuilder;
 	queryBuilder.addQuestion(serviceName, io.DnsType.PTR);
@@ -295,13 +293,13 @@ void MdnsBrowser.processReply(
 	void const* p,
 	size_t size
 ) {
-	io.MdnsRecordCollector* collector = new io.MdnsRecordCollector;
+	io.DnsRecordCollector* collector = new io.DnsRecordCollector;
 	io.collectMdnsRecords(collector, p, size); // a malformed tail is ignored
 
-	std.Array const* recordArray = collector.m_recordArray;
+	stdt.Array<io.DnsRecord const*> const* recordArray = collector.m_recordArray;
 	for (size_t i = 0; i < recordArray.m_count; i++) {
-		io.MdnsRecord const* ptr = recordArray.m_p[i];
-		if (ptr.m_section == io.MdnsRecordSection.Question || ptr.m_type != io.DnsType.PTR)
+		io.DnsRecord const* ptr = recordArray.m_p[i];
+		if (ptr.m_section == io.DnsRecordSection.Question || ptr.m_type != io.DnsType.PTR)
 			continue;
 
 		string_t serviceName = m_queryNameMap[ptr.m_name];
@@ -315,8 +313,8 @@ void MdnsBrowser.processReply(
 		service.m_socketIndex = socketIndex;
 
 		for (size_t j = 0; j < recordArray.m_count; j++) {
-			io.MdnsRecord const* record = recordArray.m_p[j];
-			if (record.m_section == io.MdnsRecordSection.Question ||
+			io.DnsRecord const* record = recordArray.m_p[j];
+			if (record.m_section == io.DnsRecordSection.Question ||
 				stricmp(record.m_name, service.m_instanceName) != 0)
 				continue;
 

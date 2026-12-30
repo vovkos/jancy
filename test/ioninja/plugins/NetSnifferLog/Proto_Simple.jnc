@@ -27,7 +27,7 @@ void representSimpleProtoDigestNoPayload(
 		return;
 	}
 
-	string_t digest = log.getStructDigest(type, p);
+	string_t digest = log.getDigest(type, p, type.m_size);
 
 	representation.addHyperText(
 		$"\e[1m%1 \e[10;34m%2\e[m \u2192 \e[34m%3%4%5"(
@@ -61,64 +61,11 @@ void representSimpleProtoDigest(
 
 	size_t typeSize = type.m_size;
 	if (size > typeSize)
-		representPayloadPreview(
+		log.representPayloadPreview(
 			representation,
 			p + typeSize,
 			size - typeSize,
 			payloadPreviewIconIdx
-		);
-}
-
-void representSimpleProtoDetails(
-	log.Representation* representation,
-	std.Array* protoRangeArray,
-	jnc.StructType* type,
-	string_t name = null,
-	void const* p,
-	size_t size,
-	size_t baseOffset,
-	uint_t foldFlags,
-	uint_t headerFoldFlag,
-	uint_t headerColor,
-	uint_t payloadFoldFlag = 0,
-	uint_t payloadColor = ui.ColorFlags.Undefined
-) {
-	if (!name)
-		name = log.getDisplayName(type);
-
-	representation.m_lineAttr.m_backColor = headerColor;
-
-	size_t typeSize = type.m_size;
-	if (size < typeSize) {
-		representation.addHyperText($"\e[1m%1\e[m [INCOMPLETE]"(name));
-		return;
-	}
-
-	log.representStruct(
-		representation,
-		type,
-		name,
-		NetSnifferLogPartCode.RawPacket,
-		p,
-		baseOffset,
-		foldFlags,
-		headerFoldFlag
-	);
-
-	ProtoRange range = { baseOffset, typeSize, headerColor }
-	protoRangeArray.append(range);
-
-	if (size > typeSize)
-		representPayload(
-			representation,
-			protoRangeArray,
-			name,
-			p + typeSize,
-			size - typeSize,
-			baseOffset + typeSize,
-			foldFlags,
-			payloadFoldFlag,
-			payloadColor
 		);
 }
 

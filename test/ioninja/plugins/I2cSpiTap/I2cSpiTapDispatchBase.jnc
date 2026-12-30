@@ -1,0 +1,77 @@
+//..............................................................................
+//
+// I2C/SPI Tap settings dispatch interface (shared by all I2C/SPI Tap plugins)
+//
+
+import "ias_PluginDispatch.jnc"
+import "I2cSpiTapDispatchCodeBase.jnc"
+
+//..............................................................................
+
+enum I2cSpiTapProtocol { // mirrors I2cSpiTapHwcUi.Protocol
+	Spi,
+	I2c,
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// mixed into the dispatch base chain, e.g. I2cSpiTapDispatchBase<ias.PluginDispatch>
+// settings take effect on the next capture
+
+class I2cSpiTapDispatchBase<B>: B {
+	property m_protocol {
+		I2cSpiTapProtocol get() {
+			return dispatchGet(I2cSpiTapDispatchCodeBase.GetProtocol);
+		}
+
+		void set(I2cSpiTapProtocol value) {
+			dispatch(I2cSpiTapDispatchCodeBase.SetProtocol, value);
+		}
+	}
+
+	property m_spiMode { // 0..3
+		uint_t get() {
+			return dispatchGet(I2cSpiTapDispatchCodeBase.GetSpiMode);
+		}
+
+		void set(uint_t value) {
+			dispatch(I2cSpiTapDispatchCodeBase.SetSpiMode, value);
+		}
+	}
+
+	property m_spiDataBits { // 4, 8, 12, 16
+		uint_t get() {
+			return dispatchGet(I2cSpiTapDispatchCodeBase.GetSpiDataBits);
+		}
+
+		void set(uint_t value) {
+			dispatch(I2cSpiTapDispatchCodeBase.SetSpiDataBits, value);
+		}
+	}
+
+	property m_isSpiBigEndian {
+		bool get() {
+			return dispatchGet(I2cSpiTapDispatchCodeBase.GetSpiBigEndian);
+		}
+
+		void set(bool value) {
+			dispatch(I2cSpiTapDispatchCodeBase.SetSpiBigEndian, value);
+		}
+	}
+
+	property m_isSpiMosiMisoFlipped {
+		bool get() {
+			return dispatchGet(I2cSpiTapDispatchCodeBase.GetSpiFlipMosiMiso);
+		}
+
+		void set(bool value) {
+			dispatch(I2cSpiTapDispatchCodeBase.SetSpiFlipMosiMiso, value);
+		}
+	}
+
+	construct(intptr handle) {
+		basetype.construct(handle);
+	}
+}
+
+//..............................................................................

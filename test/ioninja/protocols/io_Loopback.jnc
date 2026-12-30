@@ -3,6 +3,10 @@
 // Pcap BSD-style loopback defitions
 //
 
+import "io_LayoutUtils.jnc"
+import "io_Ip.jnc"
+import "io_Ip6.jnc"
+
 namespace io {
 
 //! \addtogroup proto-loopback
@@ -18,11 +22,55 @@ enum LoopbackProtocolFamily: uint32_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "LOOPBACK",
+	name = "LOOPBACK",
+	digest = log.Digest.Layer,
+	layerDigestFormatFunc = formatLoopbackLayerDigest
 ]
 struct LoopbackHdr {
-	[ displayName = "Protocol family" ]
+	[ name = "Protocol family" ]
 	LoopbackProtocolFamily m_protocolFamily;
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// the title of the packet in the log
+
+string_t formatLoopbackLayerDigest(void const* p) {
+	return $"family: \e[34m%1\e[m"(typeof(LoopbackProtocolFamily).getValueString(((LoopbackHdr const*)p).m_protocolFamily, "0x%X"));
+}
+
+//..............................................................................
+
+void layoutLoopback(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+	LoopbackProtocolFamily family;
+
+	dylayout (layout) {
+		[ @LoopbackHdr, @LinkLayerAttr ]
+		dyfield LoopbackHdr loopbackHdr;
+
+		family = loopbackHdr.m_protocolFamily;
+	}
+
+	size_t payloadSize = getTailSize(layout, end);
+
+	switch (family) {
+	case LoopbackProtocolFamily.Ip:
+		layoutIp(layout, payloadSize);
+		break;
+
+	case LoopbackProtocolFamily.Ip6:
+		layoutIp6(layout, payloadSize);
+		break;
+
+	default:
+		layoutPayload(layout, "LOOPBACK payload", payloadSize);
+	}
+
+	layoutLinkLayerTrailer(layout, "LOOPBACK trailer", getTailSize(layout, end));
 }
 
 //..............................................................................

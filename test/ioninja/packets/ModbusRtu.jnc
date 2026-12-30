@@ -15,17 +15,17 @@ pragma(Alignment, 1);
 
 [
 	packetTemplate,
-	displayName = "Modbus RTU read (request)",
+	name = "Modbus RTU read (request)",
 	fixedSize
 ]
 struct ModbusRtuReadRequestPacket {
-	[ displayName = "ADU" ]
+	[ name = "ADU" ]
 	io.ModbusRtuAduHdr m_adu;
 
-	[ displayName = "PDU" ]
+	[ name = "PDU" ]
 	io.ModbusReadPdu m_pdu;
 
-	[ displayName = "CRC" ]
+	[ name = "CRC" ]
 	uint16_t m_crc;
 
 	[ userAction = "Initialize with defaults" ]
@@ -48,14 +48,14 @@ struct ModbusRtuReadRequestPacket {
 
 [
 	packetTemplate,
-	displayName = "Modbus RTU read (reply)",
+	name = "Modbus RTU read (reply)",
 	extraSize = sizeof(uint16_t) // for CRC
 ]
 struct ModbusRtuReadReplyPacket {
-	[ displayName = "ADU" ]
+	[ name = "ADU" ]
 	io.ModbusRtuAduHdr m_adu;
 
-	[ displayName = "PDU" ]
+	[ name = "PDU" ]
 	io.ModbusReadPdu m_pdu;
 
 	[ userAction = "Initialize with defaults" ]
@@ -87,17 +87,17 @@ struct ModbusRtuReadReplyPacket {
 
 [
 	packetTemplate,
-	displayName = "Modbus RTU write",
+	name = "Modbus RTU write",
 	fixedSize
 ]
 struct ModbusRtuWritePacket {
-	[ displayName = "ADU" ]
+	[ name = "ADU" ]
 	io.ModbusRtuAduHdr m_adu;
 
-	[ displayName = "PDU" ]
+	[ name = "PDU" ]
 	io.ModbusWriteSinglePdu m_pdu;
 
-	[ displayName = "CRC" ]
+	[ name = "CRC" ]
 	uint16_t m_crc;
 
 	[ userAction = "Initialize with defaults" ]
@@ -119,14 +119,14 @@ struct ModbusRtuWritePacket {
 
 [
 	packetTemplate,
-	displayName = "Modbus RTU write multiple",
+	name = "Modbus RTU write multiple",
 	extraSize = sizeof(uint16_t) // for CRC
 ]
 struct ModbusRtuWriteMultiplePacket {
-	[ displayName = "ADU" ]
+	[ name = "ADU" ]
 	io.ModbusRtuAduHdr m_adu;
 
-	[ displayName = "PDU" ]
+	[ name = "PDU" ]
 	io.ModbusWriteMultiplePdu m_pdu;
 
 	[ userAction = "Initialize with defaults" ]
@@ -159,14 +159,14 @@ struct ModbusRtuWriteMultiplePacket {
 
 [
 	packetTemplate,
-	displayName = "Modbus RTU read/write multiple",
+	name = "Modbus RTU read/write multiple",
 	extraSize = sizeof(uint16_t) // for CRC
 ]
 struct ModbusRtuReadWriteMultiplePacket {
-	[ displayName = "ADU" ]
+	[ name = "ADU" ]
 	io.ModbusRtuAduHdr m_adu;
 
-	[ displayName = "PDU" ]
+	[ name = "PDU" ]
 	io.ModbusReadWriteMultipleRegistersPdu m_pdu;
 
 	[ userAction = "Initialize with defaults" ]

@@ -5,6 +5,7 @@
 
 import "doc_Layer.jnc"
 import "std_Buffer.jnc"
+import "TutoProtoLogRecordCode.jnc"
 
 //..............................................................................
 

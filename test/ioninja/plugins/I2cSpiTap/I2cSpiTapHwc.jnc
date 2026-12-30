@@ -13,6 +13,7 @@ import "std_Buffer.jnc"
 import "I2cSpiTapLogRecordCode.jnc"
 import "I2cDecoder.jnc"
 import "SpiDecoder.jnc"
+import "I2cSpiTapDispatchCodeBase.jnc"
 
 //..............................................................................
 
@@ -95,6 +96,14 @@ public:
 	bool writeLog(
 		log.Writer* logWriter,
 		io.HwcMsgHdr const* hdr
+	);
+
+	// handles I2cSpiTapDispatchCodeBase; settings take effect on the next capture
+
+	bool errorcode dispatch(
+		uint64_t code,
+		variant_t in,
+		variant_t* out
 	);
 }
 
@@ -294,8 +303,12 @@ bool I2cSpiTapHwcUi.writeLog(
 		logWriter.write(I2cSpiTapLogRecordCode.UnexpectedCode, p, size);
 		break;
 
+	case io.HwcMsgCode.FpgaIncompleteByteEx:
+		logWriter.write(I2cSpiTapLogRecordCode.IncompleteByteEx, p, size);
+		break;
+
 	case io.HwcMsgCode.FpgaIncompleteByte:
-		logWriter.write(I2cSpiTapLogRecordCode.IncompleteByte, p, size);
+		logWriter.write(I2cSpiTapLogRecordCode.IncompleteByte);
 		break;
 
 	case io.HwcMsgCode.I2cTapStart:
@@ -334,6 +347,14 @@ bool I2cSpiTapHwcUi.writeLog(
 		logWriter.write(I2cSpiTapLogRecordCode.SpiStop);
 		break;
 
+	case io.HwcMsgCode.SpiTapCsChanged:
+		logWriter.write(I2cSpiTapLogRecordCode.SpiCsChanged, p, size);
+		break;
+
+	case io.HwcMsgCode.SpiTapWaitingForCs:
+		logWriter.write(I2cSpiTapLogRecordCode.SpiWaitingForCs);
+		break;
+
 	case io.HwcMsgCode.SpiTapTxRx: // MOSI block, then MISO block of the same size
 		if (!m_flipAction.m_isChecked) {
 			logWriter.write(log.StdRecordCode.TxRx, p, size);
@@ -361,6 +382,59 @@ reactor I2cSpiTapHwcUi.m_uiReactor {
 	m_spiFlipMosiMisoProp.m_isEnabled = m_protocolProp.m_value == Protocol.Spi;
 	m_flipAction.m_isEnabled = m_protocolCombo.m_currentData == Protocol.Spi;
 	m_logUpdateRateLimitProp.m_isEnabled = m_useLogUpdateRateLimitProp.m_value;
+}
+
+bool errorcode I2cSpiTapHwcUi.dispatch(
+	uint64_t code,
+	variant_t in,
+	variant_t* out
+) {
+	switch (code) {
+	case I2cSpiTapDispatchCodeBase.GetProtocol:
+		*out = m_protocolCombo.m_currentData;
+		break;
+
+	case I2cSpiTapDispatchCodeBase.SetProtocol:
+		m_protocolCombo.m_currentData = in;
+		break;
+
+	case I2cSpiTapDispatchCodeBase.GetSpiMode:
+		*out = m_spiModeProp.m_value;
+		break;
+
+	case I2cSpiTapDispatchCodeBase.SetSpiMode:
+		m_spiModeProp.m_value = in;
+		break;
+
+	case I2cSpiTapDispatchCodeBase.GetSpiDataBits:
+		*out = m_spiDataBitsProp.m_value;
+		break;
+
+	case I2cSpiTapDispatchCodeBase.SetSpiDataBits:
+		m_spiDataBitsProp.m_value = in;
+		break;
+
+	case I2cSpiTapDispatchCodeBase.GetSpiBigEndian:
+		*out = m_spiEndiannessProp.m_value;
+		break;
+
+	case I2cSpiTapDispatchCodeBase.SetSpiBigEndian:
+		m_spiEndiannessProp.m_value = in;
+		break;
+
+	case I2cSpiTapDispatchCodeBase.GetSpiFlipMosiMiso:
+		*out = m_flipAction.m_isChecked;
+		break;
+
+	case I2cSpiTapDispatchCodeBase.SetSpiFlipMosiMiso:
+		m_flipAction.m_isChecked = in;
+		break;
+
+	default:
+		return std.fail("unsupported dispatch code");
+	}
+
+	return true;
 }
 
 //..............................................................................

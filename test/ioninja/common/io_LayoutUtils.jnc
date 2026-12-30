@@ -1,0 +1,189 @@
+//..............................................................................
+//
+// Utils for dynamic layouts of network protocols
+//
+
+import "log_RepresenterUtils.jnc"
+import "ui_Color.jnc"
+
+namespace io {
+
+//..............................................................................
+
+bitflag enum ProtoFoldFlag: uint8_t {
+	MetaLayer      = 0x01,
+	LinkLayer      = 0x02,
+	NetworkLayer   = 0x04,
+	TransportLayer = 0x08,
+	AppLayer       = 0x10,
+	Payload        = 0x20,
+	Options        = 0x40,
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+enum ProtoColor {
+	MetaLayer      = ui.StdColor.PastelGreen,
+	LinkLayer      = ui.StdColor.PastelBlue,
+	NetworkLayer   = ui.StdColor.PastelPurple,
+	TransportLayer = ui.StdColor.PastelRed,
+	AppLayer       = ui.StdColor.PastelOrange,
+	Payload        = ui.StdColor.PastelYellow,
+	Options        = ui.StdColor.PastelCyan,
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// dynamic layout attributes of protocol layers
+
+[
+	nameStyle = "\e[1m",
+	backColor = ProtoColor.MetaLayer,
+	foldFlag = ProtoFoldFlag.MetaLayer
+]
+static void MetaLayerAttr;
+
+[
+	nameStyle = "\e[1m",
+	backColor = ProtoColor.LinkLayer,
+	foldFlag = ProtoFoldFlag.LinkLayer
+]
+static void LinkLayerAttr;
+
+[
+	nameStyle = "\e[1m",
+	backColor = ProtoColor.NetworkLayer,
+	foldFlag = ProtoFoldFlag.NetworkLayer
+]
+static void NetworkLayerAttr;
+
+[
+	nameStyle = "\e[1m",
+	backColor = ProtoColor.TransportLayer,
+	foldFlag = ProtoFoldFlag.TransportLayer
+]
+static void TransportLayerAttr;
+
+[
+	nameStyle = "\e[1m",
+	backColor = ProtoColor.AppLayer,
+	foldFlag = ProtoFoldFlag.AppLayer
+]
+static void AppLayerAttr;
+
+[
+	nameStyle = "\e[1m",
+	backColor = ProtoColor.Payload,
+	foldFlag = ProtoFoldFlag.Payload,
+	digest,
+	digestFormatFunc = log.formatSizeDigest
+]
+static void PayloadAttr;
+
+[
+	nameStyle = "\e[1m",
+	backColor = ProtoColor.LinkLayer,
+	foldFlag = ProtoFoldFlag.LinkLayer, // shared with link-layer headers: all 7 fold flags are taken
+	digestFormatFunc = log.formatSizeDigest
+]
+static void LinkLayerTrailerAttr;
+
+[
+	nameStyle = "\e[1m",
+	backColor = ProtoColor.Options,
+	foldFlag = ProtoFoldFlag.Options,
+	digestFormatFunc = log.formatSizeDigest
+]
+static void OptionsAttr;
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// a protocol layer gets the size of its PDU (-1 if unbounded, i.e., the rest of the
+// buffer); headers are laid out regardless (so packet templates grow to fit them),
+// while variable-size tails are clamped to what is left of the PDU
+
+void const* getLayoutPos(jnc.DynamicLayout* layout) {
+	return layout.m_p + layout.m_size;
+}
+
+size_t getPduEnd(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t limit = layout.m_bufferSize - layout.m_size;
+	return layout.m_size + (size < limit ? size : limit);
+}
+
+size_t getTailSize(
+	jnc.DynamicLayout* layout,
+	size_t end
+) {
+	return end > layout.m_size ? end - layout.m_size : 0;
+}
+
+size_t getClampedSize(
+	jnc.DynamicLayout* layout,
+	size_t size,
+	size_t end
+) {
+	size_t limit = getTailSize(layout, end);
+	return size < limit ? size : limit;
+}
+
+// lays out a protocol payload (or an unparsed tail) as a binary block
+
+void layoutPayload(
+	jnc.DynamicLayout* layout,
+	string_t name,
+	size_t size
+) {
+	if (!size)
+		return;
+
+	dylayout (layout) {
+		[
+			@PayloadAttr,
+			name = name,
+			binary
+		]
+		dyfield char data[size];
+	}
+}
+
+// lays out the bytes of a link-layer frame past its payload (padding, FCS, etc.)
+
+void layoutLinkLayerTrailer(
+	jnc.DynamicLayout* layout,
+	string_t name,
+	size_t size
+) {
+	if (!size || !layout.m_detailLevel)
+		return;
+
+	dylayout (layout) {
+		[
+			@LinkLayerTrailerAttr,
+			name = name,
+			binary
+		]
+		dyfield char data[size];
+	}
+}
+
+//..............................................................................
+
+[
+	userAction = "Update length",
+	autorun = "Auto-update length"
+]
+static void UpdateLengthAttr;
+
+[
+	userAction = "Update checksum",
+	autorun = "Auto-update checksum"
+]
+static void UpdateChecksumAttr;
+
+//..............................................................................
+
+} // namespace io

@@ -62,81 +62,6 @@ void representArpDigest(
 	}
 }
 
-void representArpDetails(
-	log.Representation* representation,
-	std.Array* protoRangeArray,
-	void const* p,
-	size_t size,
-	size_t baseOffset,
-	uint_t foldFlags
-) {
-	representation.m_lineAttr.m_backColor = ProtoColor.NetworkLayer;
-
-	if (size < sizeof(io.ArpHdr)) {
-		representation.addHyperText("\e[1mARP\e[m [INCOMPLETE]");
-		return;
-	}
-
-	log.representStruct(
-		representation,
-		typeof(io.ArpHdr),,
-		NetSnifferLogPartCode.RawPacket,
-		p,
-		baseOffset,
-		foldFlags,
-		ProtoFoldFlag.NetworkLayer
-	);
-
-	ProtoRange range = { baseOffset, sizeof(io.ArpHdr), ProtoColor.NetworkLayer }
-	protoRangeArray.append(range);
-
-	representArpPayload(representation, protoRangeArray, p, size, baseOffset, foldFlags);
-}
-
-void representArpPayload(
-	log.Representation* representation,
-	std.Array* protoRangeArray,
-	void const* p,
-	size_t size,
-	size_t baseOffset,
-	uint_t foldFlags
-) {
-	io.ArpHdr const* arpHdr = (io.ArpHdr const*)p;
-	size_t payloadSize = 2 * (arpHdr.m_hardwareLength + arpHdr.m_protocolLength);
-	if (size < sizeof(io.ArpHdr) + payloadSize) {
-		representation.addHyperText("\e[1mARP\e[m Payload [INCOMPLETE]");
-		return;
-	}
-
-	representation.m_lineAttr.m_backColor = ProtoColor.Payload;
-
-	if (foldFlags & ProtoFoldFlag.Payload) {
-		representation.addHyperText(
-			$"[\e^-%1\e[34m-\e[m] \e[1mARP\e[m Payload\n"
-			$"    Sender hardware address: %2\n"
-			$"    Sender protocol address: %3\n"
-			$"    Target hardware address: %4\n"
-			$"    Target protocol address: %5"(
-			ProtoFoldFlag.Payload,
-			formatArpHardwareAddress(arpHdr, baseOffset, 0),
-			formatArpProtocolAddress(arpHdr, baseOffset, 0),
-			formatArpHardwareAddress(arpHdr, baseOffset, 1),
-			formatArpProtocolAddress(arpHdr, baseOffset, 1)
-		));
-	} else {
-		representation.addHyperText(
-			$"[\e^+%1\e[34m+\e[m] \e[1mARP\e[m Payload (%2 bytes)"(
-			ProtoFoldFlag.Payload,
-			payloadSize
-		));
-	}
-
-	baseOffset += sizeof(io.ArpHdr);
-
-	ProtoRange range = { baseOffset, payloadSize, ProtoColor.Payload };
-	protoRangeArray.append(range);
-}
-
 string_t getArpHardwareAddressString(
 	io.ArpHdr const* hdr,
 	size_t index
@@ -170,34 +95,6 @@ string_t getArpProtocolAddressString(
 	default:
 		return "[UNKNOWN-PROTOCOL]";
 	}
-}
-
-string_t formatArpHardwareAddress(
-	io.ArpHdr const* arpHdr,
-	size_t baseOffset,
-	size_t index
-) {
-	size_t offset = sizeof(io.ArpHdr) +  index * (arpHdr.m_hardwareLength + arpHdr.m_protocolLength);
-
-	return $"\e^!%1,%2\e[34m%3\e[m"(
-		baseOffset + offset,
-		arpHdr.m_hardwareLength,
-		getArpHardwareAddressString(arpHdr, index)
-	);
-}
-
-string_t formatArpProtocolAddress(
-	io.ArpHdr const* arpHdr,
-	size_t baseOffset,
-	size_t index
-) {
-	size_t offset = sizeof(io.ArpHdr) +  index * (arpHdr.m_hardwareLength + arpHdr.m_protocolLength) + arpHdr.m_hardwareLength;
-
-	return $"\e^!%1,%2\e[34m%3\e[m"(
-		baseOffset + offset,
-		arpHdr.m_hardwareLength,
-		getArpProtocolAddressString(arpHdr, index)
-	);
 }
 
 //..............................................................................

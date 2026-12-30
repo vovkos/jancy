@@ -15,14 +15,14 @@ pragma(Alignment, 1);
 
 [
 	packetTemplate,
-	displayName = "Modbus TCP read",
+	name = "Modbus TCP read",
 	fixedSize
 ]
 struct ModbusTcpReadPacket {
-	[ displayName = "ADU" ]
+	[ name = "ADU" ]
 	io.ModbusTcpAduHdr m_adu;
 
-	[ displayName = "PDU" ]
+	[ name = "PDU" ]
 	io.ModbusReadPdu m_pdu;
 
 	[ userAction = "Initialize with defaults" ]
@@ -46,14 +46,14 @@ struct ModbusTcpReadPacket {
 
 [
 	packetTemplate,
-	displayName = "Modbus TCP write",
+	name = "Modbus TCP write",
 	fixedSize
 ]
 struct ModbusTcpWritePacket {
-	[ displayName = "ADU" ]
+	[ name = "ADU" ]
 	io.ModbusTcpAduHdr m_adu;
 
-	[ displayName = "PDU" ]
+	[ name = "PDU" ]
 	io.ModbusWriteSinglePdu m_pdu;
 
 	[ userAction = "Initialize with defaults" ]
@@ -76,13 +76,13 @@ struct ModbusTcpWritePacket {
 
 [
 	packetTemplate,
-	displayName = "Modbus TCP write multiple"
+	name = "Modbus TCP write multiple"
 ]
 struct ModbusTcpWriteMultiplePacket {
-	[ displayName = "ADU" ]
+	[ name = "ADU" ]
 	io.ModbusTcpAduHdr m_adu;
 
-	[ displayName = "PDU" ]
+	[ name = "PDU" ]
 	io.ModbusWriteMultiplePdu m_pdu;
 
 	[ userAction = "Initialize with defaults" ]
@@ -108,13 +108,13 @@ struct ModbusTcpWriteMultiplePacket {
 
 [
 	packetTemplate,
-	displayName = "Modbus TCP read/write multiple"
+	name = "Modbus TCP read/write multiple"
 ]
 struct ModbusTcpReadWriteMultiplePacket {
-	[ displayName = "ADU" ]
+	[ name = "ADU" ]
 	io.ModbusTcpAduHdr m_adu;
 
-	[ displayName = "PDU" ]
+	[ name = "PDU" ]
 	io.ModbusReadWriteMultipleRegistersPdu m_pdu;
 
 	[ userAction = "Initialize with defaults" ]

@@ -17,12 +17,16 @@ import "log_ThroughputCalc.jnc"
 import "log_ChecksumCalc.jnc"
 import "std_Buffer.jnc"
 import "EthernetTapLogRecordCode.jnc"
+import "doc_SshDispatchImpl.jnc"
 
 //..............................................................................
 
 class SshEthernetTapSession:
 	doc.Session,
-	iox.HwcTransportSink {
+	iox.HwcSink,
+	doc.SshDispatchImpl<SshEthernetTapSession> {
+	friend doc.SshDispatchImpl;
+
 protected:
 	alias SshState = iox.SshChannel.State;
 
@@ -104,6 +108,12 @@ public:
 		disconnect();
 	}
 
+	override bool errorcode dispatch(
+		uint64_t code,
+		variant_t in,
+		variant_t* out
+	);
+
 protected:
 	void onConnected();
 	void onDisconnected();
@@ -133,7 +143,7 @@ protected:
 
 SshEthernetTapSession.construct(doc.PluginHost* pluginHost) {
 	basetype.construct(pluginHost);
-	m_ssh.construct(pluginHost);
+	m_ssh.construct(this, pluginHost);
 	m_uploader.construct(pluginHost, m_ssh);
 	m_uploaderDlg.construct(m_uploader);
 	m_urlUi.construct(pluginHost, m_socketPropertySet, ui.SshHwcUrlUi.DeviceKind.Usb, "ioninja-hwc", "_ethernet-tap", "Ethernet Tap");
@@ -155,7 +165,6 @@ SshEthernetTapSession.construct(doc.PluginHost* pluginHost) {
 	m_ssh.m_onConnected += onConnected;
 	m_ssh.m_onDisconnected += onDisconnected;
 	bindingof(m_ssh.m_state) += onTransportStateChanged;
-	m_ssh.m_sink = this;
 
 	pluginHost.m_log.addSelectionProcessor(log.ChecksumCalcRangeProcessor.factory~(m_checksumInfoSet));
 }
@@ -430,6 +439,29 @@ reactor SshEthernetTapSession.m_uiReactor {
 		m_ssh.m_remoteAddress.getString() :
 		"<peer-address>";
 	m_statusPaneTable[StatusPaneId.RemoteAddress].m_isVisible = m_ssh.m_state > SshState.Resolving;
+}
+
+bool errorcode SshEthernetTapSession.dispatch(
+	uint64_t code,
+	variant_t in,
+	variant_t* out
+) {
+	switch (code) {
+	case ias.SshDispatchCode.GetUrl:
+	case ias.SshDispatchCode.SetUrl:
+	case ias.SshDispatchCode.GetUserName:
+	case ias.SshDispatchCode.SetUserName:
+	case ias.SshDispatchCode.SetPassword:
+	case ias.SshDispatchCode.SetPasswordNextConnectOnly:
+	case ias.SshDispatchCode.GetState:
+	case ias.SshDispatchCode.Connect:
+	case ias.SshDispatchCode.Disconnect:
+	case ias.SshDispatchCode.ShowDevicePopup:
+		return dispatchSsh(code, in, out);
+
+	default:
+		return std.fail("unsupported dispatch code");
+	}
 }
 
 //..............................................................................

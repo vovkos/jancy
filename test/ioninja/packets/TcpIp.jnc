@@ -16,10 +16,10 @@ pragma(Alignment, 1);
 
 [
 	packetTemplate,
-	displayName = "Ethernet"
+	name = "Ethernet"
 ]
 struct EthernetPacket {
-	[ displayName = "Ethernet" ]
+	[ name = "Ethernet" ]
 	io.EthernetHdr m_ethernet;
 }
 
@@ -27,13 +27,13 @@ struct EthernetPacket {
 
 [
 	packetTemplate,
-	displayName = "ARP"
+	name = "ARP"
 ]
 struct ArpPacket {
-	[ displayName = "Ethernet" ]
+	[ name = "Ethernet" ]
 	io.EthernetHdr m_ethernet;
 
-	[ displayName = "ARP" ]
+	[ name = "ARP" ]
 	io.ArpHdr m_arp;
 }
 
@@ -41,13 +41,13 @@ struct ArpPacket {
 
 [
 	packetTemplate,
-	displayName = "IPv4"
+	name = "IPv4"
 ]
 struct IpPacket {
-	[ displayName = "Ethernet" ]
+	[ name = "Ethernet" ]
 	io.EthernetHdr m_ethernet;
 
-	[ displayName = "IP" ]
+	[ name = "IP" ]
 	io.IpHdr m_ip;
 
 	[ userAction = "Initialize with defaults" ]
@@ -93,16 +93,16 @@ struct IpPacket {
 
 [
 	packetTemplate,
-	displayName = "ICMP"
+	name = "ICMP"
 ]
 struct IcmpPacket {
-	[ displayName = "Ethernet" ]
+	[ name = "Ethernet" ]
 	io.EthernetHdr m_ethernet;
 
-	[ displayName = "IP" ]
+	[ name = "IP" ]
 	io.IpHdr m_ip;
 
-	[ displayName = "ICMP" ]
+	[ name = "ICMP" ]
 	io.IcmpHdr m_icmp;
 
 	[ userAction = "Initialize with defaults" ]
@@ -151,16 +151,16 @@ struct IcmpPacket {
 
 [
 	packetTemplate,
-	displayName = "TCP"
+	name = "TCP"
 ]
 struct TcpPacket {
-	[ displayName = "Ethernet" ]
+	[ name = "Ethernet" ]
 	io.EthernetHdr m_ethernet;
 
-	[ displayName = "IP" ]
+	[ name = "IP" ]
 	io.IpHdr m_ip;
 
-	[ displayName = "TCP" ]
+	[ name = "TCP" ]
 	io.TcpHdr m_tcp;
 
 	[ userAction = "Initialize with defaults" ]
@@ -219,16 +219,16 @@ struct TcpPacket {
 
 [
 	packetTemplate,
-	displayName = "UDP"
+	name = "UDP"
 ]
 struct UdpPacket {
-	[ displayName = "Ethernet" ]
+	[ name = "Ethernet" ]
 	io.EthernetHdr m_ethernet;
 
-	[ displayName = "IP" ]
+	[ name = "IP" ]
 	io.IpHdr m_ip;
 
-	[ displayName = "UDP" ]
+	[ name = "UDP" ]
 	io.UdpHdr m_udp;
 
 	[ userAction = "Initialize with defaults" ]

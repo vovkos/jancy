@@ -3,6 +3,10 @@
 // UDP (User datagram protocol) defitions
 //
 
+import "io_LayoutUtils.jnc"
+import "io_Dns.jnc"
+import "io_Dhcp.jnc"
+
 namespace io {
 
 //! \addtogroup proto-udp
@@ -11,21 +15,23 @@ namespace io {
 //..............................................................................
 
 [
-	displayName = "UDP",
-	formatDigestFunc = formatUdpDigest
+	name = "UDP",
+	digestFormatFunc = formatUdpDigest,
+	digest = log.Digest.Layer,
+	layerDigestFormatFunc = formatUdpLayerDigest
 ]
 struct UdpHdr {
-	[ displayName = "Source port" ]
+	[ name = "Source port" ]
 	bigendian uint16_t m_srcPort;
 
-	[ displayName = "Destination port" ]
+	[ name = "Destination port" ]
 	bigendian uint16_t m_dstPort;
 
-	[ displayName = "Length" ]
+	[ name = "Length" ]
 	bigendian uint16_t m_length;
 
 	[
-		displayName = "Checksum",
+		name = "Checksum",
 		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_checksum;
@@ -36,6 +42,143 @@ struct UdpHdr {
 string_t formatUdpDigest(void const* p) {
 	UdpHdr const* hdr = (UdpHdr const*)p;
 	return $"%1 \u2192 %2"(hdr.m_srcPort, hdr.m_dstPort);
+}
+
+// the title of the packet in the log
+
+string_t formatUdpLayerDigest(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl,
+	log.LayerEndpoints const* endpoints
+) {
+	UdpHdr const* hdr = (UdpHdr const*)p;
+	size_t dataSize = endpoints.getDataSize(hdr + 1);
+	string_t endpointString = endpoints.format(hdr.m_srcPort, hdr.m_dstPort);
+	return dataSize ? $"$endpointString ($dataSize bytes)" : endpointString;
+}
+
+//..............................................................................
+
+struct UdpActions: TcpUdpActionsBase {
+	[ @UpdateLengthAttr	]
+	void updateLength() {
+		UdpHdr* udpHdr = getUdpHdr();
+		udpHdr.m_length = dynamic sizeof(udpHdr);
+	}
+
+	[ @UpdateChecksumAttr ]
+	void updateChecksum() {
+		UdpHdr* udpHdr = getUdpHdr();
+		udpHdr.m_checksum = 0;
+		udpHdr.m_checksum = calcChecksum(udpHdr);
+	}
+
+protected:
+	UdpHdr* getUdpHdr() {
+		return (UdpHdr*)this - 1;
+	}
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+enum UdpAppProto {
+	None,
+	Dns,
+	Nbns,
+	Mdns,
+	Llmnr,
+	Dhcp,
+}
+
+UdpAppProto getUdpPortAppProto(uint16_t port) {
+	switch (port) {
+	case 53:
+		return UdpAppProto.Dns;
+
+	case 67:
+	case 68:
+		return UdpAppProto.Dhcp;
+
+	case 137:
+		return UdpAppProto.Nbns;
+
+	case 5353:
+		return UdpAppProto.Mdns;
+
+	case 5355:
+		return UdpAppProto.Llmnr;
+
+	default:
+		return UdpAppProto.None;
+	}
+}
+
+// if both ports are known, the lower one wins
+
+UdpAppProto getUdpAppProto(UdpHdr const* hdr) {
+	UdpAppProto srcProto = getUdpPortAppProto(hdr.m_srcPort);
+	UdpAppProto dstProto = getUdpPortAppProto(hdr.m_dstPort);
+	return srcProto && (!dstProto || hdr.m_srcPort <= hdr.m_dstPort) ? srcProto : dstProto;
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+void layoutUdp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+	UdpAppProto appProto;
+	size_t payloadSize;
+
+	dylayout (layout) {
+		[ @UdpHdr, @TransportLayerAttr ]
+		dyfield udp {
+			[ ungroup ]
+			dyfield UdpHdr udpHdr;
+
+			[ ungroup ]
+			dyfield UdpActions actions;
+
+			appProto = getUdpAppProto(udpHdr);
+			payloadSize = udpHdr.m_length > sizeof(UdpHdr) ? udpHdr.m_length - sizeof(UdpHdr) : 0;
+		}
+	}
+
+	payloadSize = getClampedSize(layout, payloadSize, end);
+	if (!payloadSize)
+		return;
+
+	size_t payloadEnd = layout.m_size + payloadSize;
+
+	switch (appProto) {
+	case UdpAppProto.Dns:
+		layoutDns(layout, DnsFlavor.Dns, payloadSize);
+		break;
+
+	case UdpAppProto.Nbns:
+		layoutDns(layout, DnsFlavor.Nbns, payloadSize);
+		break;
+
+	case UdpAppProto.Mdns:
+		layoutDns(layout, DnsFlavor.Mdns, payloadSize);
+		break;
+
+	case UdpAppProto.Llmnr:
+		layoutDns(layout, DnsFlavor.Llmnr, payloadSize);
+		break;
+
+	case UdpAppProto.Dhcp:
+		layoutDhcp(layout, payloadSize);
+		break;
+
+	default:
+		layoutPayload(layout, "UDP payload", payloadSize);
+	}
+
+	if (layout.m_detailLevel)
+		layoutPayload(layout, "UDP payload", getTailSize(layout, payloadEnd)); // unparsed
 }
 
 //..............................................................................

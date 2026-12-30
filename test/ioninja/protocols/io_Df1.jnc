@@ -4,7 +4,12 @@
 //
 
 import "ui_Color.jnc"
-import "std_Array.jnc"
+import "log_RepresenterUtils.jnc"
+import "std_String.jnc"
+import "crc8.jnc"
+import "crc16.jnc"
+
+pragma(Alignment, 1);
 
 namespace io {
 
@@ -47,6 +52,38 @@ string_t getDf1ChecksumKindString(Df1ChecksumKind kind) {
 	return stringTable[kind & 1]; // ensure we never run out-of-bounds
 }
 
+// control sequences & messages, as extracted from the stream (without DLE-s)
+
+enum Df1FrameKind {
+	Eot,
+	Ack,
+	Nak,
+	Enq,
+	EnqStn, // STN BCC
+	SohBcc, // STN message BCC
+	SohCrc, // STN STX message ETX CRC
+	StxBcc, // message BCC
+	StxCrc, // message ETX CRC
+
+	_LastControl = Enq,
+}
+
+string_t getDf1FrameName(Df1FrameKind kind) {
+	static string_t const stringTable[] = {
+		"DF1 EOT",
+		"DF1 ACK",
+		"DF1 NAK",
+		"DF1 ENQ",
+		"DF1 ENQ",
+		"DF1 SOH",
+		"DF1 SOH",
+		"DF1 STX",
+		"DF1 STX",
+	}
+
+	return stringTable[kind];
+}
+
 //..............................................................................
 
 enum Df1CmdDirection: uchar_t {
@@ -60,25 +97,18 @@ enum Df1CmdPriority: uchar_t {
 }
 
 enum Df1CmdPrefix: uchar_t {
-	[ structType = typeof(Df1Write) ]
 	ProtectedWrite      = 0,
 
-	[ structType = typeof(Df1Read) ]
 	UnprotectedRead     = 1,
 
-	[ structType = typeof(Df1Write) ]
 	ProtectedBitWrite   = 2,
 
-	[ structType = typeof(Df1Write) ]
 	PhysicalWrite       = 3,
 
-	[ structType = typeof(Df1Read) ]
 	PhysicalRead        = 4,
 
-	[ structType = typeof(Df1Write) ]
 	UnprotectedBitWrite = 5,
 
-	[ structType = typeof(Df1Write) ]
 	UnprotectedWrite    = 8,
 
 	Command06 = 0x06,
@@ -87,15 +117,12 @@ enum Df1CmdPrefix: uchar_t {
 }
 
 enum Df1CmdFnc: uint16_t {
-	[ structType = typeof(Df1ApplyPortConfiguration) ]
 	ApplyPortConfiguration      = 0x0f8f,
 
 	BitWrite                    = 0x0f02, // floating PLC logical address size
 
-	[ structType = typeof(Df1ChangeMode) ]
 	ChangeMode                  = 0x0f80,
 
-	[ structType = typeof(Df1CloseFile) ]
 	CloseFile                   = 0x0f82,
 
 	DiagnosticStatus            = 0x0603, // no extra paramaters
@@ -111,48 +138,35 @@ enum Df1CmdFnc: uint16_t {
 	EnterUploadMode             = 0x0706, // no extra paramaters
 	ExitDownloadUploadMode      = 0x0705, // no extra paramaters
 
-	[ structType = typeof(Df1FileReadWrite) ]
 	FileRead                    = 0x0f04,
 
-	[ structType = typeof(Df1FileReadWrite) ]
 	FileWrite                   = 0x0f03,
 
 	GetEditResource             = 0x0f11, // no extra paramaters
 	InitializeMemory            = 0x0f57, // no extra paramaters
 
-	[ structType = typeof(Df1ModifyPlc2CompatibilityFile) ]
 	ModifyPlc2CompatibilityFile = 0x0f5e,
 
-	[ structType = typeof(Df1OpenFile) ]
 	OpenFile                    = 0x0f81,
 
-	[ structType = typeof(Df1PhysicalRead) ]
 	PhysicalRead2               = 0x0f09,
 
-	[ structType = typeof(Df1PhysicalWrite) ]
 	PhysicalWrite               = 0x0f08,
 
-	[ structType = typeof(Df1ProtectedTypedReadWrite) ]
 	ProtectedTypedFileRead      = 0x0fa7,
 
-	[ structType = typeof(Df1ProtectedTypedReadWrite) ]
 	ProtectedTypedFileWrite     = 0x0faf,
 
-	[ structType = typeof(Df1ProtectedTypedLogicalReadWrite) ]
 	ProtectedTypedLogicalRead   = 0x0fa2,
 
-	[ structType = typeof(Df1ProtectedTypedLogicalReadWrite) ]
 	ProtectedTypedLogicalWrite  = 0x0faa,
 
-	[ structType = typeof(Df1PhysicalRead) ]
 	ReadBytesPhysical           = 0x0f17,
 
-	[ structType = typeof(Df1Read) ]
 	ReadDiagnosticCounters      = 0x0601,
 
 	ResetDiagnosticCounters     = 0x0607, // no extra paramaters
 
-	[ structType = typeof(Df1Read) ]
 	ReadLinkParameters          = 0x0609,
 
 	ReadModifyWrite             = 0x0f26, // floating PLC logical address size
@@ -161,45 +175,34 @@ enum Df1CmdFnc: uint16_t {
 	RestartRequest              = 0x0f0a, // no extra paramaters
 	ReturnEditResource          = 0x0f12, // no extra paramaters
 
-	[ structType = typeof(Df1SetCpuMode) ]
 	SetCpuMode                  = 0x0f3a,
 
 	SetDataTableSize            = 0x0608, // no extra paramaters
 
-	[ structType = typeof(Df1SetEnqs) ]
 	SetEnqs                     = 0x0606,
 
-	[ structType = typeof(Df1Read) ]
 	SetLinkParameters           = 0x060a,
 
-	[ structType = typeof(Df1SetNaks) ]
 	SetNaks                     = 0x0605, // no extra paramaters
 
-	[ structType = typeof(Df1SetTimeout) ]
 	SetTimeout                  = 0x0604, // no extra paramaters
 
-	[ structType = typeof(Df1SetVariables) ]
 	SetVariables                = 0x0602,
 
 	Shutdown                    = 0x0f07, // no extra paramaters
 
-	[ structType = typeof(Df1FileReadWrite) ]
 	TypedRead                   = 0x0f68,
 
-	[ structType = typeof(Df1FileReadWrite) ]
 	TypedWrite                  = 0x0f67,
 
 	UploadAllRequest            = 0x0f53, // no extra paramaters
 	UploadCompleted             = 0x0f55, // no extra paramaters
 	Upload                      = 0x0f06, // no extra paramaters
 
-	[ structType = typeof(Df1FileReadWrite) ]
 	WordRangeRead               = 0x0f01,
 
-	[ structType = typeof(Df1FileReadWrite) ]
 	WordRangeWrite              = 0x0f00,
 
-	[ structType = typeof(Df1PhysicalWrite) ]
 	WriteBytesPhysical          = 0x0f18,
 }
 
@@ -237,49 +240,55 @@ enum Df1RemoteStatus: uchar_t {
 // App message layer
 
 struct Df1AppMsgHdr {
-	[ displayName = "Destination"]
+	[
+		name = "Destination",
+		digest = log.Digest.TitleValue,
+		digestFormatFunc = formatDf1AppMsgHdrDigest
+	]
 	uchar_t m_destination;
 
-	[ displayName = "Source"]
+	[ name = "Source"]
 	uchar_t m_source;
 
 	[
-		displayName = "Command",
-		displayType = typeof(Df1CmdPrefix)
+		name = "Command",
+		type = typeof(Df1CmdPrefix),
+		digest = log.Digest.TitleValue,
+		digestFormatFunc = formatDf1CommandDigest
 	]
 	uchar_t m_command : 4;
 
-	[ displayName = "Reserved"]
+	[ name = "Reserved"]
 	uchar_t m_reserved : 1;
 
 	[
-		displayName = "Priority",
-		displayType = typeof(Df1CmdPriority)
+		name = "Priority",
+		type = typeof(Df1CmdPriority)
 	]
 	uchar_t m_priority : 1;
 
 	[
-		displayName = "Direction",
-		displayType = typeof(Df1CmdDirection)
+		name = "Direction",
+		type = typeof(Df1CmdDirection)
 	]
 	uchar_t m_direction : 1;
 
-	[ displayName = "Reserved"]
+	[ name = "Reserved"]
 	uchar_t m_reserved2 : 1;
 
 	[
-		displayName = "Local status",
-		displayType = typeof(Df1LocalStatus)
+		name = "Local status",
+		type = typeof(Df1LocalStatus)
 	]
 	uchar_t m_localStatus : 4;
 
 	[
-		displayName = "Remote status",
-		displayType = typeof(Df1RemoteStatus)
+		name = "Remote status",
+		type = typeof(Df1RemoteStatus)
 	]
 	uchar_t m_remoteStatus : 4;
 
-	[ displayName = "Transaction ID"]
+	[ name = "Transaction ID"]
 	uint16_t m_transactionId;
 }
 
@@ -288,7 +297,10 @@ struct Df1AppMsgHdr {
 // CMD + FNC layer
 
 struct Df1ApplyPortConfiguration {
-	[ displayName = "Port count"]
+	[
+		name = "Port count",
+		digest
+	]
 	uchar_t m_count;
 }
 
@@ -302,23 +314,37 @@ enum Df1PlcMode: uchar_t {
 }
 
 struct Df1ChangeMode {
-	[ displayName = "Mode"]
+	[
+		name = "Mode",
+		digest
+	]
 	Df1PlcMode m_mode;
 }
 
 struct Df1CloseFile {
-	[ displayName = "Tag"]
+	[
+		name = "Tag",
+		digest
+	]
 	uint16_t m_tag;
 }
 
 struct Df1ModifyPlc2CompatibilityFile {
-	[ displayName = "Link ID"]
+	[
+		name = "Link ID"
+	]
 	uchar_t m_linkId;
 
-	[ displayName = "Node address"]
+	[
+		name = "Node address",
+		digest
+	]
 	uchar_t m_address;
 
-	[ displayName = "File number"]
+	[
+		name = "File number",
+		digest
+	]
 	uint16_t m_fileNumber;
 }
 
@@ -343,78 +369,130 @@ enum Df1FileType: uchar_t {
 }
 
 struct Df1OpenFile {
-	[ displayName = "Protection"]
+	[
+		name = "Protection",
+		digest
+	]
 	Df1FileProtection m_protection;
 
-	[ displayName = "File number"]
+	[
+		name = "File number",
+		digest
+	]
 	uint16_t m_fileNumber;
 
-	[ displayName = "File type"]
+	[
+		name = "File type",
+		digest
+	]
 	Df1FileType m_fileType;
 }
 
 struct Df1FileReadWrite {
-	[ displayName = "Packet offset"]
+	[
+		name = "Packet offset",
+		digest
+	]
 	uint16_t m_offset;
 
-	[ displayName = "Total trans"]
+	[
+		name = "Total trans",
+		digest
+	]
 	uint16_t m_total;
 }
 
 struct Df1Read {
-	[ displayName = "Address"]
+	[
+		name = "Address",
+		digest
+	]
 	uint16_t m_address;
 
-	[ displayName = "Data size"]
+	[
+		name = "Data size",
+		digest
+	]
 	uchar_t m_dataSize;
 }
 
 struct Df1Write {
-	[ displayName = "Address"]
+	[
+		name = "Address",
+		digest
+	]
 	uint16_t m_address;
 }
 
 struct Df1PhysicalRead {
-	[ displayName = "Physical address"]
+	[
+		name = "Physical address",
+		digest
+	]
 	uint32_t m_address;
 
-	[ displayName = "Data size"]
+	[
+		name = "Data size",
+		digest
+	]
 	uchar_t m_dataSize;
 }
 
 struct Df1PhysicalWrite {
-	[ displayName = "Physical address"]
+	[
+		name = "Physical address",
+		digest
+	]
 	uint32_t m_address;
 }
 
 struct Df1ProtectedTypedReadWrite {
-	[ displayName = "Data size"]
+	[
+		name = "Data size",
+		digest
+	]
 	uchar_t m_dataSize;
 
-	[ displayName = "Tag"]
+	[
+		name = "Tag",
+		digest
+	]
 	uint16_t m_tag;
 
-	[ displayName = "Offset"]
+	[
+		name = "Offset",
+		digest
+	]
 	uint16_t m_offset;
 
-	[ displayName = "File type"]
+	[
+		name = "File type"
+	]
 	Df1FileType m_fileType;
 }
 
 struct Df1ProtectedTypedLogicalReadWrite {
-	[ displayName = "Data size"]
+	[
+		name = "Data size",
+		digest
+	]
 	uchar_t m_dataSize;
 
-	[ displayName = "File number"]
+	[
+		name = "File number",
+		digest,
+		digestName = "Address",
+		digestFormatFunc = formatDf1LogicalAddressDigest
+	]
 	uchar_t m_fileNumber;
 
-	[ displayName = "File type"]
+	[ name = "File type" ]
 	Df1FileType m_fileType;
 
-	[ displayName = "Element number"]
+	[ name = "Element number" ]
 	uchar_t m_elementNumber;
 
-	[ displayName = "Sub-element number"]
+	[ name = "Sub-element number" ]
 	uchar_t m_subElementNumber;
 }
 
@@ -427,39 +505,441 @@ enum Df1CpuMode: uchar_t {
 
 struct Df1SetCpuMode {
 	[
-		displayName = "CPU mode",
-		displayType = typeof(Df1CpuMode)
+		name = "CPU mode",
+		type = typeof(Df1CpuMode),
+		digest
 	]
 	uchar_t m_mode : 2;
 
-	[ displayName = "Unused" ]
+	[
+		name = "Unused"
+	]
 	uchar_t m_unused : 6;
 }
 
 struct Df1SetEnqs {
-	[ displayName = "Maximum number of ENQs" ]
+	[
+		name = "Max ENQs",
+		digest
+	]
 	uchar_t m_enqLimit;
 }
 
 struct Df1SetNaks {
-	[ displayName = "Maximum number of NAKs" ]
+	[
+		name = "Max NAKs",
+		digest
+	]
 	uchar_t m_nakLimit;
 }
 
 struct Df1SetTimeout {
-	[ displayName = "Maximum ACK timeout" ]
+	[
+		name = "Max ACK timeout",
+		digest
+	]
 	uchar_t m_timeout;
 }
 
 struct Df1SetVariables {
-	[ displayName = "Maximum ACK timeout" ]
+	[
+		name = "Max ACK timeout",
+		digest
+	]
 	uchar_t m_timeout;
 
-	[ displayName = "Maximum number of NAKs" ]
+	[
+		name = "Max NAKs",
+		digest
+	]
 	uchar_t m_nakLimit;
 
-	[ displayName = "Maximum number of ENQs" ]
+	[
+		name = "Max ENQs",
+		digest
+	]
 	uchar_t m_enqLimit;
+}
+
+//..............................................................................
+
+// frame trailers
+
+struct Df1Bcc {
+	[
+		name = "BCC",
+		formatFunc = formatDf1Bcc,
+		digest = log.Digest.TitleValue,
+		digestFormatFunc = formatDf1BccDigest
+	]
+	uint8_t m_bcc;
+
+	uint8_t calcBcc() const {
+		size_t size = dynamic offsetof(this);
+		return lrc((char const*)this - size, size);
+	}
+}
+
+struct Df1Crc {
+	[
+		name = "ETX",
+		formatSpec = "0x%02X"
+	]
+	uint8_t m_etx;
+
+	[
+		name = "CRC",
+		formatFunc = formatDf1Crc,
+		digest = log.Digest.TitleValue,
+		digestFormatFunc = formatDf1CrcDigest
+	]
+	uint16_t m_crc;
+
+	uint16_t calcCrc() const { // ETX is included
+		size_t size = dynamic offsetof(this);
+		return crc16_ansi((char const*)this - size, size + sizeof(m_etx));
+	}
+}
+
+string_t formatDf1Bcc(void const* p) {
+	Df1Bcc const* bcc = (Df1Bcc const*)p;
+	uint8_t expected = bcc.calcBcc();
+	return bcc.m_bcc == expected ?
+		$"0x%02X\e[m [\e[32mOK\e[m]"(bcc.m_bcc) :
+		$"0x%02X\e[m [\e[31mERROR\e[m] - expected 0x%02X"(bcc.m_bcc, expected);
+}
+
+string_t formatDf1BccDigest(void const* p) {
+	Df1Bcc const* bcc = (Df1Bcc const*)p;
+	return bcc.m_bcc == bcc.calcBcc() ? "" : "[\e[31mBCC ERROR\e[m]";
+}
+
+string_t formatDf1Crc(void const* p) {
+	Df1Crc const* crc = (Df1Crc const*)(p - offsetof(Df1Crc.m_crc));
+	uint16_t expected = crc.calcCrc();
+	return crc.m_crc == expected ?
+		$"0x%04X\e[m [\e[32mOK\e[m]"(crc.m_crc) :
+		$"0x%04X\e[m [\e[31mERROR\e[m] - expected 0x%04X"(crc.m_crc, expected);
+}
+
+string_t formatDf1CrcDigest(void const* p) {
+	Df1Crc const* crc = (Df1Crc const*)(p - offsetof(Df1Crc.m_crc));
+	return crc.m_crc == crc.calcCrc() ? "" : "[\e[31mCRC ERROR\e[m]";
+}
+
+//..............................................................................
+
+// kind must not be a mere control sequence; throws on a malformed frame
+
+void layoutDf1Frame(
+	jnc.DynamicLayout* layout,
+	size_t size,
+	Df1FrameKind kind
+) {
+	[ backColor = ui.StdColor.PastelBlue ]
+	void LinkAttr;
+
+	bool isSoh = kind == Df1FrameKind.SohBcc || kind == Df1FrameKind.SohCrc;
+	bool isCrc = kind == Df1FrameKind.SohCrc || kind == Df1FrameKind.StxCrc;
+	size_t trailerSize = isCrc ? sizeof(Df1Crc) : sizeof(Df1Bcc);
+	size_t end = layout.m_size + size;
+
+	dylayout (layout) {
+		[
+			name = getDf1FrameName(kind),
+			nameStyle = "\e[1m",
+			backColor = ui.StdColor.PastelGray,
+			foldFlag = 1,
+			root
+		]
+		dyfield df1 {
+			if (isSoh || kind == Df1FrameKind.EnqStn)
+				[
+					@LinkAttr,
+					name = "Station",
+					digest = log.Digest.Title,
+					digestFormatFunc = kind == Df1FrameKind.EnqStn ? formatDf1PollStationDigest : null
+				]
+				dyfield uint8_t station;
+
+			if (kind == Df1FrameKind.SohCrc)
+				[
+					@LinkAttr,
+					name = "STX",
+					formatSpec = "0x%02X"
+				]
+				dyfield uint8_t stx;
+
+			if (kind != Df1FrameKind.EnqStn) {
+				if (layout.m_size + trailerSize > end)
+					throw "DF1 frame is too short";
+
+				layoutDf1AppMsg(layout, end - trailerSize - layout.m_size);
+			}
+
+			if (isCrc)
+				[
+					@LinkAttr,
+					ungroup
+				]
+				dyfield Df1Crc crc;
+			else
+				[
+					@LinkAttr,
+					ungroup
+				]
+				dyfield Df1Bcc bcc;
+		}
+	}
+}
+
+void layoutDf1AppMsg(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	[
+		backColor = ui.StdColor.PastelOrange,
+		ungroup
+	]
+	void ParamsAttr;
+
+	if (size < sizeof(Df1AppMsgHdr))
+		throw "DF1 message is too short";
+
+	size_t end = layout.m_size + size;
+	uint_t code = -1; // Df1CmdPrefix or Df1CmdFnc
+
+	size_t prevSizeLimit = layout.m_sizeLimit;
+	layout.m_sizeLimit = end; // don't run into the trailer
+
+	dylayout (layout) {
+		[
+			backColor = ui.StdColor.PastelPurple,
+			ungroup
+		]
+		dyfield Df1AppMsgHdr hdr;
+
+		if (hdr.m_direction == Df1CmdDirection.Command)
+			if (!isDf1FncCommand(hdr.m_command))
+				code = hdr.m_command;
+			else {
+				if (layout.m_size >= end)
+					throw "DF1 function code is missing";
+
+				[
+					name = "Function",
+					backColor = ui.StdColor.PastelOrange,
+					formatFunc = formatDf1Fnc,
+					digest = log.Digest.TitleValue,
+					digestFormatFunc = formatDf1FncDigest,
+					command = (uint_t)hdr.m_command
+				]
+				dyfield uint8_t fnc;
+				code = hdr.m_command << 8 | fnc;
+			}
+
+		switch (code) {
+		case Df1CmdPrefix.UnprotectedRead:
+		case Df1CmdPrefix.PhysicalRead:
+		case Df1CmdFnc.ReadDiagnosticCounters:
+		case Df1CmdFnc.ReadLinkParameters:
+		case Df1CmdFnc.SetLinkParameters:
+			[ @ParamsAttr ]
+			dyfield Df1Read params;
+			break;
+
+		case Df1CmdPrefix.ProtectedWrite:
+		case Df1CmdPrefix.ProtectedBitWrite:
+		case Df1CmdPrefix.PhysicalWrite:
+		case Df1CmdPrefix.UnprotectedBitWrite:
+		case Df1CmdPrefix.UnprotectedWrite:
+			[ @ParamsAttr ]
+			dyfield Df1Write params;
+			break;
+
+		case Df1CmdFnc.ApplyPortConfiguration:
+			[ @ParamsAttr ]
+			dyfield Df1ApplyPortConfiguration params;
+			break;
+
+		case Df1CmdFnc.ChangeMode:
+			[ @ParamsAttr ]
+			dyfield Df1ChangeMode params;
+			break;
+
+		case Df1CmdFnc.CloseFile:
+			[ @ParamsAttr ]
+			dyfield Df1CloseFile params;
+			break;
+
+		case Df1CmdFnc.FileRead:
+		case Df1CmdFnc.FileWrite:
+		case Df1CmdFnc.TypedRead:
+		case Df1CmdFnc.TypedWrite:
+		case Df1CmdFnc.WordRangeRead:
+		case Df1CmdFnc.WordRangeWrite:
+			[ @ParamsAttr ]
+			dyfield Df1FileReadWrite params;
+			break;
+
+		case Df1CmdFnc.ModifyPlc2CompatibilityFile:
+			[ @ParamsAttr ]
+			dyfield Df1ModifyPlc2CompatibilityFile params;
+			break;
+
+		case Df1CmdFnc.OpenFile:
+			[ @ParamsAttr ]
+			dyfield Df1OpenFile params;
+			break;
+
+		case Df1CmdFnc.PhysicalRead2:
+		case Df1CmdFnc.ReadBytesPhysical:
+			[ @ParamsAttr ]
+			dyfield Df1PhysicalRead params;
+			break;
+
+		case Df1CmdFnc.PhysicalWrite:
+		case Df1CmdFnc.WriteBytesPhysical:
+			[ @ParamsAttr ]
+			dyfield Df1PhysicalWrite params;
+			break;
+
+		case Df1CmdFnc.ProtectedTypedFileRead:
+		case Df1CmdFnc.ProtectedTypedFileWrite:
+			[ @ParamsAttr ]
+			dyfield Df1ProtectedTypedReadWrite params;
+			break;
+
+		case Df1CmdFnc.ProtectedTypedLogicalRead:
+		case Df1CmdFnc.ProtectedTypedLogicalWrite:
+			[ @ParamsAttr ]
+			dyfield Df1ProtectedTypedLogicalReadWrite params;
+			break;
+
+		case Df1CmdFnc.SetCpuMode:
+			[ @ParamsAttr ]
+			dyfield Df1SetCpuMode params;
+			break;
+
+		case Df1CmdFnc.SetEnqs:
+			[ @ParamsAttr ]
+			dyfield Df1SetEnqs params;
+			break;
+
+		case Df1CmdFnc.SetNaks:
+			[ @ParamsAttr ]
+			dyfield Df1SetNaks params;
+			break;
+
+		case Df1CmdFnc.SetTimeout:
+			[ @ParamsAttr ]
+			dyfield Df1SetTimeout params;
+			break;
+
+		case Df1CmdFnc.SetVariables:
+			[ @ParamsAttr ]
+			dyfield Df1SetVariables params;
+			break;
+		}
+
+		if (layout.m_size < end)
+			[
+				name = "Data",
+				backColor = ui.StdColor.PastelYellow,
+				digestFormatFunc = log.formatSizeDigest,
+				foldFlag = 2,
+				binary,
+				digest
+			]
+			dyfield char data[end - layout.m_size];
+	}
+
+	layout.m_sizeLimit = prevSizeLimit;
+}
+
+bool isDf1FncCommand(uint_t command) {
+	return
+		command == Df1CmdPrefix.Command06 ||
+		command == Df1CmdPrefix.Command07 ||
+		command == Df1CmdPrefix.Command0F;
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// formatters for details & digests
+
+string_t formatDf1PollStationDigest(void const* p) {
+	return $"%1 Poll request"(*(uint8_t const*)p);
+}
+
+string_t formatDf1AppMsgHdrDigest(void const* p) {
+	Df1AppMsgHdr const* hdr = (Df1AppMsgHdr const*)p;
+	return $"TID %1 %2 \u2192 %3"(hdr.m_transactionId, hdr.m_source, hdr.m_destination);
+}
+
+// commands with a function code are represented by the function
+
+string_t formatDf1CommandDigest(void const* p) {
+	Df1AppMsgHdr const* hdr = (Df1AppMsgHdr const*)(p - offsetof(Df1AppMsgHdr.m_command));
+	return hdr.m_direction == Df1CmdDirection.Command && isDf1FncCommand(hdr.m_command) ?
+		"" :
+		$"%1 %2"(
+			typeof(Df1CmdPrefix).getValueName(hdr.m_command, "0x%02X"),
+			formatDf1StatusDigest(hdr)
+		);
+}
+
+string_t formatDf1Fnc(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl
+) {
+	uint_t command = decl.getAttributeValue("command");
+	uint8_t fnc = *(uint8_t const*)p;
+	return $"0x%02X - %2"(fnc, typeof(Df1CmdFnc).getValueName(command << 8 | fnc, "0x%04X"));
+}
+
+string_t formatDf1FncDigest(void const* p) {
+	Df1AppMsgHdr const* hdr = (Df1AppMsgHdr const*)p - 1; // the function code follows the header
+	return $"%1 %2"(
+		typeof(Df1CmdFnc).getValueName(hdr.m_command << 8 | *(uint8_t const*)p, "0x%04X"),
+		formatDf1StatusDigest(hdr)
+	);
+}
+
+string_t formatDf1StatusDigest(Df1AppMsgHdr const* hdr) {
+	return
+		hdr.m_localStatus ? $"(LOCAL ERROR: \e[31m%1\e[m)"(typeof(Df1LocalStatus).getValueName(hdr.m_localStatus, "%d")) :
+		hdr.m_remoteStatus ? $"(REMOTE ERROR: \e[31m%1\e[m)"(typeof(Df1RemoteStatus).getValueName(hdr.m_remoteStatus, "%d")) :
+		hdr.m_direction == Df1CmdDirection.Command ? "(command)" :
+		"(reply)";
+}
+
+// the data table notation, e.g., N7:0 or T4:1.2
+
+string_t formatDf1LogicalAddressDigest(void const* p) {
+	Df1ProtectedTypedLogicalReadWrite const* params =
+		(Df1ProtectedTypedLogicalReadWrite const*)(p - offsetof(Df1ProtectedTypedLogicalReadWrite.m_fileNumber));
+
+	static string_t prefixes[] = {
+		"S",  // Status
+		"B",  // Bit
+		"T",  // Timer
+		"C",  // Counter
+		"R",  // Control
+		"N",  // Integer
+		"F",  // FloatingPoint
+		"O",  // OutputLogicalBySlot
+		"I",  // InputLogicalBySlot
+		"ST", // String
+		"A",  // Ascii
+		"D",  // Bcd
+	}
+
+	size_t i = (size_t)params.m_fileType - (size_t)Df1FileType.Status;
+	string_t prefix = i < countof(prefixes) ? prefixes[i] : $"[0x%02X]"(params.m_fileType);
+	string_t address = $"%1%2:%3"(prefix, params.m_fileNumber, params.m_elementNumber);
+	return params.m_subElementNumber ? $"%1.%2"(address, params.m_subElementNumber) : address;
 }
 
 //..............................................................................

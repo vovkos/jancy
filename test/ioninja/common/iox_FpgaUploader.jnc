@@ -143,8 +143,7 @@ bool errorcode FpgaUploader.checkSpeed(
 	io.UsbSpeed speed = device.m_speed;
 	if (speed && speed != requiredSpeed) {
 		m_logWriter.write(FpgaUploaderLogRecordCode.UnsupportedUsbSpeed);
-		std.setError("incompatible USB speed");
-		return false;
+		return std.fail("incompatible USB speed");
 	}
 
 	return true;
@@ -168,18 +167,20 @@ bool errorcode FpgaUploader.update(
 		Status status = getStatus();
 		io.RpdVersion version = getVersion();
 
-		bool isUpToDate =
-			status == 0 &&
-			version.m_firmwareType == m_fileVersion.m_firmwareType &&
-			version.m_firmwareVersion >= m_fileVersion.m_firmwareVersion;
-
-		if (isUpToDate) {
-			uint16_t firmwareVersion = version.m_firmwareVersion;
-			m_logWriter.write(FpgaUploaderLogRecordCode.FirmwareUpToDate, &firmwareVersion, sizeof(firmwareVersion));
-			m_onUpdateCompleted(true);
-			m_file.close();
-			return true;
-		}
+		if (status == 0 && version.m_firmwareType == m_fileVersion.m_firmwareType)
+			if (version.m_firmwareMajorVersion > m_fileVersion.m_firmwareMajorVersion) {
+				uint16_t firmwareVersion = version.m_firmwareVersion;
+				m_logWriter.write(FpgaUploaderLogRecordCode.FirmwareIncompatible, &firmwareVersion, sizeof(firmwareVersion));
+				m_onUpdateCompleted(false);
+				m_file.close();
+				return true;
+			} else if (version.m_firmwareVersion >= m_fileVersion.m_firmwareVersion) {
+				uint16_t firmwareVersion = version.m_firmwareVersion;
+				m_logWriter.write(FpgaUploaderLogRecordCode.FirmwareUpToDate, &firmwareVersion, sizeof(firmwareVersion));
+				m_onUpdateCompleted(true);
+				m_file.close();
+				return true;
+			}
 	}
 
 	char const* p = strrchr(fileName, '/');
@@ -303,13 +304,16 @@ void FpgaUploader.sendNextBlock(bool isCheckRequired) {
 	m_block.setSize(size);
 	memcpy(m_block.m_p, p, size);
 
-	size_t atomIdx = (m_fileOffset - sizeof(io.RpdHdr)) / AtomSize;
+	size_t atomIdx = m_baseIndex + (m_fileOffset - sizeof(io.RpdHdr)) / AtomSize;
+
+	// control transfer wIndex and wValue are 16-bit; atom index bits
+	// above 16 (e.g. 10M25 images) go to the high byte of wValue
 
 	m_device.controlTransfer(
 		UsbControlReqType.VendorOut,
 		UsbControlReqCode.Write,
-		size / AtomSize,
-		m_baseIndex + atomIdx,
+		(size / AtomSize) | ((atomIdx >> 16) << 8),
+		atomIdx & 0xffff,
 		m_block.m_p,
 		size,,
 		onTransferCompleted~(m_syncId) @ m_mainThreadScheduler
@@ -352,8 +356,9 @@ CheckStatusResult FpgaUploader.checkStatusOnce(Status errorMask) {
 	if (m_state == FpgaUploaderState.Loading && status == 0xffff) // bogus intermittent state during load
 		return CheckStatusResult.Busy;
 	else if (status & errorMask) {
+		size_t offset = (m_fileOffset - sizeof(io.RpdHdr) - 1) & ~(BlockSize - 1);
 		std.setError($"FPGA loader error at index 0x%x: %2"(
-			m_baseIndex + (m_fileOffset - sizeof(io.RpdHdr)) / AtomSize,
+			m_baseIndex + offset / AtomSize,
 			typeof(Status).getValueString(status))
 		);
 
@@ -449,10 +454,8 @@ void FpgaUploader.onTransferCompleted(
 	if (syncId != m_syncId)
 		return;
 
-	if (error) {
-		std.setError(error);
-		throw;
-	}
+	if (error)
+		throw error;
 
 	sendNextBlock(true);
 

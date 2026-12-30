@@ -3,6 +3,8 @@
 // TCP (transmission control protocol) defitions
 //
 
+import "io_LayoutUtils.jnc"
+
 namespace io {
 
 //! \addtogroup proto-tcp
@@ -39,41 +41,43 @@ string_t formatTcpFlagString(TcpFlags flags) {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "TCP",
-	formatDigestFunc = formatTcpDigest
+	name = "TCP",
+	digestFormatFunc = formatTcpDigest,
+	digest = log.Digest.Layer,
+	layerDigestFormatFunc = formatTcpLayerDigest
 ]
 struct TcpHdr {
-	[ displayName = "Source port" ]
+	[ name = "Source port" ]
 	bigendian uint16_t m_srcPort;
 
-	[ displayName = "Destination port" ]
+	[ name = "Destination port" ]
 	bigendian uint16_t m_dstPort;
 
-	[ displayName = "Sequence number" ]
+	[ name = "Sequence number" ]
 	bigendian uint32_t m_seqNumber;
 
-	[ displayName = "Acknowledgement number" ]
+	[ name = "Acknowledgement number" ]
 	bigendian uint32_t m_ackNumber;
 
-	[ displayName = "Padding" ]
+	[ name = "Padding" ]
 	uint8_t m_reserved   : 4;
 
-	[ displayName = "Header length" ]
+	[ name = "Header length" ]
 	uint8_t m_dataOffset : 4;
 
-	[ displayName = "Flags" ]
+	[ name = "Flags" ]
 	TcpFlags m_flags;
 
-	[ displayName = "Window size" ]
+	[ name = "Window size" ]
 	bigendian uint16_t m_window;
 
 	[
-		displayName = "Checksum",
+		name = "Checksum",
 		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_checksum;
 
-	[ displayName = "Urgent pointer" ]
+	[ name = "Urgent pointer" ]
 	bigendian uint16_t m_urgentData;
 }
 
@@ -86,6 +90,77 @@ string_t formatTcpDigest(void const* p) {
 		hdr.m_dstPort,
 		formatTcpFlagString(hdr.m_flags)
 	);
+}
+
+// the title of the packet in the log
+
+string_t formatTcpLayerDigest(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl,
+	log.LayerEndpoints const* endpoints
+) {
+	TcpHdr const* hdr = (TcpHdr const*)p;
+	size_t dataSize = endpoints.getDataSize(p + hdr.m_dataOffset * sizeof(uint32_t));
+	return $"%1 [%2]%3"(
+		endpoints.format(hdr.m_srcPort, hdr.m_dstPort),
+		formatTcpFlagString(hdr.m_flags),
+		dataSize ? $" ($dataSize bytes)" : null
+	);
+}
+
+//..............................................................................
+
+struct TcpActions: TcpUdpActionsBase {
+	[ @UpdateLengthAttr	]
+	void updateLength() {
+		TcpHdr* tcpHdr = getTcpHdr();
+		if (tcpHdr.m_dataOffset < 5)
+			tcpHdr.m_dataOffset = 5;
+	}
+
+	[ @UpdateChecksumAttr ]
+	void updateChecksum() {
+		TcpHdr* tcpHdr = getTcpHdr();
+		tcpHdr.m_checksum = 0;
+		tcpHdr.m_checksum = calcChecksum(tcpHdr);
+	}
+
+protected:
+	TcpHdr* getTcpHdr() {
+		return (TcpHdr*)this - 1;
+	}
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+void layoutTcp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+
+	dylayout (layout) {
+		[ @TcpHdr, @TransportLayerAttr ]
+		dyfield tcp {
+			[ ungroup ]
+			dyfield TcpHdr tcpHdr;
+
+			[ ungroup ]
+			dyfield TcpActions actions;
+
+			size_t dataOffset = tcpHdr.m_dataOffset * sizeof(uint32_t);
+			if (dataOffset > sizeof(TcpHdr))
+				[
+					@OptionsAttr,
+					name = "TCP options",
+					binary
+				]
+				dyfield char options[dataOffset - sizeof(TcpHdr)];
+		}
+	}
+
+	layoutPayload(layout, "TCP payload", getTailSize(layout, end));
 }
 
 //..............................................................................

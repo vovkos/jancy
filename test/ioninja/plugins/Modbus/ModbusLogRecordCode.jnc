@@ -8,13 +8,34 @@ import "log_RecordCode.jnc"
 //..............................................................................
 
 enum ModbusLogRecordCode: uint64_t {
-	ParseError          = 0x01da92357a7ca801,
-	Packet_rtu_master   = 0x01da92357a7ca802 | log.RecordCodeFlags.Foldable,
-	Packet_rtu_slave    = 0x01da92357a7ca803 | log.RecordCodeFlags.Foldable,
-	Packet_ascii_master = 0x01da92357a7ca804 | log.RecordCodeFlags.Foldable,
-	Packet_ascii_slave  = 0x01da92357a7ca805 | log.RecordCodeFlags.Foldable,
-	Packet_tcp_master   = 0x01da92357a7ca806 | log.RecordCodeFlags.Foldable,
-	Packet_tcp_slave    = 0x01da92357a7ca807 | log.RecordCodeFlags.Foldable,
+	ParseError                 = 0x01da92357a7ca801,
+
+	// 6.0.0: the full ADU tree, in-line (no longer written; kept for old log files)
+
+	Packet_rtu_master_0        = 0x01da92357a7ca802 | log.RecordCodeFlags.Foldable,
+	Packet_rtu_slave_0         = 0x01da92357a7ca803 | log.RecordCodeFlags.Foldable,
+	Packet_ascii_master_0      = 0x01da92357a7ca804 | log.RecordCodeFlags.Foldable,
+	Packet_ascii_slave_0       = 0x01da92357a7ca805 | log.RecordCodeFlags.Foldable,
+	Packet_tcp_master_0        = 0x01da92357a7ca806 | log.RecordCodeFlags.Foldable,
+	Packet_tcp_slave_0         = 0x01da92357a7ca807 | log.RecordCodeFlags.Foldable,
+
+	// an ADU digest (a header line + a line of values); detailized into PacketDetails_xxx
+
+	Packet_rtu_master          = 0x01da92357a7ca808,
+	Packet_rtu_slave           = 0x01da92357a7ca809,
+	Packet_ascii_master        = 0x01da92357a7ca80a,
+	Packet_ascii_slave         = 0x01da92357a7ca80b,
+	Packet_tcp_master          = 0x01da92357a7ca80c,
+	Packet_tcp_slave           = 0x01da92357a7ca80d,
+
+	// the full ADU tree, in the detail pane
+
+	PacketDetails_rtu_master   = 0x01da92357a7ca80e | log.RecordCodeFlags.Foldable,
+	PacketDetails_rtu_slave    = 0x01da92357a7ca80f | log.RecordCodeFlags.Foldable,
+	PacketDetails_ascii_master = 0x01da92357a7ca810 | log.RecordCodeFlags.Foldable,
+	PacketDetails_ascii_slave  = 0x01da92357a7ca811 | log.RecordCodeFlags.Foldable,
+	PacketDetails_tcp_master   = 0x01da92357a7ca812 | log.RecordCodeFlags.Foldable,
+	PacketDetails_tcp_slave    = 0x01da92357a7ca813 | log.RecordCodeFlags.Foldable,
 }
 
 //..............................................................................

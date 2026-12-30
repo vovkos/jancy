@@ -18,7 +18,7 @@ bool representHttpFirstLine(
 	switch (text) {
 	case r"([A-Z]+)\s+([^\s]+)\s+HTTP/([0-9\.]+)\r?\n":
 		representation.addHyperText(
-			$"    HTTP version:\t\e[34$3\n"
+			$"    HTTP version:\t\e[34m$3\n"
 			$"    Verb:\t\e[34m$1\n"
 			$"    Resource:\t\e[34m$2"
 		);

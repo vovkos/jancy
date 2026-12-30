@@ -1,0 +1,194 @@
+import "log_RepresenterUtils.jnc"
+import "stdt_Array.jnc"
+import "stdt_HashTable.jnc"
+import "sys_Lock.jnc"
+
+namespace log {
+
+//..............................................................................
+
+typedef string_t DigestFunc(void const* p);
+
+// digestFormatFunc, formatFunc, or the default formatting of a field, ready to be called
+
+DigestFunc* getDigestFunc(
+	jnc.ModuleItemDecl safe* decl,
+	jnc.Type safe* type,
+	jnc.PtrTypeFlags ptrTypeFlags = 0,
+	uint_t bitOffset = 0,
+	uint_t bitCount = 0
+) {
+	ToStringFuncEx* formatFunc = decl.getAttributeValue("digestFormatFunc");
+	if (formatFunc)
+		return formatFunc~(, type.m_size, decl);
+
+	jnc.EnumType* enumType = dynamic (jnc.EnumType*)getDisplayType(decl, "type", type);
+	if (!enumType ||
+		(enumType.m_flags & jnc.EnumTypeFlags.BitFlag) ||
+		decl.findAttribute("formatFunc")
+	)
+		return [=] string_t (void const* p) {
+			return getValueString(decl, type, ptrTypeFlags, bitOffset, bitCount, p);
+		};
+
+	string_t formatSpec = decl.getAttributeValue("formatSpec");
+	if (!formatSpec)
+		formatSpec = "%d";
+
+	jnc.DataPtrType* ptrType = getStoragePtrType(type, ptrTypeFlags, bitOffset, bitCount);
+	return [=] string_t (void const* p) {
+		return enumType.getValueName(ptrType.load(p), formatSpec);
+	};
+}
+
+string_t getDigestName(jnc.ModuleItemDecl safe* decl) {
+	string_t name = decl.getAttributeValue("digestName");
+	return name ? name : getDisplayName(decl);
+}
+
+//..............................................................................
+
+// what to do with a struct in a digest: attributes are looked up once per struct type,
+// and fields without "digest" are left out (also in nested structs)
+
+class DigestProgram {
+	struct Step {
+		jnc.ModuleItemDecl* m_decl;
+		size_t m_offset;
+		size_t m_size;
+		Digest m_flags;
+		string_t m_name;
+		DigestFunc* m_formatFunc; // null for log.Digest.Layer
+	}
+
+	stdt.Array<Step> readonly m_stepArray;
+
+	construct(jnc.StructType* type) {
+		addStruct(type, type, 0);
+	}
+
+protected:
+	void addStruct(
+		jnc.ModuleItemDecl* decl,
+		jnc.StructType* type,
+		size_t offset
+	);
+
+	void addFields(
+		jnc.DerivableType* type,
+		size_t offset
+	);
+
+	void addStep(
+		jnc.ModuleItemDecl* decl,
+		size_t offset,
+		size_t size,
+		Digest flags,
+		DigestFunc* formatFunc
+	);
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+void DigestProgram.addStruct(
+	jnc.ModuleItemDecl* decl,
+	jnc.StructType* type,
+	size_t offset
+) {
+	if (!type.m_fieldCount && !type.m_baseTypeCount)
+		return;
+
+	variant_t value;
+	if (!decl.findAttributeValue("digest", &value)) {
+		decl = type;
+		if (!decl.findAttributeValue("digest", &value)) {
+			addFields(type, offset);
+			return;
+		}
+	}
+
+	Digest flags = value;
+	addStep(decl, offset, type.m_size, flags, flags & Digest.Layer ? null : getDigestFunc(decl, type));
+}
+
+void DigestProgram.addFields(
+	jnc.DerivableType* type,
+	size_t offset
+) {
+	size_t count = type.m_baseTypeCount;
+	for (size_t i = 0; i < count; i++) {
+		jnc.BaseTypeSlot* baseTypeSlot = type.m_baseTypeArray[i];
+		addFields(baseTypeSlot.m_type, offset + baseTypeSlot.m_offset);
+	}
+
+	count = type.m_fieldCount;
+	for (size_t i = 0; i < count; i++) {
+		jnc.Field* field = type.m_fieldArray[i];
+		size_t fieldOffset = offset + field.m_offset;
+
+		if (field.m_type.m_typeKind == jnc.TypeKind.Struct) {
+			addStruct(field, dynamic (jnc.StructType*)field.m_type, fieldOffset);
+			continue;
+		}
+
+		variant_t flags;
+		if (!field.findAttributeValue("digest", &flags))
+			continue;
+
+		size_t size = getFieldSize(field);
+		DigestFunc* formatFunc;
+		if (!field.m_bitArrayElementCount)
+			formatFunc = getDigestFunc(field, field.m_type, field.m_ptrTypeFlags, field.m_bitOffset, field.m_bitCount);
+		else {
+			ToStringFuncEx* digestFormatFunc = field.getAttributeValue("digestFormatFunc");
+			formatFunc = digestFormatFunc ? digestFormatFunc~(, size, field) : getBitArrayFieldValueString~(field,, size);
+		}
+
+		addStep(field, fieldOffset, size, flags, formatFunc);
+	}
+}
+
+void DigestProgram.addStep(
+	jnc.ModuleItemDecl* decl,
+	size_t offset,
+	size_t size,
+	Digest flags,
+	DigestFunc* formatFunc
+) {
+	Step step;
+	step.m_decl = decl;
+	step.m_offset = offset;
+	step.m_size = size;
+	step.m_flags = flags;
+	step.m_name = getDigestName(decl);
+	step.m_formatFunc = formatFunc;
+	m_stepArray.append(step);
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// programs are immutable, so they are shared between threads
+
+sys.Lock g_digestProgramLock;
+stdt.SimpleHashTable<jnc.StructType*, DigestProgram*> g_digestProgramMap;
+
+DigestProgram* getDigestProgram(jnc.StructType* type) {
+	g_digestProgramLock.lock();
+	DigestProgram* program = g_digestProgramMap.findValue(type);
+	g_digestProgramLock.unlock();
+
+	if (program)
+		return program;
+
+	program = new DigestProgram(type);
+
+	g_digestProgramLock.lock();
+	g_digestProgramMap.addIfNotExists(type, program); // another thread might have added it by now
+	program = g_digestProgramMap.findValue(type);
+	g_digestProgramLock.unlock();
+	return program;
+}
+
+//..............................................................................
+
+} // namespace log

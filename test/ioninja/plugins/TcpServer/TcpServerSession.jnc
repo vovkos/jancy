@@ -124,7 +124,7 @@ public:
 	}
 
 	override bool errorcode dispatch(
-		uint_t code,
+		uint64_t code,
 		variant_t in,
 		variant_t* out
 	);
@@ -246,6 +246,7 @@ void TcpServerSession.createUi() {
 
 	m_pluginHost.m_propertyGrid.resizeNameColumnToContents();
 	m_pluginHost.m_informationGrid.resizeNameColumnToContents();
+	m_pluginHost.resizeFormToContents(ui.SizePolicy.Minimum);
 
 	m_uiReactor.start();
 }
@@ -388,10 +389,8 @@ size_t errorcode TcpServerSession.transmit(
 	size_t size
 ) {
 	Client* client = m_clientWidget.m_currentData;
-	if (!client) {
-		std.setError("not connected");
-		return -1;
-	}
+	if (!client)
+		return std.failEx(-1, "not connected");
 
 	setCurrentClient(client);
 
@@ -419,7 +418,7 @@ bool errorcode TcpServerSession.connectSession() {
 }
 
 bool errorcode TcpServerSession.dispatch(
-	uint_t code,
+	uint64_t code,
 	variant_t in,
 	variant_t* out
 ) {
@@ -448,8 +447,7 @@ bool errorcode TcpServerSession.dispatch(
 		break;
 
 	default:
-		std.setError("unsupported dispatch code");
-		return false;
+		return std.fail("unsupported dispatch code");
 	}
 
 	return true;

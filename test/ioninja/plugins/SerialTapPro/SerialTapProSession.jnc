@@ -22,10 +22,15 @@ import "log_ChecksumCalc.jnc"
 import "std_Buffer.jnc"
 import "SerialTapProLogRecordCode.jnc"
 import "SerialTapProUi.jnc"
+import "doc_SerialDispatchImpl.jnc"
 
 //..............................................................................
 
-class SerialTapProSession: doc.Session {
+class SerialTapProSession:
+	doc.Session,
+	doc.SerialDispatchImpl<SerialTapProSession> {
+	friend doc.SerialDispatchImpl;
+
 protected:
 	enum Protocol {
 		Spi,
@@ -172,7 +177,7 @@ public:
 	}
 
 	override bool errorcode dispatch(
-		uint_t code,
+		uint64_t code,
 		variant_t in,
 		variant_t* out
 	);
@@ -182,6 +187,7 @@ protected:
 	void onDataBitsChanged();
 	void onParityChanged();
 	void onStopBitsChanged();
+
 	void onInjectChanged();
 	void onRs485ModeChanged();
 	void onRs485ChannelChanged();
@@ -208,6 +214,7 @@ protected:
 
 	void createUi();
 	void enumerateDevices();
+	bool errorcode updateFirmware(); // picks the image by the version on the device
 	void waitInEndpointEvents();
 	void waitOutEndpointEvents();
 	bool errorcode startCapture();
@@ -381,6 +388,7 @@ void SerialTapProSession.createUi() {
 
 	m_pluginHost.m_propertyGrid.resizeNameColumnToContents();
 	m_pluginHost.m_informationGrid.resizeNameColumnToContents();
+	m_pluginHost.resizeFormToContents(ui.SizePolicy.Minimum);
 
 	enumerateDevices();
 	m_uiReactor.start();
@@ -394,8 +402,7 @@ void SerialTapProSession.onUpdateCompleted(bool result) {
 
 	switch (m_state) {
 	case State.UploadingBootloader:
-		m_state = State.UploadingFirmware;
-		m_uploader.update(m_device, SerialTapProFirmwareFileName, FpgaUploadBaseIndex);
+		updateFirmware(); // the device now runs the fixed bootloader
 		break;
 
 	case State.UploadingFirmware:
@@ -456,23 +463,42 @@ bool errorcode SerialTapProSession.capture() {
 
 	m_logWriter.write(SerialTapProLogRecordCode.DeviceOpened, m_deviceCombo.m_currentText);
 	m_uploader.checkSpeed(m_device);
-
-	string_t fileName;
-	io.RpdVersion version = m_uploader.getVersion(m_device);
-	if (version.m_firmwareVersion < 0x0102) {
-		m_state = State.UploadingBootloader;
-		m_uploader.update(m_device, SerialTapProBootloaderFileName, FpgaUploadBaseIndex, true);
-	} else {
-		m_state = State.UploadingFirmware;
-		m_uploader.update(m_device, SerialTapProFirmwareFileName, FpgaUploadBaseIndex);
-	}
-
+	updateFirmware();
 	return true;
 
 catch:
 	m_logWriter.writeLastError(SerialTapProLogRecordCode.CaptureError);
 	stopCapture(false);
 	return false;
+}
+
+bool errorcode SerialTapProSession.updateFirmware() {
+	io.RpdVersion version = m_uploader.getVersion(m_device);
+	if (version.m_hardwareVersion == SerialTapProHardwareVersion.Max10M25) {
+		m_state = State.UploadingFirmware;
+		m_uploader.update(
+			m_device,
+			SerialTapPro10M25FirmwareFileName,
+			FpgaUploadBaseIndex
+		);
+	} else if (version.m_firmwareVersion < SerialTapProFirmwareVersion.BootloaderFix) {
+		m_state = State.UploadingBootloader;
+		m_uploader.update(
+			m_device,
+			SerialTapProBlFirmwareFileName,
+			FpgaUploadBaseIndex,
+			true
+		);
+	} else {
+		m_state = State.UploadingFirmware;
+		m_uploader.update(
+			m_device,
+			SerialTapProFirmwareFileName,
+			FpgaUploadBaseIndex
+		);
+	}
+
+	return true;
 }
 
 bool errorcode SerialTapProSession.startCapture() {
@@ -586,10 +612,8 @@ uint_t gcd(
 }
 
 bool errorcode SerialTapProSession.setBaudRate(uint_t baudRate) {
-	if (baudRate > BaudRateCap) {
-		std.setError("baud rates over 2.5 Mbps are not supported");
-		return false;
-	}
+	if (baudRate > BaudRateCap)
+		return std.fail("baud rates over 2.5 Mbps are not supported");
 
 	uint_t baudRate16 = baudRate * 16;
 	uint_t freqBaudGcd = gcd(FpgaFreq, baudRate16);
@@ -885,54 +909,45 @@ size_t errorcode SerialTapProSession.transmit(
 }
 
 bool errorcode SerialTapProSession.dispatch(
-	uint_t code,
+	uint64_t code,
 	variant_t in,
 	variant_t* out
 ) {
 	switch (code) {
+	case SerialTapProInternalDispatchCode.Flip:
+		m_decoder.flip(in);
+		break;
+
 	case SerialTapProDispatchCode.GetBaudRate:
-		*out = m_serialUi.m_baudRate;
-		break;
-
 	case SerialTapProDispatchCode.SetBaudRate:
-		m_serialUi.m_baudRate = in;
-		onBaudRateChanged();
-		break;
-
 	case SerialTapProDispatchCode.GetDataBits:
-		*out = m_serialUi.m_dataBits;
-		break;
-
 	case SerialTapProDispatchCode.SetDataBits:
-		uint_t dataBits = in;
-		m_serialUi.m_dataBits = dataBits;
-		onDataBitsChanged();
-		break;
-
 	case SerialTapProDispatchCode.GetParity:
-		*out = m_serialUi.m_parity;
-		break;
-
 	case SerialTapProDispatchCode.SetParity:
-		io.SerialParity parity = in;
-		m_serialUi.m_parity = parity;
-		onParityChanged();
-		break;
-
 	case SerialTapProDispatchCode.GetStopBits:
-		*out = m_serialUi.m_stopBits;
+	case SerialTapProDispatchCode.SetStopBits:
+		return dispatchSerial(code, in, out);
+
+	case SerialTapProDispatchCode.GetDtr:
+		*out = (m_decoder.m_lines & SerialTapProLines.Dtr) != 0;
 		break;
 
-	case SerialTapProDispatchCode.SetStopBits:
-		io.SerialStopBits stopBits = in;
-		m_serialUi.m_stopBits = stopBits;
-		onStopBitsChanged();
+	case SerialTapProDispatchCode.SetDtr:
+		m_tapUi.m_dtrAction.m_isChecked = in;
+		onDtrRtsChanged();
+		break;
+
+	case SerialTapProDispatchCode.GetRts:
+		*out = (m_decoder.m_lines & SerialTapProLines.Rts) != 0;
+		break;
+
+	case SerialTapProDispatchCode.SetRts:
+		m_tapUi.m_rtsAction.m_isChecked = in;
+		onDtrRtsChanged();
 		break;
 
 	case SerialTapProDispatchCode.GetStatusLines:
-	case SerialTapProDispatchCode.GetDtr:
-	case SerialTapProDispatchCode.GetRts:
-		// not yet
+		*out = (io.SerialStatusLines)(m_decoder.m_lines & SerialTapProLines.StatusLineMask);
 		break;
 
 	case SerialTapProDispatchCode.Capture:
@@ -942,13 +957,8 @@ bool errorcode SerialTapProSession.dispatch(
 		stopCapture();
 		break;
 
-	case SerialTapProInternalDispatchCode.Flip:
-		m_decoder.flip(in);
-		break;
-
 	default:
-		std.setError("unsupported dispatch code");
-		return false;
+		return std.fail("unsupported dispatch code");
 	}
 
 	return true;

@@ -18,12 +18,16 @@ import "log_ChecksumCalc.jnc"
 import "std_Buffer.jnc"
 import "I2cSpiTapLogRecordCode.jnc"
 import "I2cSpiTapHwc.jnc"
+import "doc_SshDispatchImpl.jnc"
 
 //..............................................................................
 
 class SshI2cSpiTapSession:
 	doc.Session,
-	iox.HwcTransportSink {
+	iox.HwcSink,
+	doc.SshDispatchImpl<SshI2cSpiTapSession> {
+	friend doc.SshDispatchImpl;
+
 protected:
 	alias SshState = iox.SshChannel.State;
 	alias Protocol = I2cSpiTapHwcUi.Protocol;
@@ -110,9 +114,21 @@ public:
 		disconnect();
 	}
 
+	override bool errorcode dispatch(
+		uint64_t code,
+		variant_t in,
+		variant_t* out
+	);
+
 protected:
 	void onProtocolChanged();
 	void onConnected();
+
+	void onVersion(
+		uint32_t hwcVersion,
+		io.RpdVersion rpdVersion
+	);
+
 	void onDisconnected();
 	void onTransportStateChanged();
 	void onUpdateCompleted(bool result);
@@ -141,7 +157,7 @@ protected:
 
 SshI2cSpiTapSession.construct(doc.PluginHost* pluginHost) {
 	basetype.construct(pluginHost);
-	m_ssh.construct(pluginHost);
+	m_ssh.construct(this, pluginHost);
 	m_urlUi.construct(pluginHost, m_socketPropertySet, ui.SshHwcUrlUi.DeviceKind.Usb, "ioninja-hwc", "_i2c-spi-tap", "I2C/SPI Tap");
 	m_tapUi.construct(pluginHost);
 	m_uploader.construct(pluginHost, m_ssh);
@@ -149,6 +165,7 @@ SshI2cSpiTapSession.construct(doc.PluginHost* pluginHost) {
 
 	createUi();
 
+	m_uploader.m_onVersion += onVersion;
 	m_uploader.m_onUpdateCompleted += onUpdateCompleted;
 	m_ssh.m_onLoginDlgCompleted += [](
 		string_t userName,
@@ -163,7 +180,6 @@ SshI2cSpiTapSession.construct(doc.PluginHost* pluginHost) {
 	m_ssh.m_onConnected += onConnected;
 	m_ssh.m_onDisconnected += onDisconnected;
 	bindingof(m_ssh.m_state) += onTransportStateChanged;
-	m_ssh.m_sink = this;
 
 	pluginHost.m_log.addSelectionProcessor(log.ThroughputCalcRangeProcessor.factory~(m_throughputInfoSet));
 	pluginHost.m_log.addSelectionProcessor(log.ChecksumCalcRangeProcessor.factory~(m_checksumInfoSet));
@@ -377,6 +393,21 @@ void SshI2cSpiTapSession.onConnected() {
 	m_state = State.UploadingFirmware;
 
 	m_stdSessionInfoSet.startSession(m_pluginHost.m_mainThreadScheduler);
+	m_uploader.queryVersion();
+	return;
+
+catch:
+	m_logWriter.writeLastError(log.StdRecordCode.Error);
+	disconnect();
+}
+
+void SshI2cSpiTapSession.onVersion(
+	uint32_t hwcVersion,
+	io.RpdVersion rpdVersion
+) {
+	if (!hwcVersion)
+		throw "a new ioninja-hwc is needed for this version of I2C/SPI decoder";
+
 	m_uploader.update(m_tapUi.getFirmwareFileName());
 	return;
 
@@ -462,6 +493,41 @@ reactor SshI2cSpiTapSession.m_uiReactor {
 		m_ssh.m_remoteAddress.getString() :
 		"<peer-address>";
 	m_statusPaneTable[StatusPaneId.RemoteAddress].m_isVisible = m_ssh.m_state > SshState.Resolving;
+}
+
+bool errorcode SshI2cSpiTapSession.dispatch(
+	uint64_t code,
+	variant_t in,
+	variant_t* out
+) {
+	switch (code) {
+	case I2cSpiTapDispatchCodeBase.GetProtocol:
+	case I2cSpiTapDispatchCodeBase.SetProtocol:
+	case I2cSpiTapDispatchCodeBase.GetSpiMode:
+	case I2cSpiTapDispatchCodeBase.SetSpiMode:
+	case I2cSpiTapDispatchCodeBase.GetSpiDataBits:
+	case I2cSpiTapDispatchCodeBase.SetSpiDataBits:
+	case I2cSpiTapDispatchCodeBase.GetSpiBigEndian:
+	case I2cSpiTapDispatchCodeBase.SetSpiBigEndian:
+	case I2cSpiTapDispatchCodeBase.GetSpiFlipMosiMiso:
+	case I2cSpiTapDispatchCodeBase.SetSpiFlipMosiMiso:
+		return m_tapUi.dispatch(code, in, out);
+
+	case ias.SshDispatchCode.GetUrl:
+	case ias.SshDispatchCode.SetUrl:
+	case ias.SshDispatchCode.GetUserName:
+	case ias.SshDispatchCode.SetUserName:
+	case ias.SshDispatchCode.SetPassword:
+	case ias.SshDispatchCode.SetPasswordNextConnectOnly:
+	case ias.SshDispatchCode.GetState:
+	case ias.SshDispatchCode.Connect:
+	case ias.SshDispatchCode.Disconnect:
+	case ias.SshDispatchCode.ShowDevicePopup:
+		return dispatchSsh(code, in, out);
+
+	default:
+		return std.fail("unsupported dispatch code");
+	}
 }
 
 //..............................................................................

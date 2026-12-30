@@ -7,9 +7,8 @@ import "io_base.jncx"
 import "io_SocketAddress.jnc"
 import "io_Mdns.jnc"
 import "log_Representation.jnc"
-import "log_RepresentDynamicLayout.jnc"
+import "log_DynamicLayoutRepresenter.jnc"
 import "log_Writer.jnc"
-import "std_Array.jnc"
 import "MdnsLogRecordCode.jnc"
 
 //..............................................................................
@@ -132,7 +131,7 @@ void representMdnsPacketDigest(
 		io.formatDnsDigest(message)
 	));
 
-	io.MdnsRecordCollector* collector = new io.MdnsRecordCollector;
+	io.DnsRecordCollector* collector = new io.DnsRecordCollector;
 	bool isValid = io.collectMdnsRecords(collector, message, messageSize);
 
 	size_t count = collector.m_recordArray.m_count;
@@ -147,9 +146,9 @@ void representMdnsPacketDigest(
 		if (i == previewLineIdx)
 			representation.m_lineAttr.m_flags |= log.LineAttrFlags.Preview;
 
-		io.MdnsRecord const* record = collector.m_recordArray.m_p[i];
+		io.DnsRecord const* record = collector.m_recordArray.m_p[i];
 		string_t typeString = typeof(io.DnsType).getValueString(record.m_type);
-		if (record.m_section == io.MdnsRecordSection.Question)
+		if (record.m_section == io.DnsRecordSection.Question)
 			representation.addHyperText($"Question:\t%1 (%2)"(record.m_name, typeString));
 		else {
 			string_t valueString = record.getValueString();
@@ -190,16 +189,8 @@ void representMdnsMessage(
 	size_t size,
 	uint_t foldFlags
 ) {
-	jnc.DynamicLayoutSectionBuilder builder;
-	jnc.DynamicLayout layout(builder, p, size);
-	io.layoutMdnsMessage(layout);
-	log.representDynamicLayout(representation, builder.m_sectionGroup, p, layout.m_size, foldFlags);
-
-catch:
-	representation.m_lineAttr.m_backColor = log.StdLogColor.Warning;
-	representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
-	representation.addHyperText($"Malformed mDNS message: %1"(std.getLastError().m_description));
-	representation.addBin(p, size);
+	log.DynamicLayoutRepresenter representer(representation, foldFlags);
+	representer.represent(io.layoutMdnsMessage, p, size);
 }
 
 //..............................................................................

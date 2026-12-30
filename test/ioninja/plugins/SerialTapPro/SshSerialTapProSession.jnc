@@ -24,12 +24,20 @@ import "std_Buffer.jnc"
 import "SerialTapProLogRecordCode.jnc"
 import "SerialTapProDispatchCode.jnc"
 import "SerialTapProUi.jnc"
+import "doc_SerialDispatchImpl.jnc"
+import "doc_SshDispatchImpl.jnc"
 
 //..............................................................................
 
 class SshSerialTapProSession:
 	doc.Session,
-	iox.HwcTransportSink {
+	iox.HwcSink,
+	doc.SerialDispatchImpl<SshSerialTapProSession>,
+	doc.SshDispatchImpl<SshSerialTapProSession> {
+	friend
+		doc.SerialDispatchImpl,
+		doc.SshDispatchImpl;
+
 protected:
 	alias SshState = iox.SshChannel.State;
 
@@ -136,7 +144,7 @@ public:
 	}
 
 	override bool errorcode dispatch(
-		uint_t code,
+		uint64_t code,
 		variant_t in,
 		variant_t* out
 	);
@@ -145,7 +153,10 @@ protected:
 	void onConnected();
 	void onDisconnected();
 	void onTransportStateChanged();
-	void onFirmwareVersion(io.RpdVersion version);
+	void onVersion(
+		uint32_t hwcVersion,
+		io.RpdVersion rpdVersion
+	);
 	void onUpdateCompleted(bool result);
 
 	override void onMsg(io.HwcMsgHdr const* hdr);
@@ -161,6 +172,7 @@ protected:
 	void onDataBitsChanged();
 	void onParityChanged();
 	void onStopBitsChanged();
+
 	void onDtrRtsChanged();
 	void onAbrChanged();
 	void onInjectChanged();
@@ -193,7 +205,7 @@ protected:
 
 SshSerialTapProSession.construct(doc.PluginHost* pluginHost) {
 	basetype.construct(pluginHost);
-	m_ssh.construct(pluginHost);
+	m_ssh.construct(this, pluginHost);
 	m_urlUi.construct(pluginHost, m_socketPropertySet, ui.SshHwcUrlUi.DeviceKind.Usb, "ioninja-hwc", "_serial-tap-pro", "Serial Tap Pro");
 	m_uploader.construct(pluginHost, m_ssh);
 	m_uploaderDlg.construct(m_uploader);
@@ -210,7 +222,7 @@ SshSerialTapProSession.construct(doc.PluginHost* pluginHost) {
 
 	createUi();
 
-	m_uploader.m_onVersion += onFirmwareVersion;
+	m_uploader.m_onVersion += onVersion;
 	m_uploader.m_onUpdateCompleted += onUpdateCompleted;
 	m_ssh.m_onLoginDlgCompleted += [](
 		string_t userName,
@@ -225,7 +237,6 @@ SshSerialTapProSession.construct(doc.PluginHost* pluginHost) {
 	m_ssh.m_onConnected += onConnected;
 	m_ssh.m_onDisconnected += onDisconnected;
 	bindingof(m_ssh.m_state) += onTransportStateChanged;
-	m_ssh.m_sink = this;
 
 	pluginHost.m_log.addSelectionProcessor(log.ThroughputCalcRangeProcessor.factory~(m_throughputInfoSet));
 	pluginHost.m_log.addSelectionProcessor(log.ChecksumCalcRangeProcessor.factory~(m_checksumInfoSet));
@@ -342,6 +353,7 @@ void SshSerialTapProSession.createUi() {
 
 	m_pluginHost.m_propertyGrid.resizeNameColumnToContents();
 	m_pluginHost.m_informationGrid.resizeNameColumnToContents();
+	m_pluginHost.resizeFormToContents(ui.SizePolicy.Minimum);
 
 	m_urlUi.enumerate();
 	m_uiReactor.start();
@@ -432,14 +444,23 @@ catch:
 	disconnect();
 }
 
-void SshSerialTapProSession.onFirmwareVersion(io.RpdVersion version) {
-	// same as the local session: old firmware needs the bootloader updated first
+void SshSerialTapProSession.onVersion(
+	uint32_t hwcVersion,
+	io.RpdVersion rpdVersion
+) {
+	if (rpdVersion.m_hardwareVersion == SerialTapProHardwareVersion.Max10M25) {
+		if (!hwcVersion)
+			throw "please update remote ioninja-hwc to support this hardware revision of Serial Tap Pro";
 
-	if (version.m_firmwareVersion < 0x0102) {
+		m_state = State.UploadingFirmware;
+		m_uploader.update(SerialTapPro10M25FirmwareFileName);
+	} else if (rpdVersion.m_firmwareVersion < SerialTapProFirmwareVersion.BootloaderFix) {
 		m_state = State.UploadingBootloader;
-		m_uploader.update(SerialTapProBootloaderFileName, true);
-	} else
+		m_uploader.update(SerialTapProBlFirmwareFileName, true);
+	} else {
+		m_state = State.UploadingFirmware;
 		m_uploader.update(SerialTapProFirmwareFileName);
+	}
 
 	return;
 
@@ -454,10 +475,9 @@ void SshSerialTapProSession.onUpdateCompleted(bool result) {
 		return;
 	}
 
-	if (m_state == State.UploadingBootloader) {
-		m_state = State.UploadingFirmware;
-		m_uploader.update(SerialTapProFirmwareFileName);
-	} else
+	if (m_state == State.UploadingBootloader)
+		m_uploader.queryVersion(); // the device now runs the fixed bootloader
+	else
 		requestCapture();
 
 	return;
@@ -678,70 +698,61 @@ void SshSerialTapProSession.restoreDefaultProperties() {
 }
 
 bool errorcode SshSerialTapProSession.dispatch(
-	uint_t code,
+	uint64_t code,
 	variant_t in,
 	variant_t* out
 ) {
 	switch (code) {
-	case SerialTapProDispatchCode.GetBaudRate:
-		*out = m_serialUi.m_baudRate;
-		break;
-
-	case SerialTapProDispatchCode.SetBaudRate:
-		m_serialUi.m_baudRate = in;
-		onBaudRateChanged();
-		break;
-
-	case SerialTapProDispatchCode.GetDataBits:
-		*out = m_serialUi.m_dataBits;
-		break;
-
-	case SerialTapProDispatchCode.SetDataBits:
-		uint_t dataBits = in;
-		m_serialUi.m_dataBits = dataBits;
-		onDataBitsChanged();
-		break;
-
-	case SerialTapProDispatchCode.GetParity:
-		*out = m_serialUi.m_parity;
-		break;
-
-	case SerialTapProDispatchCode.SetParity:
-		io.SerialParity parity = in;
-		m_serialUi.m_parity = parity;
-		onParityChanged();
-		break;
-
-	case SerialTapProDispatchCode.GetStopBits:
-		*out = m_serialUi.m_stopBits;
-		break;
-
-	case SerialTapProDispatchCode.SetStopBits:
-		io.SerialStopBits stopBits = in;
-		m_serialUi.m_stopBits = stopBits;
-		onStopBitsChanged();
-		break;
-
-	case SerialTapProDispatchCode.GetStatusLines:
-	case SerialTapProDispatchCode.GetDtr:
-	case SerialTapProDispatchCode.GetRts:
-		// not yet
-		break;
-
-	case SerialTapProDispatchCode.Capture:
-		return connect();
-
-	case SerialTapProDispatchCode.StopCapture:
-		disconnect();
-		break;
-
 	case SerialTapProInternalDispatchCode.Flip:
 		m_decoder.flip(in);
 		break;
 
+	case ias.SerialDispatchCode.GetBaudRate:
+	case ias.SerialDispatchCode.SetBaudRate:
+	case ias.SerialDispatchCode.GetDataBits:
+	case ias.SerialDispatchCode.SetDataBits:
+	case ias.SerialDispatchCode.GetParity:
+	case ias.SerialDispatchCode.SetParity:
+	case ias.SerialDispatchCode.GetStopBits:
+	case ias.SerialDispatchCode.SetStopBits:
+		return dispatchSerial(code, in, out);
+
+	case ias.SerialDispatchCode.GetDtr:
+		*out = (m_decoder.m_lines & SerialTapProLines.Dtr) != 0;
+		break;
+
+	case ias.SerialDispatchCode.SetDtr:
+		m_tapUi.m_dtrAction.m_isChecked = in;
+		onDtrRtsChanged();
+		break;
+
+	case ias.SerialDispatchCode.GetRts:
+		*out = (m_decoder.m_lines & SerialTapProLines.Rts) != 0;
+		break;
+
+	case ias.SerialDispatchCode.SetRts:
+		m_tapUi.m_rtsAction.m_isChecked = in;
+		onDtrRtsChanged();
+		break;
+
+	case ias.SerialDispatchCode.GetStatusLines:
+		*out = (io.SerialStatusLines)(m_decoder.m_lines & SerialTapProLines.StatusLineMask);
+		break;
+
+	case ias.SshDispatchCode.GetUrl:
+	case ias.SshDispatchCode.SetUrl:
+	case ias.SshDispatchCode.GetUserName:
+	case ias.SshDispatchCode.SetUserName:
+	case ias.SshDispatchCode.SetPassword:
+	case ias.SshDispatchCode.SetPasswordNextConnectOnly:
+	case ias.SshDispatchCode.GetState:
+	case ias.SshDispatchCode.Connect:
+	case ias.SshDispatchCode.Disconnect:
+	case ias.SshDispatchCode.ShowDevicePopup:
+		return dispatchSsh(code, in, out);
+
 	default:
-		std.setError("unsupported dispatch code");
-		return false;
+		return std.fail("unsupported dispatch code");
 	}
 
 	return true;

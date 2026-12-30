@@ -17,12 +17,20 @@ import "log_ThroughputCalc.jnc"
 import "log_ChecksumCalc.jnc"
 import "std_Buffer.jnc"
 import "SerialLog/SerialLogRecordCode.jnc"
+import "doc_SerialDispatchImpl.jnc"
+import "doc_SshDispatchImpl.jnc"
 
 //..............................................................................
 
 class SshSerialSession:
 	doc.Session,
-	iox.HwcTransportSink {
+	iox.HwcSink,
+	doc.SerialDispatchImpl<SshSerialSession>,
+	doc.SshDispatchImpl<SshSerialSession> {
+	friend
+		doc.SerialDispatchImpl,
+		doc.SshDispatchImpl;
+
 protected:
 	alias State = iox.SshChannel.State;
 
@@ -122,6 +130,12 @@ public:
 		disconnect();
 	}
 
+	override bool errorcode dispatch(
+		uint64_t code,
+		variant_t in,
+		variant_t* out
+	);
+
 protected:
 	void onComboEnter() {
 		try connect();
@@ -167,7 +181,7 @@ protected:
 
 SshSerialSession.construct(doc.PluginHost* pluginHost) {
 	basetype.construct(pluginHost);
-	m_ssh.construct(pluginHost);
+	m_ssh.construct(this, pluginHost);
 	m_urlUi.construct(pluginHost, m_socketPropertySet, ui.SshHwcUrlUi.DeviceKind.SerialPort, "ioninja-hwc", "_serial", "Serial Port");
 
 	m_ssh.m_onLoginDlgCompleted += [](
@@ -185,7 +199,6 @@ SshSerialSession.construct(doc.PluginHost* pluginHost) {
 	}
 
 	m_ssh.m_onDisconnected += onDisconnected;
-	m_ssh.m_sink = this;
 
 	createUi();
 
@@ -291,6 +304,7 @@ void SshSerialSession.createUi() {
 
 	m_pluginHost.m_propertyGrid.resizeNameColumnToContents();
 	m_pluginHost.m_informationGrid.resizeNameColumnToContents();
+	m_pluginHost.resizeFormToContents(ui.SizePolicy.Minimum);
 
 	m_urlUi.enumerate();
 	m_uiReactor.start();
@@ -416,10 +430,8 @@ size_t errorcode SshSerialSession.transmit(
 	void const* p,
 	size_t size
 ) {
-	if (m_ssh.m_state != State.Connected) {
-		std.setError("serial port not opened");
-		return -1;
-	}
+	if (m_ssh.m_state != State.Connected)
+		return std.failEx(-1, "serial port not opened");
 
 	io.HwcMsgHdr hdr;
 	hdr.m_stx = 0x02;
@@ -767,6 +779,53 @@ reactor SshSerialSession.m_uiReactor {
 	updateLineInfoValue(InfoId.Dsr, m_statusLines & io.SerialStatusLines.Dsr);
 	updateLineInfoValue(InfoId.Cts, m_statusLines & io.SerialStatusLines.Cts);
 	updateLineInfoValue(InfoId.BreakCondition, m_breakCondition);
+}
+
+bool errorcode SshSerialSession.dispatch(
+	uint64_t code,
+	variant_t in,
+	variant_t* out
+) {
+	switch (code) {
+	case ias.SerialDispatchCode.GetBaudRate:
+	case ias.SerialDispatchCode.SetBaudRate:
+	case ias.SerialDispatchCode.GetDataBits:
+	case ias.SerialDispatchCode.SetDataBits:
+	case ias.SerialDispatchCode.GetParity:
+	case ias.SerialDispatchCode.SetParity:
+	case ias.SerialDispatchCode.GetStopBits:
+	case ias.SerialDispatchCode.SetStopBits:
+	case ias.SerialDispatchCode.GetFlowControl:
+	case ias.SerialDispatchCode.SetFlowControl:
+	case ias.SerialDispatchCode.GetDtr:
+	case ias.SerialDispatchCode.SetDtr:
+	case ias.SerialDispatchCode.GetRts:
+	case ias.SerialDispatchCode.SetRts:
+	case ias.SerialDispatchCode.GetBreakCondition:
+	case ias.SerialDispatchCode.SetBreakCondition:
+		return dispatchSerial(code, in, out);
+
+	case ias.SerialDispatchCode.GetStatusLines:
+		*out = m_statusLines;
+		break;
+
+	case ias.SshDispatchCode.GetUrl:
+	case ias.SshDispatchCode.SetUrl:
+	case ias.SshDispatchCode.GetUserName:
+	case ias.SshDispatchCode.SetUserName:
+	case ias.SshDispatchCode.SetPassword:
+	case ias.SshDispatchCode.SetPasswordNextConnectOnly:
+	case ias.SshDispatchCode.GetState:
+	case ias.SshDispatchCode.Connect:
+	case ias.SshDispatchCode.Disconnect:
+	case ias.SshDispatchCode.ShowDevicePopup:
+		return dispatchSsh(code, in, out);
+
+	default:
+		return std.fail("unsupported dispatch code");
+	}
+
+	return true;
 }
 
 //..............................................................................

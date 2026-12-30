@@ -17,12 +17,16 @@ import "log_ChecksumCalc.jnc"
 import "std_Buffer.jnc"
 import "I2cSpiTapLogRecordCode.jnc"
 import "I2cSpiTapHwc.jnc"
+import "doc_RdvDispatchImpl.jnc"
 
 //..............................................................................
 
 class RdvI2cSpiTapSession:
 	doc.Session,
-	iox.HwcTransportSink {
+	iox.HwcSink,
+	doc.RdvDispatchImpl<RdvI2cSpiTapSession> {
+	friend doc.RdvDispatchImpl;
+
 protected:
 	alias RdvState = iox.Rendezvous.State;
 	alias Protocol = I2cSpiTapHwcUi.Protocol;
@@ -105,9 +109,21 @@ public:
 		disconnect();
 	}
 
+	override bool errorcode dispatch(
+		uint64_t code,
+		variant_t in,
+		variant_t* out
+	);
+
 protected:
 	void onProtocolChanged();
 	void onConnected();
+
+	void onVersion(
+		uint32_t hwcVersion,
+		io.RpdVersion rpdVersion
+	);
+
 	void onDisconnected();
 	void onTransportStateChanged();
 	void onUpdateCompleted(bool result);
@@ -133,7 +149,7 @@ protected:
 
 RdvI2cSpiTapSession.construct(doc.PluginHost* pluginHost) {
 	basetype.construct(pluginHost);
-	m_rdv.construct(pluginHost);
+	m_rdv.construct(this, pluginHost);
 	m_rdvUi.construct(pluginHost, io.RendezvousHwcPeripheralKind.I2cSpiTap, "I2C/SPI Tap");
 	m_tapUi.construct(pluginHost);
 	m_uploader.construct(pluginHost, m_rdv);
@@ -141,11 +157,11 @@ RdvI2cSpiTapSession.construct(doc.PluginHost* pluginHost) {
 
 	createUi();
 
+	m_uploader.m_onVersion += onVersion;
 	m_uploader.m_onUpdateCompleted += onUpdateCompleted;
 	m_rdv.m_onConnected += onConnected;
 	m_rdv.m_onDisconnected += onDisconnected;
 	bindingof(m_rdv.m_state) += onTransportStateChanged;
-	m_rdv.m_sink = this;
 
 	pluginHost.m_log.addSelectionProcessor(log.ThroughputCalcRangeProcessor.factory~(m_throughputInfoSet));
 	pluginHost.m_log.addSelectionProcessor(log.ChecksumCalcRangeProcessor.factory~(m_checksumInfoSet));
@@ -222,10 +238,8 @@ void RdvI2cSpiTapSession.createUi() {
 
 bool errorcode RdvI2cSpiTapSession.connect() {
 	iox.RendezvousHwcDevice* device = m_rdvUi.m_device;
-	if (!device) {
-		std.setError("no remote I2C/SPI Tap selected");
-		return false;
-	}
+	if (!device)
+		return std.fail("no remote I2C/SPI Tap selected");
 
 	disconnect();
 	startSession();
@@ -333,6 +347,21 @@ void RdvI2cSpiTapSession.onConnected() {
 
 	m_rdv.writeActivateDeviceMsg(m_device, m_tapUi.getControllerKind(), io.HwcCmdLineFlags.Suspend);
 	m_stdSessionInfoSet.startSession(m_pluginHost.m_mainThreadScheduler);
+	m_uploader.queryVersion();
+	return;
+
+catch:
+	m_logWriter.writeLastError(log.StdRecordCode.Error);
+	disconnect();
+}
+
+void RdvI2cSpiTapSession.onVersion(
+	uint32_t hwcVersion,
+	io.RpdVersion rpdVersion
+) {
+	if (!hwcVersion)
+		throw "a new ioninja-hwc is needed for this version of I2C/SPI decoder";
+
 	m_uploader.update(m_tapUi.getFirmwareFileName());
 	return;
 
@@ -416,6 +445,39 @@ reactor RdvI2cSpiTapSession.m_uiReactor {
 	m_statusPaneTable[StatusPaneId.State].m_text = m_rdv.m_stateStringTable[m_rdv.m_state];
 	m_statusPaneTable[StatusPaneId.RemoteAddress].m_text = m_rdv.m_state ? m_rdv.m_url : "<tap-url>";
 	m_statusPaneTable[StatusPaneId.RemoteAddress].m_isVisible = m_rdv.m_state != RdvState.Closed;
+}
+
+bool errorcode RdvI2cSpiTapSession.dispatch(
+	uint64_t code,
+	variant_t in,
+	variant_t* out
+) {
+	switch (code) {
+	case I2cSpiTapDispatchCodeBase.GetProtocol:
+	case I2cSpiTapDispatchCodeBase.SetProtocol:
+	case I2cSpiTapDispatchCodeBase.GetSpiMode:
+	case I2cSpiTapDispatchCodeBase.SetSpiMode:
+	case I2cSpiTapDispatchCodeBase.GetSpiDataBits:
+	case I2cSpiTapDispatchCodeBase.SetSpiDataBits:
+	case I2cSpiTapDispatchCodeBase.GetSpiBigEndian:
+	case I2cSpiTapDispatchCodeBase.SetSpiBigEndian:
+	case I2cSpiTapDispatchCodeBase.GetSpiFlipMosiMiso:
+	case I2cSpiTapDispatchCodeBase.SetSpiFlipMosiMiso:
+		return m_tapUi.dispatch(code, in, out);
+
+	case ias.RdvDispatchCode.GetDevice:
+	case ias.RdvDispatchCode.SetDevice:
+	case ias.RdvDispatchCode.GetServerUrl:
+	case ias.RdvDispatchCode.SetServerUrl:
+	case ias.RdvDispatchCode.GetState:
+	case ias.RdvDispatchCode.Connect:
+	case ias.RdvDispatchCode.Disconnect:
+	case ias.RdvDispatchCode.ShowDevicePopup:
+		return dispatchRdv(code, in, out);
+
+	default:
+		return std.fail("unsupported dispatch code");
+	}
 }
 
 //..............................................................................

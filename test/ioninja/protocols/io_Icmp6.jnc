@@ -3,6 +3,8 @@
 // ICMPv6 (Internet control message protocol for IPv6) packets
 //
 
+import "io_LayoutUtils.jnc"
+
 namespace io {
 
 //! \addtogroup proto-icmp
@@ -46,26 +48,27 @@ enum Icmp6Type: uint8_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "ICMPv6",
-	formatDigestFunc = formatIcmp6Digest
+	name = "ICMPv6",
+	digestFormatFunc = formatIcmp6Digest,
+	digest = log.Digest.Layer
 ]
 struct Icmp6Hdr {
-	[ displayName = "Type" ]
+	[ name = "Type" ]
 	IcmpType m_type;
 
-	[ displayName = "Code" ]
+	[ name = "Code" ]
 	uint8_t m_code;
 
 	[
-		displayName = "Checksum",
+		name = "Checksum",
 		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_checksum;
 
-	[ displayName = "Identifier" ]
+	[ name = "Identifier" ]
 	bigendian uint16_t m_id;
 
-	[ displayName = "Sequence number" ]
+	[ name = "Sequence number" ]
 	bigendian uint16_t m_seqNumber;
 }
 
@@ -74,6 +77,22 @@ struct Icmp6Hdr {
 string_t formatIcmp6Digest(void const* p) {
 	Icmp6Hdr const* hdr = (Icmp6Hdr const*)p;
 	return typeof(Icmp6Type).getValueName(&hdr.m_type);
+}
+
+//..............................................................................
+
+void layoutIcmp6(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+
+	dylayout (layout) {
+		[ @Icmp6Hdr, @TransportLayerAttr ]
+		dyfield Icmp6Hdr icmp6Hdr;
+	}
+
+	layoutPayload(layout, "ICMPv6 payload", getTailSize(layout, end));
 }
 
 //..............................................................................

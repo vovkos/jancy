@@ -8,12 +8,10 @@ import "log_RecordCode.jnc"
 //..............................................................................
 
 enum OsdpLogRecordCode: uint64_t {
-	Packet              = 0x01d6a38a95ff0d00 | log.RecordCodeFlags.Foldable,
+	Packet_0            = 0x01d6a38a95ff0d00 | log.RecordCodeFlags.Foldable, // 6.0.0: the full packet tree, in-line
 	InvalidPacketLength = 0x01d6a38a95ff0d01,
-}
-
-enum OsdpLogPartCode {
-	RawPacket,
+	Packet              = 0x01d6a38a95ff0d02, // a packet digest
+	PacketDetails       = 0x01d6a38a95ff0d03 | log.RecordCodeFlags.Foldable, // detailized Packet
 }
 
 //..............................................................................

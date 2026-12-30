@@ -19,7 +19,13 @@ enum {
 struct RpdVersion {
 	uint8_t m_hardwareVersion;
 	uint8_t m_firmwareType;
-	bigendian uint16_t m_firmwareVersion;
+	union {
+		bigendian uint16_t m_firmwareVersion;
+		struct {
+			uint8_t m_firmwareMajorVersion;
+			uint8_t m_firmwareMinorVersion;
+		}
+	}
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .

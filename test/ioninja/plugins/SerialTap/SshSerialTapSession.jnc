@@ -19,12 +19,20 @@ import "log_ThroughputCalc.jnc"
 import "log_ChecksumCalc.jnc"
 import "std_Buffer.jnc"
 import "SerialLog/SerialLogRecordCode.jnc"
+import "doc_SerialDispatchImpl.jnc"
+import "doc_SshDispatchImpl.jnc"
 
 //..............................................................................
 
 class SshSerialTapSession:
 	doc.Session,
-	iox.HwcTransportSink {
+	iox.HwcSink,
+	doc.SerialDispatchImpl<SshSerialTapSession>,
+	doc.SshDispatchImpl<SshSerialTapSession> {
+	friend
+		doc.SerialDispatchImpl,
+		doc.SshDispatchImpl;
+
 protected:
 	alias State = iox.SshChannel.State;
 
@@ -119,6 +127,12 @@ public:
 		disconnect();
 	}
 
+	override bool errorcode dispatch(
+		uint64_t code,
+		variant_t in,
+		variant_t* out
+	);
+
 protected:
 	void onDisconnected();
 
@@ -155,7 +169,7 @@ protected:
 
 SshSerialTapSession.construct(doc.PluginHost* pluginHost) {
 	basetype.construct(pluginHost);
-	m_ssh.construct(pluginHost);
+	m_ssh.construct(this, pluginHost);
 	m_urlUi.construct(pluginHost, m_socketPropertySet, ui.SshHwcUrlUi.DeviceKind.Usb, "ioninja-hwc", "_serial-tap", "Serial Tap");
 
 	createUi();
@@ -175,7 +189,6 @@ SshSerialTapSession.construct(doc.PluginHost* pluginHost) {
 	}
 
 	m_ssh.m_onDisconnected += onDisconnected;
-	m_ssh.m_sink = this;
 
 	pluginHost.m_log.addSelectionProcessor(log.ThroughputCalcRangeProcessor.factory~(m_throughputInfoSet));
 	pluginHost.m_log.addSelectionProcessor(log.ChecksumCalcRangeProcessor.factory~(m_checksumInfoSet));
@@ -295,6 +308,7 @@ void SshSerialTapSession.createUi() {
 
 	m_pluginHost.m_propertyGrid.resizeNameColumnToContents();
 	m_pluginHost.m_informationGrid.resizeNameColumnToContents();
+	m_pluginHost.resizeFormToContents(ui.SizePolicy.Minimum);
 
 	m_urlUi.enumerate();
 	m_uiReactor.start();
@@ -669,6 +683,53 @@ reactor SshSerialTapSession.m_uiReactor {
 	updateLineInfoValue(InfoId.Rts, m_controlLines & io.SerialStatusLines.Cts);
 	updateLineInfoValue(InfoId.Dsr, m_statusLines & io.SerialStatusLines.Dsr);
 	updateLineInfoValue(InfoId.Cts, m_statusLines & io.SerialStatusLines.Cts);
+}
+
+bool errorcode SshSerialTapSession.dispatch(
+	uint64_t code,
+	variant_t in,
+	variant_t* out
+) {
+	switch (code) {
+	case ias.SerialDispatchCode.GetBaudRate:
+	case ias.SerialDispatchCode.SetBaudRate:
+	case ias.SerialDispatchCode.GetDataBits:
+	case ias.SerialDispatchCode.SetDataBits:
+	case ias.SerialDispatchCode.GetParity:
+	case ias.SerialDispatchCode.SetParity:
+	case ias.SerialDispatchCode.GetStopBits:
+	case ias.SerialDispatchCode.SetStopBits:
+		return dispatchSerial(code, in, out);
+
+	case ias.SerialDispatchCode.GetDtr:
+		*out = (m_controlLines & io.SerialStatusLines.Dsr) != 0;
+		break;
+
+	case ias.SerialDispatchCode.GetRts:
+		*out = (m_controlLines & io.SerialStatusLines.Cts) != 0;
+		break;
+
+	case ias.SerialDispatchCode.GetStatusLines:
+		*out = m_statusLines;
+		break;
+
+	case ias.SshDispatchCode.GetUrl:
+	case ias.SshDispatchCode.SetUrl:
+	case ias.SshDispatchCode.GetUserName:
+	case ias.SshDispatchCode.SetUserName:
+	case ias.SshDispatchCode.SetPassword:
+	case ias.SshDispatchCode.SetPasswordNextConnectOnly:
+	case ias.SshDispatchCode.GetState:
+	case ias.SshDispatchCode.Connect:
+	case ias.SshDispatchCode.Disconnect:
+	case ias.SshDispatchCode.ShowDevicePopup:
+		return dispatchSsh(code, in, out);
+
+	default:
+		return std.fail("unsupported dispatch code");
+	}
+
+	return true;
 }
 
 //..............................................................................

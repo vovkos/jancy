@@ -1,31 +1,10 @@
 import "log_Representation.jnc"
+import "log_RepresenterUtils.jnc"
 import "std_String.jnc"
 
 namespace log {
 
 //..............................................................................
-
-typedef string_t FormatFunc(void const* p);
-
-typedef string_t FormatExFunc(
-	void const* p,
-	size_t size
-);
-
-string_t getDisplayName(jnc.ModuleItemDecl* decl) {
-	string_t displayName = decl.findAttributeValue("displayName");
-	return displayName ? displayName : decl.m_name;
-}
-
-string_t getStructDigest(
-	jnc.StructType* type,
-	void const* p
-) {
-	FormatFunc thin* formatDigestFunc = type.findAttributeValue("formatDigestFunc");
-	return formatDigestFunc ? formatDigestFunc(p) : null;
-}
-
-// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 void representStruct(
 	Representation* representation,
@@ -46,7 +25,7 @@ void representStruct(
 			name = getDisplayName(type);
 
 		if (!(foldFlags & structFoldFlag)) {
-			string_t digest = getStructDigest(type, p0);
+			string_t digest = getDigest(type, p0, type.m_size);
 
 			representation.addHyperText($"%1[\e^+%2\e[34m+\e[m] \e[1m%3%4%5"(
 				indent.m_sz,
@@ -91,34 +70,19 @@ void representStruct(
 			continue;
 		}
 
-		string_t valueString;
+		string_t valueString = getValueString(
+			field,
+			field.m_type,
+			field.m_ptrTypeFlags,
+			field.m_bitOffset,
+			field.m_bitCount,
+			p
+		);
 
-		FormatFunc thin* formatFunc = field.findAttributeValue("formatFunc");
-		if (formatFunc)
-			valueString = formatFunc(p);
-		else {
-			string_t formatSpec = field.findAttributeValue("formatSpec");
-			jnc.Type* displayType = field.findAttributeValue("displayType");
-
-			if (!displayType)
-				valueString = field.getValueString(p, formatSpec);
-			else if (!(field.m_ptrTypeFlags & (jnc.PtrTypeFlags.BitField | jnc.PtrTypeFlags.BigEndian)))
-				valueString = displayType.getValueString(p, formatSpec);
-			else {
-				jnc.DataPtrType* displayPtrType = (field.m_ptrTypeFlags & jnc.PtrTypeFlags.BitField) ?
-					displayType.getDataPtrType(field.m_bitOffset, field.m_bitCount,,, field.m_ptrTypeFlags) :
-					displayType.getDataPtrType(,, field.m_ptrTypeFlags);
-
-				valueString = displayPtrType.getTargetValueString(p, formatSpec);
-			}
-		}
-
-		representation.addHyperText($"%1%2:\t\e^!0x%x,%4,%5\e[34m%6"(
+		representation.addHyperText($"%1%2%3:\t\e[34m%4"(
 			indent.m_sz,
+			getBinLink(binPartRecordCode, baseOffset + field.m_offset, field.m_type.m_size),
 			displayName,
-			binPartRecordCode,
-			baseOffset + field.m_offset,
-			field.m_type.m_size,
 			valueString
 		));
 	}

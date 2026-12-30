@@ -34,25 +34,25 @@ pragma(Alignment, 1);
 
 [
 	packetTemplate,
-	displayName = "My packet #1 (static)"
+	name = "My packet #1 (static)"
 ]
 struct MyPacket {
-	[ displayName = "Command" ]
+	[ name = "Command" ]
 	MyCommand m_field1;
 
-	[ displayName = "16-bit integer" ]
+	[ name = "16-bit integer" ]
 	int16_t m_field2;
 
-	[ displayName = "32-bit big-endian" ]
+	[ name = "32-bit big-endian" ]
 	bigendian int32_t m_field3;
 
-	[ displayName = "Name" ]
+	[ name = "Name" ]
 	char m_name[8];
 
-	[ displayName = "Length" ]
+	[ name = "Length" ]
 	uint16_t m_length;
 
-	[ displayName = "CRC-16" ]
+	[ name = "CRC-16" ]
 	uint16_t m_checksum;
 
 	[ userAction = "Initialize" ]
@@ -91,29 +91,29 @@ struct MyPacket {
 
 struct Hdr {
 	[
-		displayName = "Packet ID",
+		name = "Packet ID",
 		formatSpec = "#%d"
 	]
 	bigendian uint16_t m_id;
 
-	[ displayName = "Command" ]
+	[ name = "Command" ]
 	MyCommand m_command;
 }
 
 struct ReadWrite {
 	[
-		displayName = "Address",
+		name = "Address",
 		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_address;
 
-	[ displayName = "Length" ]
+	[ name = "Length" ]
 	uint8_t m_length;
 }
 
 [
 	packetTemplate,
-	displayName = "My packet #2 (dynamic)",
+	name = "My packet #2 (dynamic)",
 	fixedSize
 ]
 void layoutMyPacket(jnc.DynamicLayout* layout) {
@@ -127,7 +127,7 @@ void layoutMyPacket(jnc.DynamicLayout* layout) {
 		switch (hdr.m_command) {
 		case MyCommand.Open:
 			[
-				displayName = "Name",
+				name = "Name",
 				backColor = ui.StdColor.PastelYellow
 			]
 			dyfield char name[8];
@@ -152,7 +152,7 @@ void layoutMyPacket(jnc.DynamicLayout* layout) {
 			dyfield ReadWrite write;
 
 			[
-				displayName = "Data",
+				name = "Data",
 				backColor = ui.StdColor.PastelYellow,
 				binary
 			]

@@ -27,4 +27,4 @@ BacNetMsTpParser.jnc
 BacNetNpdu.jnc
 BacNetApdu.jnc
 
-log_RepresentDynamicLayout.jnc # temporary
+log_DynamicLayoutRepresenter.jnc # temporary

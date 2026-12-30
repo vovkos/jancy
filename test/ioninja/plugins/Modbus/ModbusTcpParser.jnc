@@ -16,7 +16,7 @@ protected:
 
 	override uint64_t getPacketRecordCode() {
 		return m_modbusRole == io.ModbusRole.Master ?
-			ModbusLogRecordCode.Packet_tcp_master  :
+			ModbusLogRecordCode.Packet_tcp_master :
 			ModbusLogRecordCode.Packet_tcp_slave;
 	}
 }

@@ -124,6 +124,12 @@ public:
 		size_t size
 	);
 
+	override bool errorcode dispatch(
+		uint64_t code,
+		variant_t in,
+		variant_t* out
+	);
+
 protected:
 	void onSerialSettingChanged();
 
@@ -138,13 +144,6 @@ protected:
 	void enumeratePorts() {
 		ui.enumerateSerialPorts(m_portCombo, m_portProp);
 	}
-
-	ui.ComboBox* createSerialSettingComboBox(
-		string_t labelText,
-		ui.EnumPropertyOption const* optionTable,
-		size_t optionCount,
-		function* onChanged()
-	);
 
 	void waitSerialEvents();
 	io.SerialOptions getSerialOptions();
@@ -360,27 +359,10 @@ void EzTapProSession.createUi() {
 
 	m_pluginHost.m_propertyGrid.resizeNameColumnToContents();
 	m_pluginHost.m_informationGrid.resizeNameColumnToContents();
+	m_pluginHost.resizeFormToContents(ui.SizePolicy.Minimum);
 
 	enumeratePorts();
 	m_uiReactor.start();
-}
-
-ui.ComboBox* EzTapProSession.createSerialSettingComboBox(
-	string_t labelText,
-	ui.EnumPropertyOption const* optionTable,
-	size_t optionCount,
-	function* onChanged()
-) {
-	m_pluginHost.m_toolBar.addLabel(labelText);
-	ui.ComboBox* comboBox = m_pluginHost.m_toolBar.addComboBox();
-
-	for (size_t i = 0; i < optionCount; i++)
-		comboBox.addItem(optionTable[i].m_text, optionTable[i].m_value);
-
-	comboBox.adjustSizeToContents();
-	bindingof(comboBox.m_currentIndex) += onChanged;
-
-	return comboBox;
 }
 
 void EzTapProSession.flipDteDce() {
@@ -599,10 +581,8 @@ bool errorcode EzTapProSession.decodeResponse(
 			uint_t code = *(uint8_t const*)p & EzTapResponseCode.Mask;
 
 			m_responseSize = g_ezTapResponseSizeMap[code];
-			if (!m_responseSize) {
-				std.setError("invalid packet from EZ-Tap Pro");
-				return false;
-			}
+			if (!m_responseSize)
+				return std.fail("invalid packet from EZ-Tap Pro");
 
 			m_responseBuffer.clear();
 			m_responseBuffer.reserve(m_responseSize);
@@ -667,12 +647,10 @@ bool errorcode EzTapProSession.decodeResponse(
 
 		case EzTapResponseCode.Error:
 			EzTapErrorParams const* params = (EzTapErrorParams const*)m_responseBuffer.m_p;
-			if (params.m_error == EzTapErrorCode.BufferOverflow) {
+			if (params.m_error == EzTapErrorCode.BufferOverflow)
 				m_logWriter.write(log.StdRecordCode.RxBufferFullLossy);
-			} else {
-				std.setError("invalid error code from EZ-Tap Pro");
-				return false;
-			}
+			else
+				return std.fail("invalid error code from EZ-Tap Pro");
 
 			break;
 
@@ -852,6 +830,69 @@ reactor EzTapProSession.m_uiReactor {
 	updateLineInfoValue(InfoId.Rts, m_dteControlLines & io.SerialStatusLines.Cts);
 	updateLineInfoValue(InfoId.Dsr, m_dceControlLines & io.SerialStatusLines.Dsr);
 	updateLineInfoValue(InfoId.Cts, m_dceControlLines & io.SerialStatusLines.Cts);
+}
+
+bool errorcode EzTapProSession.dispatch(
+	uint64_t code,
+	variant_t in,
+	variant_t* out
+) {
+	switch (code) {
+	case EzTapProDispatchCode.GetPortName:
+		*out = m_portCombo.m_currentText;
+		break;
+
+	case EzTapProDispatchCode.SetPortName:
+		m_portCombo.m_editText = in;
+		break;
+
+	case EzTapProDispatchCode.GetSignalLevel:
+		*out = m_signalLevelProp.m_value;
+		break;
+
+	case EzTapProDispatchCode.SetSignalLevel:
+		m_signalLevelProp.m_value = in;
+		break;
+
+	case EzTapProDispatchCode.GetFlipDteDce:
+		*out = m_actionTable[ActionId.Flip].m_isChecked;
+		break;
+
+	case EzTapProDispatchCode.SetFlipDteDce:
+		m_actionTable[ActionId.Flip].m_isChecked = in;
+		break;
+
+	case EzTapProDispatchCode.GetReadMode:
+		*out = m_readModeProp.m_value;
+		break;
+
+	case EzTapProDispatchCode.SetReadMode:
+		m_readModeProp.m_value = in;
+		break;
+
+	case EzTapProDispatchCode.GetReadInterval:
+		*out = m_readIntervalProp.m_value;
+		break;
+
+	case EzTapProDispatchCode.SetReadInterval:
+		m_readIntervalProp.m_value = in;
+		break;
+
+	case EzTapProDispatchCode.Capture:
+		if (in) // null = use the current port name
+			m_portCombo.m_editText = in;
+
+		return capture();
+
+	case EzTapProDispatchCode.StopCapture:
+		stopCapture();
+		break;
+
+	default:
+		return std.fail("unsupported dispatch code");
+	}
+
+	return true;
 }
 
 //..............................................................................

@@ -34,7 +34,7 @@ ModbusDispatchCode.jnc
 
 io_Modbus.jnc
 io_ModbusTemplates.jnc
-log_RepresentDynamicLayout.jnc
+log_DynamicLayoutRepresenter.jnc
 
 [dispatch-scripts]
 

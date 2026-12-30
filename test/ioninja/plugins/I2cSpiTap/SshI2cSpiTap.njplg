@@ -17,11 +17,14 @@ log-guid    = db8c8923-a699-46cc-be7c-f0bcd523082b  # socket
 icon        = images/sniffer.png
 small-icon  = images/sniffer-16x16.png
 
-session-class = SshI2cSpiTapSession
+session-class     = SshI2cSpiTapSession
+dispatch-class    = SshI2cSpiTapDispatch
+dispatch-variable = g_i2cSpiTap
 
 [required-capabilities]
 
 org.jancy.io.net
+org.jancy.io.tcp
 org.jancy.io.ssh
 
 [optional-capabilities]
@@ -38,3 +41,10 @@ I2cSpiTapLogRecordCode.jnc
 Decoder.jnc
 I2cDecoder.jnc
 SpiDecoder.jnc
+I2cSpiTapDispatchCodeBase.jnc
+
+[dispatch-scripts]
+
+I2cSpiTapDispatchCodeBase.jnc
+I2cSpiTapDispatchBase.jnc
+SshI2cSpiTapDispatch.jnc

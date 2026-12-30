@@ -37,6 +37,7 @@ Proto_Dns.jnc
 Proto_Dhcp.jnc
 
 io_Loopback.jnc
+io_RawIp.jnc
 io_Ethernet.jnc
 io_Llc.jnc
 io_Arp.jnc

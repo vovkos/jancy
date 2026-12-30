@@ -8,9 +8,22 @@ import "log_RecordCode.jnc"
 //..............................................................................
 
 enum BacNetMsTpLogRecordCode: uint64_t {
-	ParseError = 0x01dac7a2551efdc0,
-	TxPacket   = 0x01dac7a2551efdc1 | log.RecordCodeFlags.Foldable,
-	RxPacket   = 0x01dac7a2551efdc2 | log.RecordCodeFlags.Foldable,
+	ParseError      = 0x01dac7a2551efdc0,
+
+	// 6.0.0: the full packet tree, in-line (no longer written; kept for old log files)
+
+	TxPacket_0      = 0x01dac7a2551efdc1 | log.RecordCodeFlags.Foldable,
+	RxPacket_0      = 0x01dac7a2551efdc2 | log.RecordCodeFlags.Foldable,
+
+	// a packet digest; detailized into Tx/RxPacketDetails
+
+	TxPacket        = 0x01dac7a2551efdc3,
+	RxPacket        = 0x01dac7a2551efdc4,
+
+	// the full packet tree, in the detail pane
+
+	TxPacketDetails = 0x01dac7a2551efdc5 | log.RecordCodeFlags.Foldable,
+	RxPacketDetails = 0x01dac7a2551efdc6 | log.RecordCodeFlags.Foldable,
 }
 
 //..............................................................................

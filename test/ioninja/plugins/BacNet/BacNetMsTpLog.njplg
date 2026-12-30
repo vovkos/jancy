@@ -11,7 +11,9 @@ guid        = 9ade09ff-3c68-4d0e-aeaa-f4cb1f862d5c
 icon        = images/plugin.png
 small-icon  = images/plugin-16x16.png
 
-log-representer-func = representBacNetMsTpLog
+log-representer-func  = representBacNetMsTpLog
+log-detailizer-func   = detailizeBacNetMsTpLog
+log-detail-fold-flags = 0x7f  # details expanded by default
 
 [scripts]
 
@@ -23,5 +25,9 @@ BacNetApdu.jnc
 [records]
 
 01dac7a2551efdc0 # ParseError
-81dac7a2551efdc1 # TxPacket
-81dac7a2551efdc2 # RxPacket
+81dac7a2551efdc1 # TxPacket_0
+81dac7a2551efdc2 # RxPacket_0
+01dac7a2551efdc3 # TxPacket
+01dac7a2551efdc4 # RxPacket
+81dac7a2551efdc5 # TxPacketDetails
+81dac7a2551efdc6 # RxPacketDetails

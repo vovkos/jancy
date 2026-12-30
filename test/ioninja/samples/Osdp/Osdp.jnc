@@ -3,6 +3,8 @@
 // OSDP definitions
 //
 
+import "log_RepresenterUtils.jnc"
+
 //..............................................................................
 
 enum OsdpChar: char {
@@ -29,27 +31,31 @@ enum OsdpDirection: uint8_t {
 pragma(Alignment, 1);
 
 struct OsdpHdr {
-	[ displayName = "SOM" ]
+	[ name = "SOM" ]
 	OsdpChar m_som;
 
-	[ displayName = "Address" ]
+	[
+		name = "Address",
+		digest = log.Digest.TitleValue,
+		digestFormatFunc = formatOsdpAddressDigest
+	]
 	uchar_t m_address   : 7;
 
 	[
-		displayName = "Direction",
-		displayType = typeof(OsdpDirection)
+		name = "Direction",
+		type = typeof(OsdpDirection)
 	]
 	uchar_t m_direction : 1;
 
-	[ displayName = "Length" ]
+	[ name = "Length" ]
 	uint16_t m_length;
 
-	[ displayName = "Sequence" ]
+	[ name = "Sequence" ]
 	uchar_t m_sqn  : 2;
 
 	[
-		displayName = "Control",
-		displayType = typeof(OsdpCtrl)
+		name = "Control",
+		type = typeof(OsdpCtrl)
 	]
 	uchar_t m_ctrl : 6;
 }
@@ -57,7 +63,13 @@ struct OsdpHdr {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct OsdpScbHdr {
+	[ name = "SCB length" ]
 	uchar_t m_length;
+
+	[
+		name = "SCB type",
+		formatSpec = "0x%02X"
+	]
 	uchar_t m_type;
 }
 
@@ -120,7 +132,11 @@ enum OsdpCmdReplyCode: uchar_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct OsdpCmdReply {
-	[ displayName = "Command/Reply Code" ]
+	[
+		name = "Command/Reply Code",
+		formatSpec = "0x%02X",
+		digest = log.Digest.TitleValue
+	]
 	OsdpCmdReplyCode m_code;
 }
 
@@ -128,10 +144,100 @@ struct OsdpCmdReply {
 
 struct OsdpCrc {
 	[
-		displayName = "CRC",
-		formatSpec  = "0x%04X"
+		name = "CRC",
+		formatSpec = "0x%04X"
 	]
 	uint16_t m_crc;
+}
+
+struct OsdpChecksum {
+	[
+		name = "Checksum",
+		formatSpec = "0x%02X"
+	]
+	uint8_t m_checksum;
+}
+
+//..............................................................................
+
+// shared by the log representer and the packet template
+
+[
+	packetTemplate,
+	name = "OSDP",
+	fixedSize
+]
+void layoutOsdpPacket(jnc.DynamicLayout* layout) {
+	[
+		backColor = ui.StdColor.PastelPurple,
+		ungroup
+	]
+	void HdrAttr;
+
+	[
+		backColor = ui.StdColor.PastelYellow,
+		digestFormatFunc = log.formatSizeDigest,
+		foldFlag = 2,
+		binary
+	]
+	void DataAttr;
+
+	dylayout (layout) {
+		[
+			name = "OSDP",
+			nameStyle = "\e[1m",
+			backColor = ui.StdColor.PastelGray,
+			foldFlag = 1,
+			root
+		]
+		dyfield osdp {
+			[ @HdrAttr ]
+			dyfield OsdpHdr hdr;
+
+			if (hdr.m_ctrl & OsdpCtrl.Scb) {
+				[ @HdrAttr ]
+				dyfield OsdpScbHdr scbHdr;
+
+				if (scbHdr.m_length > sizeof(OsdpScbHdr))
+					[
+						@DataAttr,
+						name = "SCB data"
+					]
+					dyfield char scbData[scbHdr.m_length - sizeof(OsdpScbHdr)];
+			}
+
+			[
+				backColor = ui.StdColor.PastelBlue,
+				ungroup
+			]
+			dyfield OsdpCmdReply cmdReply;
+
+			size_t trailerSize = getOsdpTrailerSize(&hdr);
+			if (layout.m_size + trailerSize < hdr.m_length)
+				[
+					@DataAttr,
+					name = "Data",
+					digest
+				]
+				dyfield char data[hdr.m_length - trailerSize - layout.m_size];
+
+			if (hdr.m_ctrl & OsdpCtrl.Crc)
+				[ @HdrAttr ]
+				dyfield OsdpCrc crc;
+			else
+				[ @HdrAttr ]
+				dyfield OsdpChecksum checksum;
+		}
+	}
+}
+
+size_t getOsdpTrailerSize(OsdpHdr const* hdr) {
+	return (hdr.m_ctrl & OsdpCtrl.Crc) ? sizeof(OsdpCrc) : sizeof(OsdpChecksum);
+}
+
+string_t formatOsdpAddressDigest(void const* p) {
+	OsdpHdr const* hdr = (OsdpHdr const*)(p - offsetof(OsdpHdr.m_address));
+	return $"%1 \e[34m%2\e[m"(hdr.m_direction ? "\u2190" : "\u2192", hdr.m_address);
 }
 
 //..............................................................................

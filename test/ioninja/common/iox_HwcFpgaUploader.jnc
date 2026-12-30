@@ -10,7 +10,7 @@
 //
 
 import "iox_FpgaUploaderBase.jnc"
-import "iox_HwcTransport.jnc"
+import "iox_HwcBase.jnc"
 import "io_HwcProto.jnc"
 import "io_base.jncx"
 import "io_MappedFile.jnc"
@@ -25,36 +25,38 @@ namespace iox {
 
 class HwcFpgaUploader:
 	FpgaUploaderBase,
-	HwcTransportSink {
+	HwcSink {
 protected:
 	enum {
 		BlockSize = 16 * 1024,
 	}
 
 protected:
-	HwcTransport* m_transport;
-	HwcTransportSink* m_prevSink;
+	HwcBase* m_hwc;
+	HwcSink* m_prevSink;
 	io.MappedFile m_file;
 	string_t m_fileName;
 	io.RpdVersion m_fileVersion;
 	size_t m_ackCount;   // Success replies to FpgaUploadBegin & FpgaUploadData
 	size_t m_ackTotal;
+	uint32_t m_hwcVersion; // 0x00MMmmrr, by queryVersion(); 0 if ioninja-hwc is too old to report it
+	std.Buffer m_hwcVersionErrorMsg; // Error/ErrorString message while querying ioninja-hwc version
 
 public:
-	event m_onVersion(io.RpdVersion version); // queryVersion() completed
+	event m_onVersion(
+		uint32_t hwcVersion,
+		io.RpdVersion rpdVersion
+	); // queryVersion() completed
 
 public:
 	construct(
 		doc.PluginHost* pluginHost,
-		HwcTransport* transport
-	) {
-		basetype.construct(pluginHost);
-		m_transport = transport;
-	}
+		HwcBase* hwc
+	);
 
 	override void cancel();
 
-	bool errorcode queryVersion();
+	bool errorcode queryVersion(); // m_onVersion will be fired upon completion
 
 	bool errorcode update(
 		string_t fileName,
@@ -62,24 +64,43 @@ public:
 	);
 
 protected:
-	override void onMsg(io.HwcMsgHdr const* hdr);
+	override void onMsg(io.HwcMsgHdr const* hdr) {
+		if (!processMsg(hdr))
+			m_prevSink.onMsg(hdr);
+	}
 
 	override void onOobData(
 		void const* p,
 		size_t size
-	);
+	) {
+		m_prevSink.onOobData(p, size);
+	}
 
-	void start(FpgaUploaderState state); // take over the transport
-	void stop();                         // hand it back, go idle
+	void start(); // take over the transport
+	void stop();  // hand it back, go idle
 	bool processMsg(io.HwcMsgHdr const* hdr); // false if not ours
 	bool errorcode startUpload();
-	void onVersion(io.HwcFpgaVersionParams const* params);
-	void onProgress(io.HwcFpgaUploadProgressParams const* params);
+	void processHwcVersion(uint32_t version);
+	void processRpdVersion(io.HwcFpgaVersionParams const* params);
+	void processError(io.HwcMsgHdr const* hdr);
+	void processProgress(io.HwcFpgaUploadProgressParams const* params);
 	void complete(bool result);
-	void fail();
+
+	void fail() {
+		m_logWriter.writeLastError(log.StdRecordCode.Error);
+		complete(false);
+	}
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+HwcFpgaUploader.construct(
+	doc.PluginHost* pluginHost,
+	HwcBase* hwc
+) {
+	basetype.construct(pluginHost);
+	m_hwc = hwc;
+}
 
 void HwcFpgaUploader.cancel() {
 	switch (m_state) {
@@ -90,7 +111,7 @@ void HwcFpgaUploader.cancel() {
 	case FpgaUploaderState.Erasing:
 	case FpgaUploaderState.Writing:
 	case FpgaUploaderState.Loading:
-		try m_transport.writeMsg(io.HwcMsgCode.FpgaUploadCancel);
+		try m_hwc.writeMsg(io.HwcMsgCode.FpgaUploadCancel);
 		break;
 	}
 
@@ -99,9 +120,15 @@ void HwcFpgaUploader.cancel() {
 }
 
 bool errorcode HwcFpgaUploader.queryVersion() {
-	cancel();
-	start(FpgaUploaderState.QueryingVersion);
-	m_transport.writeMsg(io.HwcMsgCode.FpgaGetVersion);
+	start();
+
+	m_hwcVersion = 0;
+	m_hwcVersionErrorMsg.clear();
+	m_state = FpgaUploaderState.QueryingHwcVersion;
+
+	// an old ioninja-hwc rejects GetVersion; FpgaVersion still comes (even if the rejection gets lost)
+	m_hwc.writeMsg(io.HwcMsgCode.GetVersion);
+	m_hwc.writeMsg(io.HwcMsgCode.FpgaGetVersion);
 	return true;
 
 catch:
@@ -113,8 +140,7 @@ bool errorcode HwcFpgaUploader.update(
 	string_t fileName,
 	bool skipVersionCheck
 ) {
-	cancel();
-	start(FpgaUploaderState.CheckingVersion);
+	start();
 
 	m_file.open(fileName, io.FileOpenFlags.ReadOnly);
 	io.RpdHdr const* hdr = (io.RpdHdr const*)m_file.view(0, sizeof(io.RpdHdr), false);
@@ -123,8 +149,10 @@ bool errorcode HwcFpgaUploader.update(
 
 	if (skipVersionCheck)
 		startUpload();
-	else
-		m_transport.writeMsg(io.HwcMsgCode.FpgaGetVersion);
+	else {
+		m_state = FpgaUploaderState.CheckingIfUpToDate;
+		m_hwc.writeMsg(io.HwcMsgCode.FpgaGetVersion);
+	}
 
 	return true;
 
@@ -133,15 +161,14 @@ catch:
 	return false; // don't write log error (session will do that)
 }
 
-void HwcFpgaUploader.start(FpgaUploaderState state) {
-	m_prevSink = m_transport.m_sink;
-	m_transport.m_sink = this;
-	m_state = state;
+void HwcFpgaUploader.start() {
+	cancel();
+	m_prevSink = m_hwc.m_sink;
+	m_hwc.m_sink = this;
 }
 
 void HwcFpgaUploader.stop() {
-	m_transport.m_sink = m_prevSink;
-	m_prevSink = null;
+	m_hwc.m_sink = m_prevSink;
 	m_file.close();
 	m_state = FpgaUploaderState.Idle;
 }
@@ -160,31 +187,18 @@ bool errorcode HwcFpgaUploader.startUpload() {
 	m_ackCount = 0;
 	m_ackTotal = 1 + (fileSize + BlockSize - 1) / BlockSize; // begin + blocks
 
-	m_transport.writeMsg(io.HwcMsgCode.FpgaUploadBegin, &fileSize, sizeof(fileSize));
+	m_hwc.writeMsg(io.HwcMsgCode.FpgaUploadBegin, &fileSize, sizeof(fileSize));
 
 	for (size_t offset = 0; offset < fileSize; offset += BlockSize) {
 		size_t size = fileSize - offset;
 		if (size > BlockSize)
 			size = BlockSize;
 
-		m_transport.writeMsg(io.HwcMsgCode.FpgaUploadData, m_file.view(offset, size), size);
+		m_hwc.writeMsg(io.HwcMsgCode.FpgaUploadData, m_file.view(offset, size), size);
 	}
 
-	m_transport.writeMsg(io.HwcMsgCode.FpgaUploadEnd);
+	m_hwc.writeMsg(io.HwcMsgCode.FpgaUploadEnd);
 	return true;
-}
-
-void HwcFpgaUploader.onMsg(io.HwcMsgHdr const* hdr) {
-	if (!processMsg(hdr) && m_prevSink)
-		m_prevSink.onMsg(hdr);
-}
-
-void HwcFpgaUploader.onOobData(
-	void const* p,
-	size_t size
-) {
-	if (m_prevSink)
-		m_prevSink.onOobData(p, size);
 }
 
 bool HwcFpgaUploader.processMsg(io.HwcMsgHdr const* hdr) {
@@ -196,15 +210,24 @@ bool HwcFpgaUploader.processMsg(io.HwcMsgHdr const* hdr) {
 		break;
 
 	case io.HwcMsgCode.Error:
-		std.Error const* error = (std.Error const*)(hdr + 1);
-		m_logWriter.write(log.StdRecordCode.Error, error, error.m_size);
-		complete(false);
+	case io.HwcMsgCode.ErrorString:
+		if (m_state != FpgaUploaderState.QueryingHwcVersion)
+			processError(hdr);
+		else { // an old ioninja-hwc rejecting GetVersion -- or an earlier command failing
+			m_hwcVersionErrorMsg.copy(hdr, sizeof(io.HwcMsgHdr) + hdr.m_dataSize);
+			m_state = FpgaUploaderState.QueryingRpdVersion;
+		}
+
 		break;
 
-	case io.HwcMsgCode.ErrorString:
-		std.setError((char const*)(hdr + 1));
-		m_logWriter.writeLastError(log.StdRecordCode.Error);
-		complete(false);
+	case io.HwcMsgCode.Version:
+		if (hdr.m_dataSize < sizeof(uint32_t)) {
+			std.setError("malformed version message");
+			fail();
+			break;
+		}
+
+		processHwcVersion(*(uint32_t const*)(hdr + 1));
 		break;
 
 	case io.HwcMsgCode.FpgaVersion:
@@ -214,7 +237,7 @@ bool HwcFpgaUploader.processMsg(io.HwcMsgHdr const* hdr) {
 			break;
 		}
 
-		onVersion((io.HwcFpgaVersionParams const*)(hdr + 1));
+		processRpdVersion((io.HwcFpgaVersionParams const*)(hdr + 1));
 		break;
 
 	case io.HwcMsgCode.FpgaUploadProgress:
@@ -224,7 +247,7 @@ bool HwcFpgaUploader.processMsg(io.HwcMsgHdr const* hdr) {
 			break;
 		}
 
-		onProgress((io.HwcFpgaUploadProgressParams const*)(hdr + 1));
+		processProgress((io.HwcFpgaUploadProgressParams const*)(hdr + 1));
 		break;
 
 	default:
@@ -234,25 +257,52 @@ bool HwcFpgaUploader.processMsg(io.HwcMsgHdr const* hdr) {
 	return true;
 }
 
-void HwcFpgaUploader.onVersion(io.HwcFpgaVersionParams const* params) {
+void HwcFpgaUploader.processHwcVersion(uint32_t version) {
 	switch (m_state) {
-	case FpgaUploaderState.QueryingVersion:
-		stop();
-		m_onVersion(params.m_version);
+	case FpgaUploaderState.QueryingHwcVersion:
+		m_hwcVersion = version;
+		m_state = FpgaUploaderState.QueryingRpdVersion;
 		break;
 
-	case FpgaUploaderState.CheckingVersion:
-		bool isUpToDate =
-			params.m_status == 0 &&
-			params.m_version.m_firmwareType == m_fileVersion.m_firmwareType &&
-			params.m_version.m_firmwareVersion >= m_fileVersion.m_firmwareVersion;
+	case FpgaUploaderState.QueryingRpdVersion:
+		if (m_hwcVersionErrorMsg.m_size) // so it wasn't GetVersion that failed, but an earlier command
+			processError((io.HwcMsgHdr const*)m_hwcVersionErrorMsg.m_p);
 
-		if (isUpToDate) {
-			uint16_t firmwareVersion = params.m_version.m_firmwareVersion;
-			m_logWriter.write(FpgaUploaderLogRecordCode.FirmwareUpToDate, &firmwareVersion, sizeof(firmwareVersion));
-			stop();
-			m_onUpdateCompleted(true);
-		} else if (!try startUpload())
+		break;
+	}
+}
+
+void HwcFpgaUploader.processRpdVersion(io.HwcFpgaVersionParams const* params) {
+	switch (m_state) {
+	case FpgaUploaderState.QueryingHwcVersion:
+		m_hwcVersion = 0; // an old ioninja-hwc, its GetVersion rejection got lost
+		// ... and fall through
+
+	case FpgaUploaderState.QueryingRpdVersion:
+		stop();
+		m_onVersion(m_hwcVersion, params.m_version);
+		break;
+
+	case FpgaUploaderState.CheckingIfUpToDate:
+		if (
+			params.m_status == 0 &&
+			params.m_version.m_firmwareType == m_fileVersion.m_firmwareType
+		)
+			if (params.m_version.m_firmwareMajorVersion > m_fileVersion.m_firmwareMajorVersion) {
+				uint16_t firmwareVersion = params.m_version.m_firmwareVersion;
+				m_logWriter.write(FpgaUploaderLogRecordCode.FirmwareIncompatible, &firmwareVersion, sizeof(firmwareVersion));
+				stop();
+				m_onUpdateCompleted(false);
+				break;
+			} else if (params.m_version.m_firmwareVersion >= m_fileVersion.m_firmwareVersion) {
+				uint16_t firmwareVersion = params.m_version.m_firmwareVersion;
+				m_logWriter.write(FpgaUploaderLogRecordCode.FirmwareUpToDate, &firmwareVersion, sizeof(firmwareVersion));
+				stop();
+				m_onUpdateCompleted(true);
+				break;
+			}
+
+		if (!try startUpload())
 			fail();
 
 		break;
@@ -271,7 +321,7 @@ void HwcFpgaUploader.onVersion(io.HwcFpgaVersionParams const* params) {
 	}
 }
 
-void HwcFpgaUploader.onProgress(io.HwcFpgaUploadProgressParams const* params) {
+void HwcFpgaUploader.processProgress(io.HwcFpgaUploadProgressParams const* params) {
 	switch (m_state) {
 	case FpgaUploaderState.Sending:
 	case FpgaUploaderState.Erasing:
@@ -315,11 +365,23 @@ void HwcFpgaUploader.onProgress(io.HwcFpgaUploadProgressParams const* params) {
 
 	case io.HwcFpgaUploadStage.Completed:
 		m_state = FpgaUploaderState.Verifying;
-		if (!try m_transport.writeMsg(io.HwcMsgCode.FpgaGetVersion))
+		if (!try m_hwc.writeMsg(io.HwcMsgCode.FpgaGetVersion))
 			fail();
 
 		break;
 	}
+}
+
+void HwcFpgaUploader.processError(io.HwcMsgHdr const* hdr) {
+	if (hdr.m_code == io.HwcMsgCode.Error) {
+		std.Error const* error = (std.Error const*)(hdr + 1);
+		m_logWriter.write(log.StdRecordCode.Error, error, error.m_size);
+	} else {
+		std.setError((char const*)(hdr + 1));
+		m_logWriter.writeLastError(log.StdRecordCode.Error);
+	}
+
+	complete(false);
 }
 
 void HwcFpgaUploader.complete(bool result) {
@@ -328,11 +390,6 @@ void HwcFpgaUploader.complete(bool result) {
 
 	stop();
 	m_onUpdateCompleted(result);
-}
-
-void HwcFpgaUploader.fail() {
-	m_logWriter.writeLastError(log.StdRecordCode.Error);
-	complete(false);
 }
 
 //..............................................................................

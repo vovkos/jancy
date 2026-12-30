@@ -167,6 +167,12 @@ public:
 		disconnect();
 	}
 
+	override bool errorcode dispatch(
+		uint64_t code,
+		variant_t in,
+		variant_t* out
+	);
+
 	void ping();
 
 protected:
@@ -286,6 +292,7 @@ void WebSocketClientSession.createUi() {
 
 	m_pluginHost.m_propertyGrid.resizeNameColumnToContents();
 	m_pluginHost.m_informationGrid.resizeNameColumnToContents();
+	m_pluginHost.resizeFormToContents(ui.SizePolicy.Minimum);
 
 	m_uiReactor.start();
 }
@@ -636,10 +643,8 @@ size_t errorcode WebSocketClientSession.transmit(
 	void const* p,
 	size_t size
 ) {
-	if (m_state != State.Connected) {
-		std.setError("not connected");
-		return -1;
-	}
+	if (m_state != State.Connected)
+		return std.failEx(-1, "not connected");
 
 	size_t result = iox.transmitWebSocketData(
 		m_socket,
@@ -868,6 +873,41 @@ reactor WebSocketClientSession.m_uiReactor {
 	onevent bindingof(m_addressCombo.m_editText)() {
 		m_reconnectTimer.stop();
 	}
+}
+
+bool errorcode WebSocketClientSession.dispatch(
+	uint64_t code,
+	variant_t in,
+	variant_t* out
+) {
+	switch (code) {
+	case WebSocketClientDispatchCode.GetRemoteAddress:
+		*out = m_addressCombo.m_editText;
+		break;
+
+	case WebSocketClientDispatchCode.SetRemoteAddress:
+		m_addressCombo.m_editText = in;
+		break;
+
+	case WebSocketClientDispatchCode.Connect:
+		if (in)
+			m_addressCombo.m_editText = in;
+
+		return connect();
+
+	case WebSocketClientDispatchCode.Disconnect:
+		disconnect();
+		break;
+
+	case WebSocketClientDispatchCode.Ping:
+		ping();
+		break;
+
+	default:
+		return std.fail("unsupported dispatch code");
+	}
+
+	return true;
 }
 
 //..............................................................................

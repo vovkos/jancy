@@ -11,7 +11,9 @@ guid        = 4eb82c4c-1f48-49a5-92cc-b492e7cfbf92
 icon        = images/df1.png
 small-icon  = images/df1-16x16.png
 
-log-representer-func = representDf1Log
+log-representer-func  = representDf1Log
+log-detailizer-func   = detailizeDf1Log
+log-detail-fold-flags = 0x7f  # details expanded by default
 
 [scripts]
 
@@ -20,14 +22,34 @@ Df1LogRepresenter.jnc
 
 [records]
 
-81d67c31be5b71a0  # Eot
-81d67c31be5b71a1  # Ack
-81d67c31be5b71a2  # Nak
-81d67c31be5b71a3  # Enq
-81d67c31be5b71a4  # EnqStn
-81d67c31be5b71a5  # SohBcc
-81d67c31be5b71a6  # SohCrc
-81d67c31be5b71a7  # StxBcc
-81d67c31be5b71a8  # StxCrc
+81d67c31be5b71a0  # Eot_0
+81d67c31be5b71a1  # Ack_0
+81d67c31be5b71a2  # Nak_0
+81d67c31be5b71a3  # Enq_0
+81d67c31be5b71a4  # EnqStn_0
+81d67c31be5b71a5  # SohBcc_0
+81d67c31be5b71a6  # SohCrc_0
+81d67c31be5b71a7  # StxBcc_0
+81d67c31be5b71a8  # StxCrc_0
 
 01d67c31be5b71a9  # UnexpectedCharacter
+
+01d67c31be5b71aa  # Eot
+01d67c31be5b71ab  # Ack
+01d67c31be5b71ac  # Nak
+01d67c31be5b71ad  # Enq
+01d67c31be5b71ae  # EnqStn
+01d67c31be5b71af  # SohBcc
+01d67c31be5b71b0  # SohCrc
+01d67c31be5b71b1  # StxBcc
+01d67c31be5b71b2  # StxCrc
+
+81d67c31be5b71b3  # EotDetails
+81d67c31be5b71b4  # AckDetails
+81d67c31be5b71b5  # NakDetails
+81d67c31be5b71b6  # EnqDetails
+81d67c31be5b71b7  # EnqStnDetails
+81d67c31be5b71b8  # SohBccDetails
+81d67c31be5b71b9  # SohCrcDetails
+81d67c31be5b71ba  # StxBccDetails
+81d67c31be5b71bb  # StxCrcDetails

@@ -4,7 +4,9 @@
 //
 
 import "log_Representation.jnc"
-import "log_RepresentDynamicLayout.jnc"
+import "log_DynamicLayoutRepresenter.jnc"
+import "log_DynamicLayoutDigestRepresenter.jnc"
+import "log_Writer.jnc"
 import "BacNetMsTp.jnc"
 
 //..............................................................................
@@ -15,8 +17,7 @@ bool representBacNetMsTpLog(
 	void const* p,
 	size_t size,
 	uint_t foldFlags
-	)
-{
+) {
 	switch (recordCode) {
 	case BacNetMsTpLogRecordCode.ParseError:
 		std.Error const* error = (std.Error const*)p;
@@ -29,20 +30,20 @@ bool representBacNetMsTpLog(
 	case BacNetMsTpLogRecordCode.RxPacket:
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.TxPacket + recordCode - BacNetMsTpLogRecordCode.TxPacket;
 
-		jnc.DynamicLayoutSectionBuilder builder;
-		jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Stream, builder, p, size);
-		jnc.Promise* promise = layoutBacNetMsTp(layout);
-		if (layout.m_isIncomplete) {
-			representation.m_lineAttr.m_backColor = ui.StdColor.PastelYellow;
-			representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
-			representation.addHyperText($"Incomplete BacNetMsTp packet: %1 of %2 bytes"(layout.m_bufferSize, layout.m_size));
-		} else if (promise.m_error) {
-			representation.m_lineAttr.m_backColor = ui.StdColor.PastelOrange;
-			representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
-			representation.addHyperText($"BacNetMsTp parse error: %1"(promise.m_error.m_description));
-		} else
-			log.representDynamicLayout(representation, builder.m_sectionGroup, p, layout.m_size, foldFlags);
+		log.DynamicLayoutDigestRepresenter representer(representation);
+		representer.represent(layoutBacNetMsTpSync, p, size);
+		break;
 
+	case BacNetMsTpLogRecordCode.TxPacketDetails:
+	case BacNetMsTpLogRecordCode.RxPacketDetails:
+		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.TxPacket + recordCode - BacNetMsTpLogRecordCode.TxPacketDetails;
+		representBacNetMsTpPacket(representation, p, size, foldFlags, log.DynamicLayoutRepresenterFlags.NoRootFold);
+		break;
+
+	case BacNetMsTpLogRecordCode.TxPacket_0:
+	case BacNetMsTpLogRecordCode.RxPacket_0:
+		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.TxPacket + recordCode - BacNetMsTpLogRecordCode.TxPacket_0;
+		representBacNetMsTpPacket(representation, p, size, foldFlags);
 		break;
 
 	default:
@@ -50,6 +51,53 @@ bool representBacNetMsTpLog(
 	}
 
 	return true;
+}
+
+bool detailizeBacNetMsTpLog(
+	log.Writer* writer,
+	uint64_t timestamp,
+	uint64_t recordCode,
+	void const* p,
+	size_t size
+) {
+	switch (recordCode) {
+	case BacNetMsTpLogRecordCode.TxPacket:
+	case BacNetMsTpLogRecordCode.RxPacket:
+		writer.write(
+			timestamp,
+			BacNetMsTpLogRecordCode.TxPacketDetails + (recordCode - BacNetMsTpLogRecordCode.TxPacket),
+			p,
+			size
+		);
+		break;
+
+	case BacNetMsTpLogRecordCode.TxPacket_0:
+	case BacNetMsTpLogRecordCode.RxPacket_0:
+		writer.write(timestamp, recordCode, p, size);
+		break;
+
+	default:
+		return false;
+	}
+
+	return true;
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+void representBacNetMsTpPacket(
+	log.Representation* representation,
+	void const* p,
+	size_t size,
+	uint_t foldFlags,
+	log.DynamicLayoutRepresenterFlags flags = 0
+) {
+	log.DynamicLayoutRepresenter representer(representation, foldFlags, flags);
+	representer.represent(layoutBacNetMsTpSync, p, size);
+}
+
+void layoutBacNetMsTpSync(jnc.DynamicLayout* layout) {
+	layoutBacNetMsTp(layout).blockingWait(); // rethrows errors
 }
 
 //..............................................................................

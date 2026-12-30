@@ -1,10 +1,12 @@
 //..............................................................................
 //
-// OSDP RTU log record declarations and representer
+// OSDP log representer
 //
 
 import "log_Representation.jnc"
-import "log_RepresentStruct.jnc"
+import "log_DynamicLayoutRepresenter.jnc"
+import "log_DynamicLayoutDigestRepresenter.jnc"
+import "log_Writer.jnc"
 
 //..............................................................................
 
@@ -17,7 +19,17 @@ bool representOsdpLog(
 ) {
 	switch (recordCode) {
 	case OsdpLogRecordCode.Packet:
-		representPacket(representation, p, size, foldFlags);
+		setOsdpPacketIcon(representation, p);
+		log.DynamicLayoutDigestRepresenter representer(representation);
+		representer.represent(layoutOsdpPacket, p, size);
+		break;
+
+	case OsdpLogRecordCode.PacketDetails:
+		representOsdpPacket(representation, p, size, foldFlags, log.DynamicLayoutRepresenterFlags.NoRootFold);
+		break;
+
+	case OsdpLogRecordCode.Packet_0:
+		representOsdpPacket(representation, p, size, foldFlags);
 		break;
 
 	case OsdpLogRecordCode.InvalidPacketLength:
@@ -33,82 +45,50 @@ bool representOsdpLog(
 	return true;
 }
 
+bool detailizeOsdpLog(
+	log.Writer* writer,
+	uint64_t timestamp,
+	uint64_t recordCode,
+	void const* p,
+	size_t size
+) {
+	switch (recordCode) {
+	case OsdpLogRecordCode.Packet:
+		writer.write(timestamp, OsdpLogRecordCode.PacketDetails, p, size);
+		break;
+
+	case OsdpLogRecordCode.Packet_0:
+		writer.write(timestamp, recordCode, p, size);
+		break;
+
+	default:
+		return false;
+	}
+
+	return true;
+}
+
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
-void representPacket(
+void setOsdpPacketIcon(
+	log.Representation* representation,
+	void const* p
+) {
+	representation.m_lineAttr.m_iconIdx = ((OsdpHdr const*)p).m_direction ?
+		log.StdLogIcon.RxPacket :
+		log.StdLogIcon.TxPacket;
+}
+
+void representOsdpPacket(
 	log.Representation* representation,
 	void const* p,
 	size_t size,
-	uint_t foldFlags
+	uint_t foldFlags,
+	log.DynamicLayoutRepresenterFlags flags = 0
 ) {
-	OsdpHdr const* hdr = (OsdpHdr const*)p;
-	OsdpScbHdr const* scbHdr = (OsdpScbHdr const*)(hdr + 1);
-	OsdpCmdReply const* cmdReply = (hdr.m_ctrl & OsdpCtrl.Scb) ?
-		(OsdpCmdReply const*)((char const*)scbHdr + scbHdr.m_length) :
-		(OsdpCmdReply const*)(hdr + 1);
-
-	representation.m_lineAttr.m_backColor = ui.StdColor.PastelGray;
-	representation.m_lineAttr.m_iconIdx = hdr.m_direction ?
-		log.StdLogIcon.RxPacket :
-		log.StdLogIcon.TxPacket;
-
-	if (!foldFlags) {
-		representation.addHyperText($"[\e^+1\e[34m+\e[m] \e[1mOSDP\e[m %1 %2 \e[34m%3"(
-			typeof(OsdpCmdReplyCode).getValueName(cmdReply.m_code),
-			hdr.m_direction ? "\u2190" : "\u2192",
-			hdr.m_address
-		));
-	} else {
-		representation.addHyperText($"[\e^-1\e[34m-\e[m] \e[1mOSDP");
-
-		size_t offset = 0;
-
-		log.representStruct(
-			representation,
-			typeof(OsdpHdr),
-			null,
-			OsdpLogPartCode.RawPacket,
-			p,
-			offset,
-			0, 0, 0
-		);
-
-		offset += sizeof(OsdpHdr);
-
-		if (hdr.m_ctrl & OsdpCtrl.Scb) {
-			// TODO: represent SCB
-			offset += scbHdr.m_length;
-		}
-
-		log.representStruct(
-			representation,
-			typeof(OsdpCmdReply),
-			null,
-			OsdpLogPartCode.RawPacket,
-			p + offset,
-			offset,
-			0, 0, 0
-		);
-
-		offset += sizeof(OsdpCmdReply);
-
-		if (hdr.m_ctrl & OsdpCtrl.Crc) {
-			offset = size - 2;
-
-			log.representStruct(
-				representation,
-				typeof(OsdpCrc),
-				null,
-				OsdpLogPartCode.RawPacket,
-				p + offset,
-				offset,
-				0, 0, 0
-			);
-		}
-
-		representation.m_lineAttr.m_backColor = ui.StdColor.BrightWhite;
-		representation.addBin(OsdpLogPartCode.RawPacket, p, size);
-	}
+	setOsdpPacketIcon(representation, p);
+	log.DynamicLayoutRepresenter representer(representation, foldFlags, flags);
+	representer.represent(layoutOsdpPacket, p, size);
 }
 
 //..............................................................................

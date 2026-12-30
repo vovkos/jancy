@@ -8,49 +8,43 @@ import "log_RecordCode.jnc"
 //..............................................................................
 
 enum Df1LogRecordCode: uint64_t {
-	Eot       = 0x01d67c31be5b71a0 | log.RecordCodeFlags.Foldable,
-	Ack       = 0x01d67c31be5b71a1 | log.RecordCodeFlags.Foldable,
-	Nak       = 0x01d67c31be5b71a2 | log.RecordCodeFlags.Foldable,
-	Enq       = 0x01d67c31be5b71a3 | log.RecordCodeFlags.Foldable,
-	EnqStn    = 0x01d67c31be5b71a4 | log.RecordCodeFlags.Foldable,
-	SohBcc    = 0x01d67c31be5b71a5 | log.RecordCodeFlags.Foldable,
-	SohCrc    = 0x01d67c31be5b71a6 | log.RecordCodeFlags.Foldable,
-	StxBcc    = 0x01d67c31be5b71a7 | log.RecordCodeFlags.Foldable,
-	StxCrc    = 0x01d67c31be5b71a8 | log.RecordCodeFlags.Foldable,
+	// 6.0.0: the full frame tree, in-line (no longer written; kept for old log files)
+
+	Eot_0          = 0x01d67c31be5b71a0 | log.RecordCodeFlags.Foldable,
+	Ack_0          = 0x01d67c31be5b71a1 | log.RecordCodeFlags.Foldable,
+	Nak_0          = 0x01d67c31be5b71a2 | log.RecordCodeFlags.Foldable,
+	Enq_0          = 0x01d67c31be5b71a3 | log.RecordCodeFlags.Foldable,
+	EnqStn_0       = 0x01d67c31be5b71a4 | log.RecordCodeFlags.Foldable,
+	SohBcc_0       = 0x01d67c31be5b71a5 | log.RecordCodeFlags.Foldable,
+	SohCrc_0       = 0x01d67c31be5b71a6 | log.RecordCodeFlags.Foldable,
+	StxBcc_0       = 0x01d67c31be5b71a7 | log.RecordCodeFlags.Foldable,
+	StxCrc_0       = 0x01d67c31be5b71a8 | log.RecordCodeFlags.Foldable,
 
 	UnexpectedChar = 0x01d67c31be5b71a9,
-}
 
-enum Df1LogPartCode: uint64_t {
-	RawDataLinkData = 1,
-	Payload         = 2,
-}
+	// a frame digest; detailized into XxxDetails (same order as in io.Df1FrameKind)
 
-//..............................................................................
+	Eot            = 0x01d67c31be5b71aa,
+	Ack            = 0x01d67c31be5b71ab,
+	Nak            = 0x01d67c31be5b71ac,
+	Enq            = 0x01d67c31be5b71ad,
+	EnqStn         = 0x01d67c31be5b71ae,
+	SohBcc         = 0x01d67c31be5b71af,
+	SohCrc         = 0x01d67c31be5b71b0,
+	StxBcc         = 0x01d67c31be5b71b1,
+	StxCrc         = 0x01d67c31be5b71b2,
 
-bitflag enum Df1FoldFlag: uint8_t {
-	Master        = 0x01,
-	DataLinkLayer = 0x02,
-	AppMsgLayer   = 0x04,
-	FuncLayer     = 0x08,
-	Payload       = 0x10,
-}
+	// the full frame tree, in the detail pane
 
-// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-
-enum Df1Color {
-	DataLinkLayer = ui.StdColor.PastelBlue,
-	AppMsgLayer   = ui.StdColor.PastelPurple,
-	FuncLayer     = ui.StdColor.PastelOrange,
-	Payload       = ui.StdColor.PastelYellow,
-}
-
-// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-
-struct Df1ColorRange {
-	size_t m_offset;
-	size_t m_size;
-	uint_t m_color;
+	EotDetails     = 0x01d67c31be5b71b3 | log.RecordCodeFlags.Foldable,
+	AckDetails     = 0x01d67c31be5b71b4 | log.RecordCodeFlags.Foldable,
+	NakDetails     = 0x01d67c31be5b71b5 | log.RecordCodeFlags.Foldable,
+	EnqDetails     = 0x01d67c31be5b71b6 | log.RecordCodeFlags.Foldable,
+	EnqStnDetails  = 0x01d67c31be5b71b7 | log.RecordCodeFlags.Foldable,
+	SohBccDetails  = 0x01d67c31be5b71b8 | log.RecordCodeFlags.Foldable,
+	SohCrcDetails  = 0x01d67c31be5b71b9 | log.RecordCodeFlags.Foldable,
+	StxBccDetails  = 0x01d67c31be5b71ba | log.RecordCodeFlags.Foldable,
+	StxCrcDetails  = 0x01d67c31be5b71bb | log.RecordCodeFlags.Foldable,
 }
 
 //..............................................................................

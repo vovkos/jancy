@@ -9,7 +9,7 @@ import "io_Modbus.jnc"
 
 [
 	packetTemplate,
-	displayName = "Modbus RTU (request)",
+	name = "Modbus RTU (request)",
 	fixedSize
 ]
 async void layoutModbusRtuRequest(jnc.DynamicLayout* layout) {
@@ -18,7 +18,7 @@ async void layoutModbusRtuRequest(jnc.DynamicLayout* layout) {
 
 [
 	packetTemplate,
-	displayName = "Modbus RTU (reply)",
+	name = "Modbus RTU (reply)",
 	fixedSize
 ]
 async void layoutModbusRtuReply(jnc.DynamicLayout* layout) {
@@ -27,7 +27,7 @@ async void layoutModbusRtuReply(jnc.DynamicLayout* layout) {
 
 [
 	packetTemplate,
-	displayName = "Modbus ASCII (request)",
+	name = "Modbus ASCII (request)",
 	fixedSize
 ]
 async void layoutModbusAsciiRequest(jnc.DynamicLayout* layout) {
@@ -41,7 +41,7 @@ async void layoutModbusAsciiRequest(jnc.DynamicLayout* layout) {
 
 [
 	packetTemplate,
-	displayName = "Modbus ASCII (reply)",
+	name = "Modbus ASCII (reply)",
 	fixedSize
 ]
 async void layoutModbusAsciiReply(jnc.DynamicLayout* layout) {
@@ -55,7 +55,7 @@ async void layoutModbusAsciiReply(jnc.DynamicLayout* layout) {
 
 [
 	packetTemplate,
-	displayName = "Modbus TCP (request)",
+	name = "Modbus TCP (request)",
 	fixedSize
 ]
 async void layoutModbusTcpRequest(jnc.DynamicLayout* layout) {
@@ -64,7 +64,7 @@ async void layoutModbusTcpRequest(jnc.DynamicLayout* layout) {
 
 [
 	packetTemplate,
-	displayName = "Modbus TCP (reply)",
+	name = "Modbus TCP (reply)",
 	fixedSize
 ]
 async void layoutModbusTcpReply(jnc.DynamicLayout* layout) {

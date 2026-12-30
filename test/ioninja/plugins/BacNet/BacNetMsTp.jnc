@@ -4,6 +4,7 @@
 //
 
 import "ias_FieldCodec.jnc"
+import "log_RepresenterUtils.jnc"
 import "cobsEncoding.jnc"
 import "xor.jnc"
 
@@ -37,27 +38,39 @@ enum BacNetMsTcpFrameType: uint8_t {
 
 struct BacNetMsTpHdr {
 	[
-		displayName = "Preamble",
-		formatSpec  = "0x%04X"
+		name = "Preamble",
+		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_preamble;
 
-	[ displayName = "Frame type" ]
+	[
+		name = "Frame type",
+		digest = log.Digest.TitleValue
+	]
 	BacNetMsTcpFrameType m_frameType;
 
-	[ displayName = "Destination address" ]
+	[
+		name = "Destination address",
+		digest = log.Digest.TitleValue,
+		digestFormatFunc = formatBacNetMsTpAddressDigest
+	]
 	uint8_t m_destinationAddress;
 
-	[ displayName = "Source address" ]
+	[ name = "Source address" ]
 	uint8_t m_sourceAddress;
 
-	[ displayName = "Length" ]
+	[
+		name = "Length",
+		digest = log.Digest.Title
+	]
 	bigendian uint16_t m_length;
 
 	[
-		displayName = "CRC (header)",
+		name = "CRC (header)",
 		formatFunc = formatBacNetMsTpHdrCrc,
-		formatSpec  = "0x%02X"
+		formatSpec = "0x%02X",
+		digest = log.Digest.TitleValue,
+		digestFormatFunc = formatBacNetMsTpHdrCrcDigest
 	]
 	uint8_t m_crc;
 
@@ -85,9 +98,11 @@ struct BacNetMsTpHdr {
 
 struct BacNetMsTpDataCrc {
 	[
-		displayName = "CRC (data)",
-		formatFunc  = formatBacNetMsTpDataCrc,
-		formatSpec  = "0x%04X"
+		name = "CRC (data)",
+		formatFunc = formatBacNetMsTpDataCrc,
+		formatSpec = "0x%04X",
+		digest = log.Digest.TitleValue,
+		digestFormatFunc = formatBacNetMsTpDataCrcDigest
 	]
 	uint16_t m_crc; // BACnet stores CRC16 as little-endian
 
@@ -156,8 +171,19 @@ struct BacNetMsTpCobsCrc {
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
+// formatters for details & digests
+
+string_t formatBacNetMsTpAddressDigest(void const* p) {
+	BacNetMsTpHdr const* hdr = (BacNetMsTpHdr const*)(p - offsetof(BacNetMsTpHdr.m_destinationAddress));
+	return $"\e[34m%1\e[m \u2192 \e[34m%2\e[m"(hdr.m_sourceAddress, hdr.m_destinationAddress);
+}
+
 string_t getBacNetMsTpCrcValidityString(bool isValid) {
 	return isValid ? "\e[32mOK\e[m" : "\e[31mERROR\e[m";
+}
+
+string_t formatBacNetMsTpCrcDigest(bool isValid) {
+	return isValid ? "" : "[\e[31mCRC ERROR\e[m]";
 }
 
 string_t formatBacNetMsTpHdrCrc(void const* p) {
@@ -165,14 +191,27 @@ string_t formatBacNetMsTpHdrCrc(void const* p) {
 	return $"0x%02X\e[m [%2]"(hdr.m_crc, getBacNetMsTpCrcValidityString(hdr.isValidCrc()));
 }
 
+string_t formatBacNetMsTpHdrCrcDigest(void const* p) {
+	BacNetMsTpHdr const* hdr = (BacNetMsTpHdr const*)(p - offsetof(BacNetMsTpHdr.m_crc));
+	return formatBacNetMsTpCrcDigest(hdr.isValidCrc());
+}
+
 string_t formatBacNetMsTpDataCrc(void const* p) {
 	BacNetMsTpDataCrc const* crc = (BacNetMsTpDataCrc const*)p;
 	return $"0x%04X\e[m [%2]"(crc.m_crc, getBacNetMsTpCrcValidityString(crc.isValidCrc()));
 }
 
+string_t formatBacNetMsTpDataCrcDigest(void const* p) {
+	return formatBacNetMsTpCrcDigest(((BacNetMsTpDataCrc const*)p).isValidCrc());
+}
+
 string_t formatBacNetMsTpCobsCrc(void const* p, size_t size) {
 	BacNetMsTpCobsCrc const* crc = (BacNetMsTpCobsCrc const*)p;
 	return $"0x%08X\e[m [%2]"(crc.decodeCrc(), getBacNetMsTpCrcValidityString(crc.isValidCrc()));
+}
+
+string_t formatBacNetMsTpCobsCrcDigest(void const* p) {
+	return formatBacNetMsTpCrcDigest(((BacNetMsTpCobsCrc const*)p).isValidCrc());
 }
 
 //..............................................................................
@@ -222,7 +261,7 @@ class BacNetCobsCodec: ias.FieldCodec {
 
 [
 	packetTemplate,
-	displayName = "BACnet MS/TP",
+	name = "BACnet MS/TP",
 	fixedSize
 ]
 async void layoutBacNetMsTp(jnc.DynamicLayout* layout) {
@@ -233,19 +272,20 @@ async void layoutBacNetMsTp(jnc.DynamicLayout* layout) {
 	static MsTpAttr;
 
 	[
-		displayName = "NPDU",
+		name = "NPDU",
 		backColor = ui.StdColor.PastelYellow,
+		digestFormatFunc = log.formatSizeDigest,
 		foldFlag = 2,
-		binary
+		binary,
+		digest
 	]
 	static DataAttr;
 
 	dylayout (layout) {
 		[
-			displayName = "BACnet MS/TP",
-			displayNameAttr = "\e[1m",
+			name = "BACnet MS/TP",
+			nameStyle = "\e[1m",
 			backColor = ui.StdColor.PastelGray,
-			digestFunc = getBacNetMsTpDigest,
 			foldFlag = 1,
 			root
 		]
@@ -261,15 +301,17 @@ async void layoutBacNetMsTp(jnc.DynamicLayout* layout) {
 						@DataAttr,
 						valueText = "(COBS-encoded)",
 						codec = typeof(BacNetCobsCodec),
-						packetTemplate = declof(layoutBacNetNpdu)
+						decodedLayout = declof(layoutBacNetNpdu)
 					]
 					dyfield char cobsData[hdr.m_length - 3];
 
 					[
 						@MsTpAttr,
-						displayName = "CRC (data)",
+						name = "CRC (data)",
 						formatFunc = formatBacNetMsTpCobsCrc,
-						stringify
+						stringify,
+						digest = log.Digest.TitleValue,
+						digestFormatFunc = formatBacNetMsTpCobsCrcDigest
 					]
 					dyfield BacNetMsTpCobsCrc crc;
 				}
@@ -286,51 +328,6 @@ async void layoutBacNetMsTp(jnc.DynamicLayout* layout) {
 			}
 		}
 	}
-}
-
-string_t getBacNetMsTpDigest(
-	void const* p,
-	size_t size
-) {
-	std.StringBuilder digest;
-	jnc.DynamicLayout layout(null, p, size);
-	dylayout (layout) {
-		dyfield BacNetMsTpHdr hdr;
-		bool isValidCrc = hdr.isValidCrc();
-
-		digest := $"\e[34m%1\e[m \u2192 \e[34m%2\e[m Frame: \e[34m%3\e[m Length: \e[34m%4"(
-			(hdr.m_sourceAddress),
-			(hdr.m_destinationAddress),
-			(typeof(BacNetMsTcpFrameType).getValueName(hdr.m_frameType)),
-			hdr.m_length
-		);
-
-		if (isValidCrc)
-			switch (hdr.m_frameType) {
-			case BacNetMsTcpFrameType.ExtendedDataExpectingReply:
-			case BacNetMsTcpFrameType.ExtendedDataNotExpectingReply:
-				if (hdr.m_length > 3)  {
-					dyfield char cobsData[hdr.m_length - 3];
-					dyfield BacNetMsTpCobsCrc crc;
-					if (!crc.isValidCrc())
-						isValidCrc = false;
-				}
-				break;
-
-			default:
-				if (hdr.m_length) {
-					dyfield char payload[hdr.m_length];
-					dyfield BacNetMsTpDataCrc crc;
-					if (!crc.isValidCrc())
-						isValidCrc = false;
-				}
-			}
-
-		if (!isValidCrc)
-			digest.append(" [\e[31mCRC ERROR\e[m]");
-	}
-
-	return digest.detachString();
 }
 
 //..............................................................................

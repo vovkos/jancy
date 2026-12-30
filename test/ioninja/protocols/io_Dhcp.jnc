@@ -3,7 +3,12 @@
 // DHCP (dynamic host configuration protocol) defitions
 //
 
+import "io_base.jncx"
+import "io_SocketAddress.jnc"
+import "ui_Color.jnc"
 import "std_String.jnc"
+import "log_RepresenterUtils.jnc"
+import "io_LayoutUtils.jnc"
 
 namespace io {
 
@@ -40,83 +45,84 @@ enum DhcpCookie: uint32_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "DHCP",
-	formatDigestFunc = formatDhcpDigest
+	name = "DHCP",
+	digestFormatFunc = formatDhcpDigest,
+	digest = log.Digest.Layer
 ]
 struct DhcpHdr {
-	[ displayName = "Operation" ]
+	[ name = "Operation" ]
 	DhcpOpcode m_opcode;
 
-	[ displayName = "Hardware type" ]
+	[ name = "Hardware type" ]
 	DhcpHardwareType m_hardwareType;
 
-	[ displayName = "Hardware size" ]
+	[ name = "Hardware size" ]
 	uint8_t m_hardwareLength;
 
-	[ displayName = "Hops" ]
+	[ name = "Hops" ]
 	uint8_t m_hopCount;
 
 	[
-		displayName = "Transaction ID",
+		name = "Transaction ID",
 		formatSpec = "0x%X"
 	]
 	bigendian uint32_t m_id;
 
-	[ displayName = "Seconds" ]
+	[ name = "Seconds" ]
 	bigendian uint16_t m_secondsElapsed;
 
 	[
-		displayName = "Broadcast",
-		displayType = typeof(bool)
+		name = "Broadcast",
+		type = typeof(bool)
 	]
 	bigendian uint16_t m_broadcastFlag : 1;
 
-	[ displayName = "Reserved flags" ]
+	[ name = "Reserved flags" ]
 	bigendian uint16_t m_reservedFlags : 15;
 
 	[
-		displayName = "Client IP",
+		name = "Client IP",
 		stringify
 	]
 	io.Address_ip4 m_clientAddress;
 
 	[
-		displayName = "Your (client) IP",
+		name = "Your (client) IP",
 		stringify
 	]
 	io.Address_ip4 m_yourAddress;
 
 	[
-		displayName = "Next server IP",
+		name = "Next server IP",
 		stringify
 	]
 	io.Address_ip4 m_serverAddress;
 
 	[
-		displayName = "Relay agent IP",
+		name = "Relay agent IP",
 		stringify
 	]
 	io.Address_ip4 m_relayAddress;
 
 	[
-		displayName = "Client hardware address",
-		formatFunc = formatEthernetAddress
+		name = "Client hardware address",
+		formatFunc = formatDhcpHardwareAddress
 	]
 	uint8_t m_hardwareAddress[16];
 
 	[
-		displayName = "Server host name",
-		formatSpec = "'%s'"
+		name = "Server host name",
+		formatFunc = formatDhcpString
 	]
 	char m_serverName[64];
 
 	[
-		displayName = "Boot file name",
-		formatSpec = "'%s'"
+		name = "Boot file name",
+		formatFunc = formatDhcpString
 	]
 	char m_bootFileName[128];
 
-	[ displayName = "Magic cookie" ]
+	[ name = "Magic cookie" ]
 	bigendian DhcpCookie m_magicCookie;
 }
 
@@ -187,22 +193,22 @@ enum DhcpOptionType: uint8_t {
 	ImpressServer           = 10,
 	ResourceLocationServer  = 11,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	HostName                = 12,
 
 	BootFileSize            = 13,
 	MeritDumpFile           = 14,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	DomainName              = 15,
 
 	[ formatFunc = formatIpAddress ]
 	SwapServer              = 16,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	RootPath                = 17,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	ExtensionsPath          = 18,
 
 	// RFC 2132 IP Layer Parameters per Host
@@ -267,43 +273,43 @@ enum DhcpOptionType: uint8_t {
 	[ formatFunc = formatIpAddress ]
 	RequestedIpAddress     = 50,
 
-	[ displayPtrType = typeof(bigendian uint32_t*) ]
+	[ ptrType = typeof(bigendian uint32_t*) ]
 	IpAddressLeaseTime     = 51,
 
-	[ displayType = typeof(DhcpOptionOverload) ]
+	[ type = typeof(DhcpOptionOverload) ]
 	OptionOverload         = 52,
 
-	[ displayType = typeof(io.DhcpMessageType) ]
+	[ type = typeof(io.DhcpMessageType) ]
 	DhcpMessageType        = 53,
 
 	[ formatFunc = formatIpAddress ]
 	ServerIdentifier       = 54,
 
-	[ formatExFunc = formatDhcpParameterRequestList ]
+	[ formatFunc = formatDhcpParameterRequestList ]
 	ParameterRequestList   = 55,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	Message                = 56,
 
-	[ displayPtrType = typeof(bigendian uint16_t*) ]
+	[ ptrType = typeof(bigendian uint16_t*) ]
 	MaximumDhcpMessageSize = 57,
 
-	[ displayPtrType = typeof(bigendian uint32_t*) ]
+	[ ptrType = typeof(bigendian uint32_t*) ]
 	RenewalTimeValue       = 58,
 
-	[ displayPtrType = typeof(bigendian uint32_t*) ]
+	[ ptrType = typeof(bigendian uint32_t*) ]
 	RebindingTimeValue     = 59,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	VendorClassIdentifier  = 60,
 
-	[ formatExFunc = formatDhcpClientIdentifier ]
+	[ formatFunc = formatDhcpClientIdentifier ]
 	ClientIdentifier       = 61,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	TftpServerName         = 66,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	BootfileName           = 67,
 
 	// Non-RFC 2132 Extensions
@@ -354,6 +360,27 @@ string_t formatString(
 	return string_t(p, size);
 }
 
+// field formatFuncs (DhcpHdr is represented as a dynamic layout)
+
+string_t formatDhcpHardwareAddress(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl
+) {
+	return formatEthernetAddress(p);
+}
+
+string_t formatDhcpString(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl
+) {
+	void const* end = memchr(p, 0, size);
+	return $"'%1'"(string_t(p, end ? end - p : size));
+}
+
+// option formatFuncs
+
 string_t formatEthernetAddress(void const* p) {
 	return ((io.EthernetAddress const*)p).getString();
 }
@@ -390,6 +417,161 @@ string_t formatDhcpClientIdentifier(
 	return *(DhcpHardwareType const*)p == DhcpHardwareType.Ethernet ?
 		formatEthernetAddress(p + 1) :
 		null;
+}
+
+//..............................................................................
+
+// formats an option value with the formatter of the option type; null if none
+
+string_t getDhcpOptionValueString(
+	DhcpOptionType type,
+	void const* p,
+	size_t size
+) {
+	jnc.EnumConst* optionConst = typeof(DhcpOptionType).findConst(type);
+	if (!optionConst)
+		return null;
+
+	log.ToStringFuncEx* formatFunc = optionConst.getAttributeValue("formatFunc");
+	if (formatFunc)
+		return formatFunc(p, size, optionConst);
+
+	jnc.Type* displayType = optionConst.getAttributeValue("type");
+	if (displayType)
+		return displayType.getValueString(p);
+
+	jnc.DataPtrType* displayPtrType = optionConst.getAttributeValue("ptrType");
+	if (displayPtrType)
+		return displayPtrType.getTargetValueString(p);
+
+	return null;
+}
+
+// formatFunc of option values (bound to the option type)
+
+string_t formatDhcpOptionValue(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl,
+	DhcpOptionType type
+) {
+	return getDhcpOptionValueString(type, p, size);
+}
+
+// digestFormatFunc of options
+
+string_t formatDhcpOptionDigest(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl
+) {
+	return typeof(DhcpOptionType).getValueString(p, "0x%02X");
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// lays out the header & the options into the current group; the message is
+// bounded by size (-1 for the rest of the buffer); throws on a truncated option
+
+void layoutDhcpMessage(
+	jnc.DynamicLayout* layout,
+	size_t size = -1
+) {
+	size_t limit = layout.m_bufferSize - layout.m_size;
+	void const* end = layout.m_p + layout.m_size + (size < limit ? size : limit);
+
+	dylayout (layout) {
+		[ ungroup ]
+		dyfield DhcpHdr hdr;
+
+		if (!layout.m_detailLevel)
+			return;
+
+		void const* p = &hdr + 1;
+		if (p < end) {
+			[
+				name = "DHCP options",
+				backColor = ui.StdColor.PastelYellow
+			]
+			dyfield options {
+				for (size_t i = 1; p < end; i++) {
+					DhcpOptionType type = *(DhcpOptionType const*)p;
+					if (type == DhcpOptionType.Pad || type == DhcpOptionType.End) {
+						[
+							name = $"#%1"(i),
+							formatSpec = "0x%02X"
+						]
+						dyfield DhcpOptionType option;
+
+						p++;
+
+						if (type == DhcpOptionType.End)
+							break;
+
+						continue;
+					}
+
+					if (end - p < sizeof(DhcpOptionHdr) || ((DhcpOptionHdr const*)p).m_length > end - p - sizeof(DhcpOptionHdr))
+						throw "truncated DHCP option";
+
+					size_t length = ((DhcpOptionHdr const*)p).m_length;
+					void const* data = p + sizeof(DhcpOptionHdr);
+
+					[
+						name = $"#%1"(i),
+						digestFormatFunc = formatDhcpOptionDigest
+					]
+					dyfield option {
+						[
+							name = "Option",
+							formatSpec = "0x%02X"
+						]
+						dyfield DhcpOptionType optionType;
+
+						[ name = "Length" ]
+						dyfield uint8_t optionLength;
+
+						if (length)
+							if (getDhcpOptionValueString(type, data, length))
+								[
+									name = "Value",
+									formatFunc = formatDhcpOptionValue~(,,, type)
+								]
+								dyfield char value[length];
+							else
+								[
+									name = "Value",
+									binary
+								]
+								dyfield char value[length];
+					}
+
+					p = data + length;
+				}
+			}
+		}
+
+		if (p < end)
+			[
+				name = "Padding",
+				binary
+			]
+			dyfield char padding[end - p];
+	}
+}
+
+//..............................................................................
+
+void layoutDhcp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	dylayout (layout) {
+		[ @DhcpHdr, @AppLayerAttr ]
+		dyfield dhcp {
+			layoutDhcpMessage(layout, size);
+		}
+	}
 }
 
 //..............................................................................

@@ -53,7 +53,6 @@ void Decoder.writeLogUnexpectedCode(
 	Params params;
 	params.m_code = code;
 	params.m_state = state;
-
 	m_logWriter.write(timestamp, I2cSpiTapLogRecordCode.UnexpectedCode, &params, sizeof(params));
 }
 

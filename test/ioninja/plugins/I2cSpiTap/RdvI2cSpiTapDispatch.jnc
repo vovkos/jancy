@@ -1,0 +1,13 @@
+//..............................................................................
+//
+// I2C/SPI Tap over Rendezvous session dispatch interface for IAS
+//
+
+import "I2cSpiTapDispatchBase.jnc"
+import "ias_RdvDispatchBase.jnc"
+
+//..............................................................................
+
+typedef ias.RdvDispatchBase<I2cSpiTapDispatchBase<ias.PluginDispatch> > RdvI2cSpiTapDispatch;
+
+//..............................................................................

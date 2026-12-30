@@ -39,7 +39,7 @@ string_t detectSerialBuggyDriver(string_t portName) {
 
 void setConservativeSerialSettings(io.Serial* serial) {
 	io.SerialOptions options = serial.m_options;
-	options &= io.SerialOptions.WinReadWaitFirstChar;
+	options &= ~io.SerialOptions.WinReadWaitFirstChar;
 	options |= io.SerialOptions.WinReadCheckComstat;
 
 	serial.m_options = options;

@@ -3,6 +3,8 @@
 // LLC (link-layer control) defitions
 //
 
+import "io_LayoutUtils.jnc"
+
 namespace io {
 
 //! \addtogroup proto-llc
@@ -45,24 +47,24 @@ enum Lsap: uint8_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "LLC",
-	formatDigestFunc = formatLlcDigest
+	name = "LLC",
+	digestFormatFunc = formatLlcDigest
 ]
 struct LlcHdr {
 	[
-		displayName = "Destination",
+		name = "Destination",
 		formatSpec = "0x%02X"
 	]
 	Lsap m_dsap;
 
 	[
-		displayName = "Source",
+		name = "Source",
 		formatSpec = "0x%02X"
 	]
 	Lsap m_ssap;
 
 	[
-		displayName = "Control",
+		name = "Control",
 		formatSpec = "0x%02X"
 	]
 	uint8_t m_control;
@@ -71,24 +73,24 @@ struct LlcHdr {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "LLC",
-	formatDigestFunc = formatLlcDigest
+	name = "LLC",
+	digestFormatFunc = formatLlcDigest
 ]
 struct LlcHdr16 {
 	[
-		displayName = "Destination",
+		name = "Destination",
 		formatSpec = "0x%02X"
 	]
 	Lsap m_dsap;
 
 	[
-		displayName = "Source",
+		name = "Source",
 		formatSpec = "0x%02X"
 	]
 	Lsap m_ssap;
 
 	[
-		displayName = "Control",
+		name = "Control",
 		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_control;
@@ -103,6 +105,29 @@ string_t formatLlcDigest(void const* p) {
 		typeof(Lsap).getValueName(&hdr.m_ssap),
 		typeof(Lsap).getValueName(&hdr.m_dsap)
 	);
+}
+
+//..............................................................................
+
+void layoutLlc(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+	bool isLlc16 =
+		layout.m_bufferSize - layout.m_size >= sizeof(LlcHdr) &&
+		(((LlcHdr const*)getLayoutPos(layout)).m_control & 0x80);
+
+	dylayout (layout) {
+		if (isLlc16)
+			[ @LlcHdr16, @NetworkLayerAttr ]
+			dyfield LlcHdr16 llcHdr16;
+		else
+			[ @LlcHdr, @NetworkLayerAttr ]
+			dyfield LlcHdr llcHdr;
+	}
+
+	layoutPayload(layout, "LLC payload", getTailSize(layout, end));
 }
 
 //..............................................................................

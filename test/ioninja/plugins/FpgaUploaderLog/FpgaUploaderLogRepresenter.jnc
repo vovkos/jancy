@@ -36,11 +36,21 @@ bool representFpgaUploaderLog(
 
 	case FpgaUploaderLogRecordCode.FirmwareUpToDate:
 		uint16_t version = *(uint16_t const*)p;
-
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Info;
 		representation.m_lineAttr.m_backColor = log.StdLogColor.Info;
 		representation.addHyperText(
 			$"FPGA firmware is up-to-date (version \e[34m%1.%2\e[m)" (
+			version >> 8,
+			version & 0xff
+		));
+		break;
+
+	case FpgaUploaderLogRecordCode.FirmwareIncompatible:
+		uint16_t version = *(uint16_t const*)p;
+		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Error;
+		representation.m_lineAttr.m_backColor = log.StdLogColor.Error;
+		representation.addHyperText(
+			$"FPGA firmware version \e[34m%1.%2\e[m is newer and incompatible, please update IO Ninja" (
 			version >> 8,
 			version & 0xff
 		));

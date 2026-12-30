@@ -18,35 +18,29 @@ string_t getStatusLineChangeString(
 	string_t dsrString,
 	string_t ctsString
 ) {
-	string_t string = $"$lineKindString line(s) changed:";
+	std.StringBuilder string = $"$lineKindString line(s) changed:";
 
-	if (mask & io.SerialStatusLines.Dsr)
-		string = $"%1 %2: %3"(
-			string,
-			dsrString,
-			getOnOffString(lines & io.SerialStatusLines.Dsr)
-		);
+	if (mask & io.SerialStatusLines.Dsr) {
+		string += $" $dsrString: ";
+		string += getOnOffString(lines & io.SerialStatusLines.Dsr);
+	}
 
-	if (mask & io.SerialStatusLines.Cts)
-		string = $"%1 %2: %3"(
-			string,
-			ctsString,
-			getOnOffString(lines & io.SerialStatusLines.Cts)
-		);
+	if (mask & io.SerialStatusLines.Cts) {
+		string += $" $ctsString: ";
+		string += getOnOffString(lines & io.SerialStatusLines.Cts);
+	}
 
-	if (mask & io.SerialStatusLines.Dcd)
-		string = $"%1 DCD: %2"(
-			string,
-			getOnOffString(lines & io.SerialStatusLines.Dcd)
-		);
+	if (mask & io.SerialStatusLines.Dcd) {
+		string += " DCD: ";
+		string += getOnOffString(lines & io.SerialStatusLines.Dcd);
+	}
 
-	if (mask & io.SerialStatusLines.Ring)
-		string = $"%1 RI: %2"(
-			string,
-			getOnOffString(lines & io.SerialStatusLines.Ring)
-		);
+	if (mask & io.SerialStatusLines.Ring) {
+		string += " RI: ";
+		string += getOnOffString(lines & io.SerialStatusLines.Ring);
+	}
 
-	return string;
+	return string.detachString();
 }
 
 string_t getSerialLineErrorString(io.SerialLineErrors errors) {

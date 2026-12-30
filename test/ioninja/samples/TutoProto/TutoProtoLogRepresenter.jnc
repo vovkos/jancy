@@ -4,43 +4,9 @@
 //
 
 import "log_Representation.jnc"
-import "log_RepresentStruct.jnc"
-
-//..............................................................................
-
-typedef string_t GetTutoProtoDigestFunc(
-	void const* p,
-	size_t size
-);
-
-typedef bool RepresentTutoProtoDetailFunc(
-	log.Representation* representation,
-	void const* p,
-	size_t size
-);
-
-// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-
-bool representTutoProtoParamStruct(
-	log.Representation* representation,
-	jnc.StructType* type,
-	void const* p,
-	size_t size
-) {
-	if (size < type.m_size)
-		return false;
-
-	log.representStruct(
-		representation,
-		type,,
-		TutoProtoLogPartCode.RawData,
-		p,
-		sizeof(TutoProtoHdr),,
-		0
-	);
-
-	return true;
-}
+import "log_DynamicLayoutRepresenter.jnc"
+import "log_DynamicLayoutDigestRepresenter.jnc"
+import "log_Writer.jnc"
 
 //..............................................................................
 
@@ -51,195 +17,65 @@ bool representTutoProtoLog(
 	size_t size,
 	uint_t foldFlags
 ) {
-	if (recordCode != TutoProtoLogRecordCode.Packet)
-		return false;
-
 	representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Packet;
-	representation.m_lineAttr.m_backColor = ui.StdColor.PastelGray;
 
-	TutoProtoHdr const* hdr = (TutoProtoHdr const*)p;
-	jnc.EnumConst* commandEnumConst = typeof(TutoProtoCommand).findConst(hdr.m_command);
-	GetTutoProtoDigestFunc thin* getDigestFunc;
-	RepresentTutoProtoDetailFunc thin* representDetailFunc;
+	switch (recordCode) {
+	case TutoProtoLogRecordCode.Packet:
+		log.DynamicLayoutDigestRepresenter representer(representation);
+		representer.represent(layoutTutoProtoPacket, p, size);
+		break;
 
-	if (!(foldFlags & 1)) {
-		if (hdr.m_flags & TutoProtoFlags.Error)
-			getDigestFunc = getTutoProtoErrorDigest;
-		else if (commandEnumConst)
-			getDigestFunc = commandEnumConst.findAttributeValue(
-				(hdr.m_flags & TutoProtoFlags.Reply) ?
-					"getReplyDigest" :
-					"getCommandDigest"
-				);
+	case TutoProtoLogRecordCode.PacketDetails:
+		representTutoProtoPacket(representation, p, size, foldFlags, log.DynamicLayoutRepresenterFlags.NoRootFold);
+		break;
 
-		string_t command = commandEnumConst ? commandEnumConst.m_name : null;
-		string_t direction = (hdr.m_flags & TutoProtoFlags.Reply) ? "reply" : "command";
-		string_t digest;
+	case TutoProtoLogRecordCode.Packet_0:
+		representTutoProtoPacket(representation, p, size, foldFlags);
+		break;
 
-		if (getDigestFunc) {
-			digest = getDigestFunc(hdr + 1, size - sizeof(TutoProtoHdr));
-			if (!digest)
-				digest = "[ \e[31mINVALID\e[m ]";
-		}
-
-		representation.addHyperText($"[\e^+1\e[34m+\e[m] \e[1mTutoProto\e[m %1 %2 %3"(
-			command,
-			direction,
-			digest
-		));
-
-		return true;
+	default:
+		return false;
 	}
 
-	representation.addHyperText("[\e^-1\e[34m-\e[m] \e[1mTutoProto");
-	log.representStruct(representation, typeof(TutoProtoHdr),, TutoProtoLogPartCode.RawData, p,,, 0);
+	return true;
+}
 
-	// represent command-specific details
+// writes the records to show in the detail pane for the selected record of the main log
 
-	if (hdr.m_flags & TutoProtoFlags.Error)
-		representDetailFunc = representTutoProtoError;
-	else if (commandEnumConst)
-		representDetailFunc = commandEnumConst.findAttributeValue(
-			(hdr.m_flags & TutoProtoFlags.Reply) ?
-				"representReply" :
-				"representCommand"
-			);
+bool detailizeTutoProtoLog(
+	log.Writer* writer,
+	uint64_t timestamp,
+	uint64_t recordCode,
+	void const* p,
+	size_t size
+) {
+	switch (recordCode) {
+	case TutoProtoLogRecordCode.Packet:
+		writer.write(timestamp, TutoProtoLogRecordCode.PacketDetails, p, size);
+		break;
 
-	if (representDetailFunc) {
-		bool result = representDetailFunc(representation, hdr + 1, size - sizeof(TutoProtoHdr));
-		if (!result)
-			representation.addHyperText("    [ \e[31mINVALID\e[m ]");
+	case TutoProtoLogRecordCode.Packet_0:
+		writer.write(timestamp, recordCode, p, size);
+		break;
+
+	default:
+		return false;
 	}
 
-	// add raw data
-
-	representation.m_lineAttr.m_textColor = ui.StdColor.BrightBlack;
-	representation.m_lineAttr.m_backColor = ui.StdColor.BrightWhite;
-	representation.addBin(TutoProtoLogPartCode.RawData, p, size);
-	return true;
-}
-
-//..............................................................................
-
-string_t getTutoProtoErrorDigest(
-	void const* p,
-	size_t size
-) {
-	if (size < sizeof(TutoProtoError))
-		return null;
-
-	TutoProtoError const* error = (TutoProtoError const*)p;
-	return formatErrno(&error.m_errno);
-}
-
-bool representTutoProtoError(
-	log.Representation* representation,
-	void const* p,
-	size_t size
-) {
-	return representTutoProtoParamStruct(representation, typeof(TutoProtoError), p, size);
-}
-
-// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-
-string_t getTutoProtoReplyDigest_GetVersion(
-	void const* p,
-	size_t size
-) {
-	if (size < sizeof(TutoProtoVersion))
-		return null;
-
-	TutoProtoVersion const* version = (TutoProtoVersion const*)p;
-	return $"%1.%2.%3"(version.m_major, version.m_minor, version.m_patch);
-}
-
-bool representTutoProtoReply_GetVersion(
-	log.Representation* representation,
-	void const* p,
-	size_t size
-) {
-	return representTutoProtoParamStruct(representation, typeof(TutoProtoVersion), p, size);
-}
-
-// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-
-string_t getTutoProtoCommandDigest_Write(
-	void const* p,
-	size_t size
-) {
-	if (size < sizeof(TutoProtoRange))
-		return null;
-
-	TutoProtoRange const* range = (TutoProtoRange const*)p;
-	if (size - sizeof(TutoProtoRange) < range.m_length)
-		return null;
-
-	return $"@%04X (%d bytes)"(range.m_offset, range.m_length);
-}
-
-bool representTutoProtoCommand_Write(
-	log.Representation* representation,
-	void const* p,
-	size_t size
-) {
-	bool result = representTutoProtoParamStruct(representation, typeof(TutoProtoRange), p, size);
-	if (!result)
-		return false;
-
-	TutoProtoRange const* range = (TutoProtoRange const*)p;
-	p += sizeof(TutoProtoRange);
-	size -= sizeof(TutoProtoRange);
-
-	if (size < range.m_length)
-		return false;
-
-	representation.addHyperText($"    Payload (%d bytes):"(range.m_length));
-	representation.m_lineAttr.m_textColor = log.StdLogColor.Tx;
-	representation.m_lineAttr.m_backColor = ui.StdColor.PastelYellow;
-	representation.addBin(TutoProtoLogPartCode.Payload, p, size);
 	return true;
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
-string_t getTutoProtoCommandDigest_Read(
-	void const* p,
-	size_t size
-) {
-	if (size < sizeof(TutoProtoRange))
-		return null;
-
-	TutoProtoRange const* range = (TutoProtoRange const*)p;
-	return $"@%04X (%d bytes)"(range.m_offset, range.m_length);
-}
-
-bool representTutoProtoCommand_Read(
+void representTutoProtoPacket(
 	log.Representation* representation,
 	void const* p,
-	size_t size
+	size_t size,
+	uint_t foldFlags,
+	log.DynamicLayoutRepresenterFlags flags = 0
 ) {
-	return representTutoProtoParamStruct(representation, typeof(TutoProtoRange), p, size);
-}
-
-// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-
-string_t getTutoProtoReplyDigest_Read(
-	void const* p,
-	size_t size
-) {
-	return $"%1 bytes"(size);
-}
-
-bool representTutoProtoReply_Read(
-	log.Representation* representation,
-	void const* p,
-	size_t size
-) {
-	representation.addHyperText($"    Payload (%d bytes):"(size));
-	representation.m_lineAttr.m_textColor = log.StdLogColor.Rx;
-	representation.m_lineAttr.m_backColor = ui.StdColor.PastelYellow;
-	representation.addBin(TutoProtoLogPartCode.Payload, p, size);
-	return true;
+	log.DynamicLayoutRepresenter representer(representation, foldFlags, flags);
+	representer.represent(layoutTutoProtoPacket, p, size);
 }
 
 //..............................................................................

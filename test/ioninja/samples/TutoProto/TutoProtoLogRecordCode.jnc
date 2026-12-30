@@ -8,12 +8,9 @@ import "log_RecordCode.jnc"
 //..............................................................................
 
 enum TutoProtoLogRecordCode: uint64_t {
-	Packet = 0x01d6bd8b5d4587f0 | log.RecordCodeFlags.Foldable,
-}
-
-enum TutoProtoLogPartCode {
-	RawData = 1,
-	Payload = 2,
+	Packet_0      = 0x01d6bd8b5d4587f0 | log.RecordCodeFlags.Foldable, // 6.0.0: the full packet tree, in-line
+	Packet        = 0x01d6bd8b5d4587f1, // a packet digest
+	PacketDetails = 0x01d6bd8b5d4587f2 | log.RecordCodeFlags.Foldable, // detailized Packet
 }
 
 //..............................................................................

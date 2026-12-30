@@ -23,12 +23,20 @@ import "std_Buffer.jnc"
 import "SerialTapProLogRecordCode.jnc"
 import "SerialTapProDispatchCode.jnc"
 import "SerialTapProUi.jnc"
+import "doc_SerialDispatchImpl.jnc"
+import "doc_RdvDispatchImpl.jnc"
 
 //..............................................................................
 
 class RdvSerialTapProSession:
 	doc.Session,
-	iox.HwcTransportSink {
+	iox.HwcSink,
+	doc.SerialDispatchImpl<RdvSerialTapProSession>,
+	doc.RdvDispatchImpl<RdvSerialTapProSession> {
+	friend
+		doc.SerialDispatchImpl,
+		doc.RdvDispatchImpl;
+
 protected:
 	alias RdvState = iox.Rendezvous.State;
 
@@ -131,7 +139,7 @@ public:
 	}
 
 	override bool errorcode dispatch(
-		uint_t code,
+		uint64_t code,
 		variant_t in,
 		variant_t* out
 	);
@@ -140,7 +148,10 @@ protected:
 	void onConnected();
 	void onDisconnected();
 	void onTransportStateChanged();
-	void onFirmwareVersion(io.RpdVersion version);
+	void onVersion(
+		uint32_t hwcVersion,
+		io.RpdVersion rpdVersion
+	);
 	void onUpdateCompleted(bool result);
 
 	override void onMsg(io.HwcMsgHdr const* hdr);
@@ -156,6 +167,7 @@ protected:
 	void onDataBitsChanged();
 	void onParityChanged();
 	void onStopBitsChanged();
+
 	void onDtrRtsChanged();
 	void onAbrChanged();
 	void onInjectChanged();
@@ -179,7 +191,7 @@ protected:
 
 RdvSerialTapProSession.construct(doc.PluginHost* pluginHost) {
 	basetype.construct(pluginHost);
-	m_rdv.construct(pluginHost);
+	m_rdv.construct(this, pluginHost);
 	m_rdvUi.construct(pluginHost, io.RendezvousHwcPeripheralKind.SerialTapPro, "Serial Tap Pro");
 	m_uploader.construct(pluginHost, m_rdv);
 	m_uploaderDlg.construct(m_uploader);
@@ -196,12 +208,11 @@ RdvSerialTapProSession.construct(doc.PluginHost* pluginHost) {
 
 	createUi();
 
-	m_uploader.m_onVersion += onFirmwareVersion;
+	m_uploader.m_onVersion += onVersion;
 	m_uploader.m_onUpdateCompleted += onUpdateCompleted;
 	m_rdv.m_onConnected += onConnected;
 	m_rdv.m_onDisconnected += onDisconnected;
 	bindingof(m_rdv.m_state) += onTransportStateChanged;
-	m_rdv.m_sink = this;
 
 	pluginHost.m_log.addSelectionProcessor(log.ThroughputCalcRangeProcessor.factory~(m_throughputInfoSet));
 	pluginHost.m_log.addSelectionProcessor(log.ChecksumCalcRangeProcessor.factory~(m_checksumInfoSet));
@@ -304,6 +315,7 @@ void RdvSerialTapProSession.createUi() {
 
 	m_pluginHost.m_propertyGrid.resizeNameColumnToContents();
 	m_pluginHost.m_informationGrid.resizeNameColumnToContents();
+	m_pluginHost.resizeFormToContents(ui.SizePolicy.Minimum);
 
 	m_rdvUi.enumerate();
 	m_uiReactor.start();
@@ -311,10 +323,8 @@ void RdvSerialTapProSession.createUi() {
 
 bool errorcode RdvSerialTapProSession.connect() {
 	iox.RendezvousHwcDevice* device = m_rdvUi.m_device;
-	if (!device) {
-		std.setError("no remote Serial Tap Pro selected");
-		return false;
-	}
+	if (!device)
+		return std.fail("no remote Serial Tap Pro selected");
 
 	disconnect();
 	startSession();
@@ -401,14 +411,23 @@ catch:
 	disconnect();
 }
 
-void RdvSerialTapProSession.onFirmwareVersion(io.RpdVersion version) {
-	// same as the local session: old firmware needs the bootloader updated first
+void RdvSerialTapProSession.onVersion(
+	uint32_t hwcVersion,
+	io.RpdVersion rpdVersion
+) {
+	if (rpdVersion.m_hardwareVersion == SerialTapProHardwareVersion.Max10M25) {
+		if (!hwcVersion)
+			throw "please update remote ioninja-hwc to support this hardware revision of Serial Tap Pro";
 
-	if (version.m_firmwareVersion < 0x0102) {
+		m_state = State.UploadingFirmware;
+		m_uploader.update(SerialTapPro10M25FirmwareFileName);
+	} else if (rpdVersion.m_firmwareVersion < SerialTapProFirmwareVersion.BootloaderFix) {
 		m_state = State.UploadingBootloader;
-		m_uploader.update(SerialTapProBootloaderFileName, true);
-	} else
+		m_uploader.update(SerialTapProBlFirmwareFileName, true);
+	} else {
+		m_state = State.UploadingFirmware;
 		m_uploader.update(SerialTapProFirmwareFileName);
+	}
 
 	return;
 
@@ -423,10 +442,9 @@ void RdvSerialTapProSession.onUpdateCompleted(bool result) {
 		return;
 	}
 
-	if (m_state == State.UploadingBootloader) {
-		m_state = State.UploadingFirmware;
-		m_uploader.update(SerialTapProFirmwareFileName);
-	} else
+	if (m_state == State.UploadingBootloader)
+		m_uploader.queryVersion(); // the device now runs the fixed bootloader
+	else
 		requestCapture();
 
 	return;
@@ -642,70 +660,59 @@ void RdvSerialTapProSession.restoreDefaultProperties() {
 }
 
 bool errorcode RdvSerialTapProSession.dispatch(
-	uint_t code,
+	uint64_t code,
 	variant_t in,
 	variant_t* out
 ) {
 	switch (code) {
-	case SerialTapProDispatchCode.GetBaudRate:
-		*out = m_serialUi.m_baudRate;
-		break;
-
-	case SerialTapProDispatchCode.SetBaudRate:
-		m_serialUi.m_baudRate = in;
-		onBaudRateChanged();
-		break;
-
-	case SerialTapProDispatchCode.GetDataBits:
-		*out = m_serialUi.m_dataBits;
-		break;
-
-	case SerialTapProDispatchCode.SetDataBits:
-		uint_t dataBits = in;
-		m_serialUi.m_dataBits = dataBits;
-		onDataBitsChanged();
-		break;
-
-	case SerialTapProDispatchCode.GetParity:
-		*out = m_serialUi.m_parity;
-		break;
-
-	case SerialTapProDispatchCode.SetParity:
-		io.SerialParity parity = in;
-		m_serialUi.m_parity = parity;
-		onParityChanged();
-		break;
-
-	case SerialTapProDispatchCode.GetStopBits:
-		*out = m_serialUi.m_stopBits;
-		break;
-
-	case SerialTapProDispatchCode.SetStopBits:
-		io.SerialStopBits stopBits = in;
-		m_serialUi.m_stopBits = stopBits;
-		onStopBitsChanged();
-		break;
-
-	case SerialTapProDispatchCode.GetStatusLines:
-	case SerialTapProDispatchCode.GetDtr:
-	case SerialTapProDispatchCode.GetRts:
-		// not yet
-		break;
-
-	case SerialTapProDispatchCode.Capture:
-		return connect();
-
-	case SerialTapProDispatchCode.StopCapture:
-		disconnect();
-		break;
-
 	case SerialTapProInternalDispatchCode.Flip:
 		m_decoder.flip(in);
 		break;
 
+	case ias.SerialDispatchCode.GetBaudRate:
+	case ias.SerialDispatchCode.SetBaudRate:
+	case ias.SerialDispatchCode.GetDataBits:
+	case ias.SerialDispatchCode.SetDataBits:
+	case ias.SerialDispatchCode.GetParity:
+	case ias.SerialDispatchCode.SetParity:
+	case ias.SerialDispatchCode.GetStopBits:
+	case ias.SerialDispatchCode.SetStopBits:
+		return dispatchSerial(code, in, out);
+
+	case ias.SerialDispatchCode.GetDtr:
+		*out = (m_decoder.m_lines & SerialTapProLines.Dtr) != 0;
+		break;
+
+	case ias.SerialDispatchCode.SetDtr:
+		m_tapUi.m_dtrAction.m_isChecked = in;
+		onDtrRtsChanged();
+		break;
+
+	case ias.SerialDispatchCode.GetRts:
+		*out = (m_decoder.m_lines & SerialTapProLines.Rts) != 0;
+		break;
+
+	case ias.SerialDispatchCode.SetRts:
+		m_tapUi.m_rtsAction.m_isChecked = in;
+		onDtrRtsChanged();
+		break;
+
+	case ias.SerialDispatchCode.GetStatusLines:
+		*out = (io.SerialStatusLines)(m_decoder.m_lines & SerialTapProLines.StatusLineMask);
+		break;
+
+	case ias.RdvDispatchCode.GetDevice:
+	case ias.RdvDispatchCode.SetDevice:
+	case ias.RdvDispatchCode.GetServerUrl:
+	case ias.RdvDispatchCode.SetServerUrl:
+	case ias.RdvDispatchCode.GetState:
+	case ias.RdvDispatchCode.Connect:
+	case ias.RdvDispatchCode.Disconnect:
+	case ias.RdvDispatchCode.ShowDevicePopup:
+		return dispatchRdv(code, in, out);
+
 	default:
-		std.setError("unsupported dispatch code");
-		return false;
+		return std.fail("unsupported dispatch code");
 	}
 
 	return true;

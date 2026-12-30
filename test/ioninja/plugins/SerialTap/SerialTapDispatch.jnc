@@ -3,65 +3,11 @@
 // Serial Tap session dispatch interface for IAS
 //
 
-import "io_base.jncx"
-import "io_Serial.jnc"
-import "ias_PluginDispatch.jnc"
+import "ias_SerialDispatchBase.jnc"
 
 //..............................................................................
 
-class SerialTapDispatch: ias.PluginDispatch {
-	property m_baudRate {
-		uint_t get() {
-			return dispatchGet(SerialTapDispatchCode.GetBaudRate);
-		}
-
-		void set(uint_t value) {
-			dispatch(SerialTapDispatchCode.SetBaudRate, value);
-		}
-	}
-
-	property m_dataBits {
-		uint_t get() {
-			return dispatchGet(SerialTapDispatchCode.GetDataBits);
-		}
-
-		void set(uint_t value) {
-			dispatch(SerialTapDispatchCode.SetDataBits, value);
-		}
-	}
-
-	property m_parity {
-		io.SerialParity get() {
-			return dispatchGet(SerialTapDispatchCode.GetParity);
-		}
-
-		void set(io.SerialParity value) {
-			dispatch(SerialTapDispatchCode.SetParity, value);
-		}
-	}
-
-	property m_stopBits {
-		io.SerialStopBits get() {
-			return dispatchGet(SerialTapDispatchCode.GetStopBits);
-		}
-
-		void set(io.SerialStopBits value) {
-			dispatch(SerialTapDispatchCode.SetStopBits, value);
-		}
-	}
-
-	io.SerialStatusLines const property m_statusLines {
-		return dispatchGet(SerialTapDispatchCode.GetStatusLines);
-	}
-
-	bool const property m_dtr {
-		return dispatchGet(SerialTapDispatchCode.GetDtr);
-	}
-
-	bool const property m_rts {
-		return dispatchGet(SerialTapDispatchCode.GetRts);
-	}
-
+class SerialTapDispatch: ias.SerialDispatchBase<ias.PluginDispatch> {
 	construct(intptr handle) {
 		basetype.construct(handle);
 	}

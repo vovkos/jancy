@@ -124,7 +124,7 @@ public:
 	}
 
 	override bool errorcode dispatch(
-		uint_t code,
+		uint64_t code,
 		variant_t in,
 		variant_t* out
 	);
@@ -424,10 +424,8 @@ size_t errorcode TcpConnectionSession.transmit(
 	void const* p,
 	size_t size
 ) {
-	if (m_state != State.Connected) {
-		std.setError("not connected");
-		return -1;
-	}
+	if (m_state != State.Connected)
+		return std.failEx(-1, "not connected");
 
 	size_t result = m_socket.write(p, size);
 	if (result)
@@ -442,7 +440,7 @@ size_t errorcode TcpConnectionSession.transmit(
 }
 
 bool errorcode TcpConnectionSession.dispatch(
-	uint_t code,
+	uint64_t code,
 	variant_t in,
 	variant_t* out
 ) {
@@ -474,8 +472,7 @@ bool errorcode TcpConnectionSession.dispatch(
 		break;
 
 	default:
-		std.setError("unsupported dispatch code");
-		return false;
+		return std.fail("unsupported dispatch code");
 	}
 
 	return true;

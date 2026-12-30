@@ -31,15 +31,6 @@ public:
 		int payloadPreviewIconIdx
 	);
 
-	override void representDetails(
-		log.Representation* representation,
-		std.Array* protoRangeArray,
-		void const* p,
-		size_t size,
-		size_t baseOffset,
-		uint_t foldFlags
-	);
-
 protected:
 	virtual decodeName(std.StringBuilder* string) {}
 
@@ -48,14 +39,6 @@ protected:
 		void const* p,
 		void const* end,
 		void const* base
-	);
-
-	void const* formatNameLink(
-		std.StringBuilder* string,
-		void const* p,
-		void const* end,
-		void const* base,
-		size_t baseOffset
 	);
 
 	string_t getAnswerRrValueString(
@@ -85,28 +68,6 @@ protected:
 		void const* base
 	);
 
-	void const* representQuestionRrTableDetails(
-		log.Representation* representation,
-		std.StringBuilder* string,
-		string_t name,
-		size_t count,
-		void const* p,
-		void const* end,
-		void const* base,
-		size_t baseOffset
-	);
-
-	void const* representAnswerRrTableDetails(
-		log.Representation* representation,
-		std.StringBuilder* string,
-		string_t name,
-		size_t count,
-		void const* p,
-		void const* end,
-		void const* base,
-		size_t baseOffset
-	);
-
 	void const* representQuestionRrDigest(
 		log.Representation* representation,
 		std.StringBuilder* string,
@@ -121,26 +82,6 @@ protected:
 		void const* p,
 		void const* end,
 		void const* base
-	);
-
-	void const* representQuestionRrDetails(
-		log.Representation* representation,
-		std.StringBuilder* string,
-		size_t i,
-		void const* p,
-		void const* end,
-		void const* base,
-		size_t baseOffset
-	);
-
-	void const* representAnswerRrDetails(
-		log.Representation* representation,
-		std.StringBuilder* string,
-		size_t i,
-		void const* p,
-		void const* end,
-		void const* base,
-		size_t baseOffset
 	);
 }
 
@@ -198,121 +139,6 @@ void DnsProtoParser.representDigest(
 		);
 }
 
-void DnsProtoParser.representDetails(
-	log.Representation* representation,
-	std.Array* protoRangeArray,
-	void const* p,
-	size_t size,
-	size_t baseOffset,
-	uint_t foldFlags
-) {
-	representation.m_lineAttr.m_backColor = ProtoColor.AppLayer;
-
-	if (size < sizeof(io.DnsHdr)) {
-		representation.addHyperText("\e[1mDNS\e[m [INCOMPLETE]");
-		return;
-	}
-
-	log.representStruct(
-		representation,
-		typeof(io.DnsHdr),
-		m_name,
-		NetSnifferLogPartCode.RawPacket,
-		p,
-		baseOffset,
-		foldFlags,
-		ProtoFoldFlag.AppLayer
-	);
-
-	ProtoRange range = { baseOffset, sizeof(io.DnsHdr), ProtoColor.AppLayer }
-	protoRangeArray.append(range);
-
-	io.DnsHdr const* hdr = (io.DnsHdr const*)p;
-	p += sizeof(io.DnsHdr);
-	size -= sizeof(io.DnsHdr);
-
-	representation.m_lineAttr.m_backColor = ProtoColor.Payload;
-
-	void const* payload = p;
-	void const* end = p + size;
-	size_t payloadOffset = baseOffset + sizeof(io.DnsHdr);
-
-	if (foldFlags & ProtoFoldFlag.Payload) {
-		representation.addHyperText($"[\e^-%1\e[34m-\e[m] \e[1mDNS\e[m RRs"(ProtoFoldFlag.Payload));
-
-		std.StringBuilder string;
-
-		if (hdr.m_questionRrCount)
-			p = representQuestionRrTableDetails(
-				representation,
-				string,
-				"Question RRs",
-				hdr.m_questionRrCount,
-				p,
-				end,
-				hdr,
-				baseOffset
-			);
-
-		if (hdr.m_answerRrCount)
-			p = representAnswerRrTableDetails(
-				representation,
-				string,
-				"Answer RRs",
-				hdr.m_answerRrCount,
-				p,
-				end,
-				hdr,
-				baseOffset
-			);
-
-		if (hdr.m_authorityRrCount)
-			p = representAnswerRrTableDetails(
-				representation,
-				string,
-				"Authority RRs",
-				hdr.m_authorityRrCount,
-				p,
-				end,
-				hdr,
-				baseOffset
-			);
-
-		if (hdr.m_additionalRrCount)
-			p = representAnswerRrTableDetails(
-				representation,
-				string,
-				"Additional RRs",
-				hdr.m_additionalRrCount,
-				p,
-				end,
-				hdr,
-				baseOffset
-			);
-	} else {
-		for (size_t i = 0; p < end && i < hdr.m_questionRrCount; i++)
-			p = scanDnsQuestionRr(p, end);
-
-		size_t answerCount =
-			hdr.m_answerRrCount +
-			hdr.m_authorityRrCount +
-			hdr.m_additionalRrCount;
-
-		for (size_t i = 0; p < end && i < answerCount; i++)
-			p = scanDnsAnswerRr(p, end);
-
-		representation.addHyperText(
-			$"[\e^+%1\e[34m+\e[m] \e[1mDNS\e[m RRs (%2 items, %3 bytes)"(
-			ProtoFoldFlag.Payload,
-			hdr.m_questionRrCount + answerCount,
-			p - payload
-		));
-	}
-
-	range = { payloadOffset, p - payload, ProtoColor.Payload };
-	protoRangeArray.append(range);
-}
-
 void const* DnsProtoParser.formatName(
 	std.StringBuilder* string,
 	void const* p,
@@ -322,22 +148,6 @@ void const* DnsProtoParser.formatName(
 	string.clear();
 	p = io.formatDnsName(string, p, end, base);
 	decodeName(string);
-	return p;
-}
-
-void const* DnsProtoParser.formatNameLink(
-	std.StringBuilder* string,
-	void const* p,
-	void const* end,
-	void const* base,
-	size_t baseOffset
-) {
-	void const* p0 = p;
-	p = formatName(string, p, end, base);
-	size_t offset = baseOffset + p0 - base;
-	size_t length = p - p0;
-	string.insert(0, $"\e^!0x%x,%2,%3\e[34m"(NetSnifferLogPartCode.RawPacket, offset, length));
-	string.append("\e[m");
 	return p;
 }
 
@@ -435,42 +245,6 @@ void const* DnsProtoParser.representAnswerRrTableDigest(
 	return p;
 }
 
-void const* DnsProtoParser.representQuestionRrTableDetails(
-	log.Representation* representation,
-	std.StringBuilder* string,
-	string_t name,
-	size_t count,
-	void const* p,
-	void const* end,
-	void const* base,
-	size_t baseOffset
-) {
-	representation.addHyperText($"    $name:");
-
-	for (size_t i = 0; p < end && i < count; i++)
-		p = representQuestionRrDetails(representation, string, i, p, end, base, baseOffset);
-
-	return p;
-}
-
-void const* DnsProtoParser.representAnswerRrTableDetails(
-	log.Representation* representation,
-	std.StringBuilder* string,
-	string_t name,
-	size_t count,
-	void const* p,
-	void const* end,
-	void const* base,
-	size_t baseOffset
-) {
-	representation.addHyperText($"    $name:");
-
-	for (size_t i = 0; p < end && i < count; i++)
-		p = representAnswerRrDetails(representation, string, i, p, end, base, baseOffset);
-
-	return p;
-}
-
 void const* DnsProtoParser.representQuestionRrDigest(
 	log.Representation* representation,
 	std.StringBuilder* string,
@@ -493,50 +267,6 @@ void const* DnsProtoParser.representQuestionRrDigest(
 		string.m_sz,
 		typeof(io.DnsType).getValueString(suffix.m_type)
 	));
-
-	return p + sizeof(io.DnsQuestionRrSuffix);
-}
-
-void const* DnsProtoParser.representQuestionRrDetails(
-	log.Representation* representation,
-	std.StringBuilder* string,
-	size_t i,
-	void const* p,
-	void const* end,
-	void const* base,
-	size_t baseOffset
-) {
-	if (p >= end) {
-		representation.addHyperText($"%(1;10d): [INCOMPLETE-RR]"(i + 1));
-		return end;
-	}
-
-	p = formatNameLink(string, p, end, base, baseOffset);
-
-	if (end - p < sizeof(io.DnsQuestionRrSuffix)) {
-		representation.addHyperText(
-			$"%(1;10d): Name: %2\n"
-			$"%(3;10c)  [INCOMPLETE-RR]"(
-			i + 1,
-			string.m_sz,
-			' '
-		));
-
-		return end;
-	}
-
-	representation.addHyperText($"%(1;10d): Name:\t%2"(i + 1, string.m_sz));
-
-	log.representStruct(
-		representation,
-		typeof(io.DnsQuestionRrSuffix),,
-		NetSnifferLogPartCode.RawPacket,
-		p,
-		baseOffset + p - base,
-		0,
-		0,
-		2
-	);
 
 	return p + sizeof(io.DnsQuestionRrSuffix);
 }
@@ -582,82 +312,7 @@ void const* DnsProtoParser.representAnswerRrDigest(
 	return p + suffix.m_dataLength;
 }
 
-void const* DnsProtoParser.representAnswerRrDetails(
-	log.Representation* representation,
-	std.StringBuilder* string,
-	size_t i,
-	void const* p,
-	void const* end,
-	void const* base,
-	size_t baseOffset
-) {
-	if (p >= end) {
-		representation.addHyperText($"%(1;10d): [INCOMPLETE-RR]"(i + 1));
-		return end;
-	}
-
-	p = formatNameLink(string, p, end, base, baseOffset);
-
-	if (end - p < sizeof(io.DnsAnswerRrSuffix)) {
-		representation.addHyperText(
-			$"%(1;10d): Name: %2\n"
-			$"%(3;10c)  [INCOMPLETE-RR]"(
-			i + 1,
-			string.m_sz,
-			' '
-		));
-
-		return end;
-	}
-
-	representation.addHyperText($"%(1;10d): Name:\t%2"(i + 1, string.m_sz));
-
-	log.representStruct(
-		representation,
-		typeof(io.DnsAnswerRrSuffix),,
-		NetSnifferLogPartCode.RawPacket,
-		p,
-		baseOffset + p - base,
-		0,
-		0,
-		2
-	);
-
-	io.DnsAnswerRrSuffix const* suffix = (io.DnsAnswerRrSuffix const*)p;
-	p += sizeof(io.DnsAnswerRrSuffix);
-
-	if (end - p < suffix.m_dataLength) {
-		representation.addHyperText($"%(1;12c)[INCOMPLETE-RR]"(' '));
-		return end;
-	}
-
-	string_t valueString = getAnswerRrValueString(string, suffix.m_type, p, end, base);
-
-	if (valueString)
-		representation.addHyperText(
-			$"%(1;12c)Value:\t\e^!0x%x,%3,%4\e[34m%5"(
-			' ',
-			NetSnifferLogPartCode.RawPacket,
-			baseOffset + p - base,
-			suffix.m_dataLength,
-			valueString
-		));
-
-	return p + suffix.m_dataLength;
-}
-
 //..............................................................................
-
-enum NetBiosNameType: char {
-	Workstation               = 0x00,
-	MessengerService          = 0x03,
-	RemoteAccessService       = 0x06,
-	DomainMasterBrowser       = 0x1b,
-	DomainController          = 0x1c,
-	MasterBrowser             = 0x1d,
-	FileService               = 0x20,
-	RemoteAccessServiceClient = 0x21,
-}
 
 class NbnsProtoParser: DnsProtoParser {
 	construct() {
@@ -666,21 +321,7 @@ class NbnsProtoParser: DnsProtoParser {
 
 protected:
 	override decodeName(std.StringBuilder* string) {
-		size_t originalLength = string.m_length;
-		size_t length = originalLength / 2;
-		string.append(' ',  length);
-
-		for (size_t i = 0, j = 0; i < length; i++, j += 2)
-			string[originalLength + i] = ((string[j] - 'A') << 4) | (string[j + 1] - 'A');
-
-		string.remove(0, originalLength);
-
-		if (length == 16) { // last character is the type
-			char type = string[15];
-			string.chop(1);
-			string.trimRight();
-			string.append($" (%1)"(typeof(NetBiosNameType).getValueString(type, "0x%02x")));
-		}
+		io.decodeNetBiosName(string);
 	}
 }
 

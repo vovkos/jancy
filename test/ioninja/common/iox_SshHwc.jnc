@@ -4,7 +4,7 @@
 //
 
 import "iox_SshChannel.jnc"
-import "iox_HwcTransport.jnc"
+import "iox_HwcBase.jnc"
 import "io_HwcProto.jnc"
 import "std_Buffer.jnc"
 import "std_String.jnc"
@@ -17,24 +17,37 @@ namespace iox {
 //..............................................................................
 
 class SshHwc:
-	SshChannel,
-	HwcTransport {
+	HwcBase,
+	SshChannel {
 public:
-	construct(doc.PluginHost* pluginHost) {
-		basetype.construct(pluginHost);
-		m_onConnected += resetDecoder;
-		m_onIncomingData += decode;
-	}
+	construct(
+		HwcSink* sink,
+		doc.PluginHost* pluginHost
+	);
 
-	override bool errorcode writeMsg(
-		io.HwcMsgCode code,
-		void const* p = null,
-		size_t size = 0
+protected:
+	override size_t errorcode writeTransport(
+		void const* p,
+		size_t size
 	) {
-		std.Buffer buffer;
-		io.packHwcMsg(buffer, code, p, size);
-		write(buffer.m_p, buffer.m_size);
-		return true;
+		return write(p, size);
+	}
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+SshHwc.construct(
+	HwcSink* sink,
+	doc.PluginHost* pluginHost
+) {
+	HwcBase.construct(sink);
+	SshChannel.construct(pluginHost);
+	m_onConnected += resetBuffers;
+	m_onIncomingData += decode;
+
+	bindingof(m_isTransmitEnabled) += []() {
+		if (m_isTransmitEnabled)
+			try flushWriteBuffer();
 	}
 }
 
@@ -73,10 +86,8 @@ bool errorcode SshHwcUrl.parse(string_t string) {
 	char const* hostEnd = p;
 	if (p < end && *p == '[') { // IPv6 literal
 		char const* bracket = memchr(p, ']', end - p);
-		if (!bracket) {
-			std.setError("invalid IPv6 address in URL");
-			return false;
-		}
+		if (!bracket)
+			return std.fail("invalid IPv6 address in URL");
 
 		hostEnd = bracket + 1;
 	}
@@ -84,10 +95,8 @@ bool errorcode SshHwcUrl.parse(string_t string) {
 	slash = memchr(hostEnd, '/', end - hostEnd);
 	char const* addressEnd = slash ? slash : end;
 	m_address = string_t(p, addressEnd - p);
-	if (!m_address.m_length) {
-		std.setError("remote address not specified");
-		return false;
-	}
+	if (!m_address.m_length)
+		return std.fail("remote address not specified");
 
 	if (!slash || slash + 1 == end)
 		m_device = null;
@@ -153,8 +162,7 @@ bool errorcode parseSshHwcUsbDevice(
 			return true;
 	}
 
-	std.setError($"invalid tap address '$device' (expected @bus:address, e.g., @001:027)");
-	return false;
+	return std.fail($"invalid tap address '$device' (expected @bus:address, e.g., @001:027)");
 }
 
 //..............................................................................

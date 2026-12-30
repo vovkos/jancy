@@ -11,7 +11,9 @@ guid        = d5efd9a3-9be1-45ca-8366-c20b0aa80f46
 icon        = images/osdp.png
 small-icon  = images/osdp-16x16.png
 
-log-representer-func = representOsdpLog
+log-representer-func  = representOsdpLog
+log-detailizer-func   = detailizeOsdpLog
+log-detail-fold-flags = 0x7f  # details expanded by default
 
 [scripts]
 
@@ -21,5 +23,7 @@ Osdp.jnc
 
 [records]
 
-81d6a38a95ff0d00  # Packet
+81d6a38a95ff0d00  # Packet_0
 01d6a38a95ff0d01  # InvalidPacketLength
+01d6a38a95ff0d02  # Packet
+81d6a38a95ff0d03  # PacketDetails

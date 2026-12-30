@@ -150,7 +150,7 @@ public:
 	);
 
 	override bool errorcode dispatch(
-		uint_t code,
+		uint64_t code,
 		variant_t in,
 		variant_t* out
 	);
@@ -467,6 +467,7 @@ void UsbEndpointSession.createUi() {
 
 	m_pluginHost.m_propertyGrid.resizeNameColumnToContents();
 	m_pluginHost.m_informationGrid.resizeNameColumnToContents();
+	m_pluginHost.resizeFormToContents(ui.SizePolicy.Minimum);
 
 	ui.refreshUsbDeviceListUi(m_deviceCombo, m_deviceProp);
 	m_uiReactor.start();
@@ -861,10 +862,8 @@ size_t errorcode UsbEndpointSession.transmit(
 	void const* p,
 	size_t size
 ) {
-	if (m_state < State.Claimed || m_outEndpointCombo.m_currentIndex == -1) {
-		std.setError("no USB out-endpoint");
-		return -1;
-	}
+	if (m_state < State.Claimed || m_outEndpointCombo.m_currentIndex == -1)
+		return std.failEx(-1, "no USB out-endpoint");
 
 	EndpointInfo const* epInfo = m_outEndpointCombo.m_currentData;
 	if (!m_outEndpoint || m_outEndpoint.m_endpointDescriptor.m_endpointId != epInfo.m_endpointId) {
@@ -886,7 +885,7 @@ catch:
 }
 
 bool errorcode UsbEndpointSession.dispatch(
-	uint_t code,
+	uint64_t code,
 	variant_t in,
 	variant_t* out
 ) {
@@ -915,8 +914,10 @@ bool errorcode UsbEndpointSession.dispatch(
 
 	case UsbEndpointDispatchCode.SetOutEndpointId:
 		size_t i = ui.findUsbEndpointComboIndex(m_outEndpointCombo, (uint_t)in);
-		if (i != -1)
-			m_outEndpointCombo.m_currentIndex = i;
+		if (i == -1)
+			return std.fail($"OUT endpoint $((uint_t)in; 0x%02X) not found");
+
+		m_outEndpointCombo.m_currentIndex = i;
 		break;
 
 	case UsbEndpointDispatchCode.GetControlDirection:
@@ -973,10 +974,8 @@ bool errorcode UsbEndpointSession.dispatch(
 			return openDevice();
 
 		size_t i = ui.findUsbDeviceComboIndex(m_deviceCombo, vidPid >> 16, vidPid & 0xffff);
-		if (i == -1) {
-			std.setError("device not found");
-			return false;
-		}
+		if (i == -1)
+			return std.fail("device not found");
 
 		m_deviceCombo.m_currentIndex = i;
 		return openDevice();
@@ -991,22 +990,34 @@ bool errorcode UsbEndpointSession.dispatch(
 	case UsbEndpointDispatchCode.StartReadingEndpoint:
 	case UsbEndpointDispatchCode.StopReadingEndpoint:
 	case UsbEndpointDispatchCode.StopReadingAllEndpoints:
-		std.setError("not yet implemented");
-		break;
+		return std.fail("not yet implemented");
 
 	case UsbEndpointDispatchCode.StartControlTransfer:
+		io.UsbControlSetup setup = in; // null -> all-zero -> OUT GET_STATUS (invalid) -> use the current settings
+		if (setup.m_requestType.m_direction == io.UsbControlDirection.Out &&
+			setup.m_requestType.m_type == io.UsbControlType.Standard &&
+			setup.m_request == io.UsbControlStdRequest.GetStatus
+		)
+			return startControlTransfer(
+				m_controlDirectionCombo.m_currentData,
+				m_controlRecipientCombo.m_currentData,
+				m_controlTypeCombo.m_currentData,
+				strtoul(m_controlCodeCombo.m_editText),
+				strtoul(m_controlValueEdit.m_text),
+				strtoul(m_controlIndexEdit.m_text)
+			);
+
 		return startControlTransfer(
-			m_controlDirectionCombo.m_currentData,
-			m_controlRecipientCombo.m_currentData,
-			m_controlTypeCombo.m_currentData,
-			strtoul(m_controlCodeCombo.m_editText),
-			strtoul(m_controlValueEdit.m_text),
-			strtoul(m_controlIndexEdit.m_text)
+			(io.UsbControlDirection)setup.m_requestType.m_direction,
+			(io.UsbControlRecipient)setup.m_requestType.m_recipient,
+			(io.UsbControlType)setup.m_requestType.m_type,
+			setup.m_request,
+			setup.m_value,
+			setup.m_index
 		);
 
 	default:
-		std.setError("unsupported dispatch code");
-		return false;
+		return std.fail("unsupported dispatch code");
 	}
 
 	return true;

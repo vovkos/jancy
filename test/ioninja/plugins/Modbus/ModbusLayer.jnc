@@ -69,7 +69,7 @@ public:
 	override void reset();
 
 	override bool errorcode dispatch(
-		uint_t code,
+		uint64_t code,
 		variant_t in,
 		variant_t* out
 	);
@@ -164,6 +164,7 @@ void ModbusLayer.createUi() {
 	layout.addRow(toolBar);
 
 	m_pluginHost.createForm(groupBox);
+	m_pluginHost.resizeFormToContents(ui.SizePolicy.Minimum);
 
 	// property grid
 
@@ -337,7 +338,7 @@ void ModbusLayer.reset() {
 }
 
 bool errorcode ModbusLayer.dispatch(
-	uint_t code,
+	uint64_t code,
 	variant_t in,
 	variant_t* out
 ) {
@@ -379,8 +380,7 @@ bool errorcode ModbusLayer.dispatch(
 		break;
 
 	default:
-		std.setError("unsupported dispatch code");
-		return false;
+		return std.fail("unsupported dispatch code");
 	}
 
 	return true;

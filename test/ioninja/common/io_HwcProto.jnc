@@ -10,12 +10,19 @@ namespace io {
 enum HwcMsgCode: uint8_t {
 	// generic
 
+	// in
+
 	Success     = 0,
 	ErrorString = 1,
 	Error       = 32,
 	Progress    = 26,
 	Tx          = 2,
 	Rx          = 3,
+	Version     = 73, // uint32_t 0x00MMmmrr
+
+	// out
+
+	GetVersion  = 74,
 
 	// hardware: serial
 
@@ -45,9 +52,10 @@ enum HwcMsgCode: uint8_t {
 
 	// FPGA-based decoders
 
-	FpgaBufferOverflow = 7,
-	FpgaUnexpectedCode = 8,
-	FpgaIncompleteByte = 9,
+	FpgaBufferOverflow   = 7,
+	FpgaUnexpectedCode   = 8,
+	FpgaIncompleteByteEx = 9,  // uint_t bit count
+	FpgaIncompleteByte   = 75,
 
 	// hardware: I2C Tap
 
@@ -74,6 +82,8 @@ enum HwcMsgCode: uint8_t {
 	SpiTapStart          = 20,
 	SpiTapStop           = 21,
 	SpiTapTxRx           = 22,
+	SpiTapCsChanged      = 76, // same layout as SpiCsChangedParams
+	SpiTapWaitingForCs   = 77,
 
 	// out
 
@@ -316,24 +326,5 @@ struct HwcFpgaUploadProgressParams {
 };
 
 //..............................................................................
-
-void packHwcMsg(
-	std.Buffer* buffer,
-	HwcMsgCode code,
-	void const* p = null,
-	size_t size = 0
-) {
-	HwcMsgHdr hdr;
-	hdr.m_stx = 0x02;
-	hdr.m_code = code;
-	hdr.m_dataSize = size;
-
-	buffer.copy(&hdr, sizeof(hdr));
-	buffer.append(p, size);
-}
-
-//..............................................................................
-
-pragma(Alignment, default)
 
 } // namespace io

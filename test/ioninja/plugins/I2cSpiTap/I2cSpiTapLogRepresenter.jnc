@@ -5,6 +5,39 @@
 
 import "log_Representation.jnc"
 import "io_RpdFile.jnc"
+import "std_String.jnc"
+
+//..............................................................................
+
+string_t getSpiCsString(bool isHigh) {
+	return isHigh ? "\e[31mOFF\e[m (high)" : "\e[32mON\e[m (low)";
+}
+
+string_t getSpiCsChangeString(
+	uint8_t cs,
+	uint8_t mask
+) {
+	std.StringBuilder string = "CS line(s) changed:";
+
+	if (mask & 0x80) { // initial CS state: only show lines that are low
+		mask = ~cs & 0x1f;
+		if (!mask) {
+			string += " CS: ";
+			string += getSpiCsString(true);
+			return string.detachString();
+		}
+	}
+
+	for (uint_t i = 0; i < 5; i++) {
+		uint8_t line = 1 << i;
+		if (mask & line) {
+			string += $" CS$i: ";
+			string += getSpiCsString(cs & line);
+		}
+	}
+
+	return string.detachString();
+}
 
 //..............................................................................
 
@@ -68,17 +101,29 @@ bool representI2cSpiTapLog(
 		representation.addHyperText($"Unexpected code from sniffer (code: $code, decoder state: $state)");
 		break;
 
-	case I2cSpiTapLogRecordCode.IncompleteByte:
-		uint_t bitCount = *(uint_t const*)p;
+	case I2cSpiTapLogRecordCode.IncompleteByteEx:
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
 		representation.m_lineAttr.m_backColor = log.StdLogColor.Warning;
+		uint_t bitCount = *(uint_t const*)p;
 		representation.addHyperText($"Incomplete byte received ($(bitCount) bit(s))");
+		break;
+
+	case I2cSpiTapLogRecordCode.IncompleteByte:
+		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
+		representation.m_lineAttr.m_backColor = log.StdLogColor.Warning;
+		representation.addHyperText("Incomplete byte received");
 		break;
 
 	case I2cSpiTapLogRecordCode.FpgaBufferOverflow:
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
 		representation.m_lineAttr.m_backColor = log.StdLogColor.Warning;
 		representation.addHyperText("Hardware buffer overflow");
+		break;
+
+	case I2cSpiTapLogRecordCode.SpiWaitingForCs:
+		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
+		representation.m_lineAttr.m_backColor = log.StdLogColor.Warning;
+		representation.addHyperText("Waiting for CS to re-synchronize...");
 		break;
 
 	case I2cSpiTapLogRecordCode.CypressBufferCleared:
@@ -180,13 +225,27 @@ bool representI2cSpiTapLog(
 	case I2cSpiTapLogRecordCode.SpiStart:
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Play;
 		representation.m_lineAttr.m_backColor = log.StdLogColor.Info;
-		representation.addHyperText("SPI SS \e[32mlow\e[m");
+		representation.addHyperText("SPI CS \e[32mlow\e[m");
 		break;
 
 	case I2cSpiTapLogRecordCode.SpiStop:
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Stop;
 		representation.m_lineAttr.m_backColor = log.StdLogColor.Info;
-		representation.addHyperText("SPI SS \e[31mhigh\e[m");
+		representation.addHyperText("SPI CS \e[31mhigh\e[m");
+		break;
+
+	case I2cSpiTapLogRecordCode.SpiCsChanged:
+		SpiCsChangedParams const* params = (SpiCsChangedParams const*)p;
+		string_t string = getSpiCsChangeString(params.m_cs, params.m_mask);
+		uint8_t offMask = params.m_cs & params.m_mask; // changed lines that went HIGH (off)
+
+		representation.m_lineAttr.m_iconIdx =
+			offMask == (params.m_mask & 0x1f) ? log.StdLogIcon.Stop : // all changed lines went OFF
+			!offMask ? log.StdLogIcon.Play :                          // all changed lines went ON
+			log.StdLogIcon.Info;
+
+		representation.m_lineAttr.m_backColor = log.StdLogColor.Info;
+		representation.addHyperText(string);
 		break;
 
 	default:

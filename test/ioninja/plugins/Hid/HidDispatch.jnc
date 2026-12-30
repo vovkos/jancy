@@ -28,7 +28,7 @@ class HidDispatch: ias.PluginDispatch {
 
 	property m_transmitMode {
 		HidTransmitMode get() {
-			return dispatch(HidDispatchCode.GetTransmitMode);
+			return dispatchGet(HidDispatchCode.GetTransmitMode);
 		}
 
 		void set(HidTransmitMode mode) {
@@ -95,18 +95,18 @@ class HidDispatch: ias.PluginDispatch {
 		dispatch(HidDispatchCode.CloseDevice);
 	}
 
-	void sendOutputReport(
+	bool errorcode sendOutputReport(
 		void const* p,
 		size_t size
 	) {
-		dispatch(HidDispatchCode.SendOutputReport, string_t(p, size));
+		return dispatch(HidDispatchCode.SendOutputReport, string_t(p, size));
 	}
 
-	void sendFeatureReport(
+	bool errorcode sendFeatureReport(
 		void const* p,
 		size_t size
 	) {
-		dispatch(HidDispatchCode.SendFeatureReport, string_t(p, size));
+		return dispatch(HidDispatchCode.SendFeatureReport, string_t(p, size));
 	}
 }
 

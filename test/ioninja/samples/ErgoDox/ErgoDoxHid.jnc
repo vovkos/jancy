@@ -44,7 +44,7 @@ enum Command: uchar_t {
 
 [
 	packetTemplate,
-	displayName = "Ergodox HID command",
+	name = "Ergodox HID command",
 	fixedSize
 ]
 struct OutputReport {
@@ -70,7 +70,7 @@ struct OutputReport {
 	void finalize() {
 		m_reportId = ReportId.Default; // ensure report ID is correct
 		jnc.EnumConst* enumConst = typeof(Command).findConst(m_command);
-		size_t size = enumConst ? enumConst.findAttributeValue("size") : 0;
+		size_t size = enumConst ? enumConst.getAttributeValue("size") : 0;
 		memset(m_padding + size, 0, sizeof(m_padding) - size); // zero padding
 	}
 }

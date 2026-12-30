@@ -143,6 +143,12 @@ public:
 		size_t size
 	);
 
+	override bool errorcode dispatch(
+		uint64_t code,
+		variant_t in,
+		variant_t* out
+	);
+
 protected:
 	void createUi();
 
@@ -475,10 +481,8 @@ bool errorcode JLinkRttSession.connectJlink() {
 		m_jlinkLib.lib.JLINK_SelectIP(m_addressCombo.m_currentText, 0);
 
 	char const thin* errorString = m_jlinkLib.lib.JLINK_OpenEx(jlinkTraceInfo, jlinkTraceError);
-	if (errorString) {
-		std.setError(std.format("J-Link open failed: %s", errorString));
-		throw;
-	}
+	if (errorString)
+		throw std.format("J-Link open failed: %s", errorString);
 
 	char buffer[256];
 	int result = m_jlinkLib.lib.JLINK_ExecCommand(
@@ -487,19 +491,15 @@ bool errorcode JLinkRttSession.connectJlink() {
 		sizeof(buffer) - 1
 	);
 
-	if (buffer[0]) {
-		std.setError(buffer);
-		throw;
-	}
+	if (buffer[0])
+		throw buffer;
 
 	m_jlinkLib.lib.JLINK_TIF_Select(m_interfaceProp.m_value);
 	m_jlinkLib.lib.JLINK_SetSpeed(m_speedProp.m_value);
 
 	result = m_jlinkLib.lib.JLINK_Connect();
-	if (result) {
-		std.setError("J-Link connect failed");
-		throw;
-	}
+	if (result)
+		throw "J-Link connect failed";
 
 	int connectionCount = m_jlinkLib.lib.JLINK_EMU_GetNumConnections();
 	int isHalted = m_jlinkLib.lib.JLINK_IsHalted();
@@ -736,6 +736,98 @@ void JLinkRttSession.jlinkReadThreadFunc() {
 	}
 
 	(close @ m_pluginHost.m_mainThreadScheduler)();
+}
+
+bool errorcode JLinkRttSession.dispatch(
+	uint64_t code,
+	variant_t in,
+	variant_t* out
+) {
+	switch (code) {
+	case JLinkRttDispatchCode.GetJLinkLibPath:
+		*out = m_jlinkLibPathProp.m_value;
+		break;
+
+	case JLinkRttDispatchCode.SetJLinkLibPath:
+		m_jlinkLibPathProp.m_value = in;
+		break;
+
+	case JLinkRttDispatchCode.GetConnectionType:
+		*out = m_connectionTypeCombo.m_currentData;
+		break;
+
+	case JLinkRttDispatchCode.SetConnectionType:
+		m_connectionTypeCombo.m_currentData = in;
+		break;
+
+	case JLinkRttDispatchCode.GetAddress:
+		*out = m_addressCombo.m_currentText;
+		break;
+
+	case JLinkRttDispatchCode.SetAddress:
+		m_addressCombo.m_editText = in;
+		break;
+
+	case JLinkRttDispatchCode.GetDevice:
+		*out = m_deviceCombo.m_currentText;
+		break;
+
+	case JLinkRttDispatchCode.SetDevice:
+		m_deviceCombo.m_editText = in;
+		break;
+
+	case JLinkRttDispatchCode.GetInterface:
+		*out = m_interfaceProp.m_value;
+		break;
+
+	case JLinkRttDispatchCode.SetInterface:
+		m_interfaceProp.m_value = in;
+		break;
+
+	case JLinkRttDispatchCode.GetSpeed:
+		*out = m_speedProp.m_value;
+		break;
+
+	case JLinkRttDispatchCode.SetSpeed:
+		m_speedProp.m_value = in;
+		break;
+
+	case JLinkRttDispatchCode.GetAutoDetectRttAddress:
+		*out = m_autoDetectRttAddressProp.m_value;
+		break;
+
+	case JLinkRttDispatchCode.SetAutoDetectRttAddress:
+		m_autoDetectRttAddressProp.m_value = in;
+		break;
+
+	case JLinkRttDispatchCode.GetRttAddress:
+		*out = m_rttAddressProp.m_value;
+		break;
+
+	case JLinkRttDispatchCode.SetRttAddress:
+		m_rttAddressProp.m_value = in;
+		break;
+
+	case JLinkRttDispatchCode.GetRttChannel:
+		*out = m_rttChannelProp.m_value;
+		break;
+
+	case JLinkRttDispatchCode.SetRttChannel:
+		m_rttChannelProp.m_value = in;
+		break;
+
+	case JLinkRttDispatchCode.Open:
+		return open();
+
+	case JLinkRttDispatchCode.Close:
+		close();
+		break;
+
+	default:
+		return std.fail("unsupported dispatch code");
+	}
+
+	return true;
 }
 
 //..............................................................................

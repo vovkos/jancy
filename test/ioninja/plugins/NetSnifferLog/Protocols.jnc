@@ -1,40 +1,28 @@
 //..............................................................................
 //
-// Sniffer log protocol colors
+// Sniffer log protocol helpers
 //
 
-import "ui_Color.jnc"
+import "io_Ethernet.jnc"
+import "io_Loopback.jnc"
+import "io_RawIp.jnc"
 
 //..............................................................................
 
-bitflag enum ProtoFoldFlag: uint8_t {
-	MetaLayer      = 0x01,
-	LinkLayer      = 0x02,
-	NetworkLayer   = 0x04,
-	TransportLayer = 0x08,
-	AppLayer       = 0x10,
-	Payload        = 0x20,
-	Options        = 0x40,
-}
+typedef void PacketLayoutFunc(
+	jnc.DynamicLayout* layout,
+	size_t size
+);
 
-// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+// formatFunc & digestFormatFunc for values formatted in advance (bind the last argument)
 
-enum ProtoColor {
-	MetaLayer      = ui.StdColor.PastelGreen,
-	LinkLayer      = ui.StdColor.PastelBlue,
-	NetworkLayer   = ui.StdColor.PastelPurple,
-	TransportLayer = ui.StdColor.PastelRed,
-	AppLayer       = ui.StdColor.PastelOrange,
-	Payload        = ui.StdColor.PastelYellow,
-	Options        = ui.StdColor.PastelCyan,
-}
-
-// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-
-struct ProtoRange {
-	size_t m_offset;
-	size_t m_size;
-	uint_t m_color;
+string_t getBoundString(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl,
+	string_t string
+) {
+	return string;
 }
 
 //..............................................................................
@@ -47,15 +35,6 @@ class AppProtoParser {
 		void const* p,
 		size_t size,
 		int payloadPreviewIconIdx = -1
-	);
-
-	abstract void representDetails(
-		log.Representation* representation,
-		std.Array* protoRangeArray,
-		void const* p,
-		size_t size,
-		size_t baseOffset,
-		uint_t foldFlags
 	);
 }
 

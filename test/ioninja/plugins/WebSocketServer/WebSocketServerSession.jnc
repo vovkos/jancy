@@ -142,6 +142,12 @@ public:
 		disconnectAll();
 	}
 
+	override bool errorcode dispatch(
+		uint64_t code,
+		variant_t in,
+		variant_t* out
+	);
+
 protected:
 	void onListenerSocketEvent(
 		uint_t syncId,
@@ -298,6 +304,7 @@ void WebSocketServerSession.createUi() {
 
 	m_pluginHost.m_propertyGrid.resizeNameColumnToContents();
 	m_pluginHost.m_informationGrid.resizeNameColumnToContents();
+	m_pluginHost.resizeFormToContents(ui.SizePolicy.Minimum);
 
 	m_uiReactor.start();
 }
@@ -495,10 +502,8 @@ size_t errorcode WebSocketServerSession.transmit(
 	size_t size
 ) {
 	Client* client = m_clientWidget.m_currentData;
-	if (!client) {
-		std.setError("not connected");
-		return -1;
-	}
+	if (!client)
+		return std.failEx(-1, "not connected");
 
 	setCurrentClient(client);
 
@@ -784,6 +789,54 @@ reactor WebSocketServerSession.m_uiReactor {
 	m_sessionConnectionState = m_clientWidget.m_currentData ?
 		SessionConnectionState.Connected :
 		SessionConnectionState.Disconnected;
+}
+
+bool errorcode WebSocketServerSession.dispatch(
+	uint64_t code,
+	variant_t in,
+	variant_t* out
+) {
+	switch (code) {
+	case WebSocketServerDispatchCode.GetLocalPort:
+		*out = atoi(m_portCombo.m_editText);
+		break;
+
+	case WebSocketServerDispatchCode.SetLocalPort:
+		m_portCombo.m_editText = $"%d"((uint_t)in);
+		break;
+
+	case WebSocketServerDispatchCode.GetSecure:
+		*out = m_actionTable[ActionId.UseSsl].m_isChecked;
+		break;
+
+	case WebSocketServerDispatchCode.SetSecure:
+		m_actionTable[ActionId.UseSsl].m_isChecked = in;
+		break;
+
+	case WebSocketServerDispatchCode.Listen:
+		return listen();
+
+	case WebSocketServerDispatchCode.StopListen:
+		stopListen();
+		break;
+
+	case WebSocketServerDispatchCode.Disconnect:
+		disconnect();
+		break;
+
+	case WebSocketServerDispatchCode.DisconnectAll:
+		disconnectAll();
+		break;
+
+	case WebSocketServerDispatchCode.Ping:
+		ping();
+		break;
+
+	default:
+		return std.fail("unsupported dispatch code");
+	}
+
+	return true;
 }
 
 //..............................................................................

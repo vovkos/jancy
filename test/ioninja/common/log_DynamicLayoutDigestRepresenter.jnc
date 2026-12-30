@@ -1,0 +1,527 @@
+import "log_Representation.jnc"
+import "log_RepresenterUtils.jnc"
+import "log_DigestProgram.jnc"
+import "ias_FieldCodec.jnc"
+import "std_String.jnc"
+
+namespace log {
+
+//..............................................................................
+
+// represents a brief digest of a dynamic layout: a title followed by lines of
+// "name: value" and by a preview of the payload (if any); items are picked by attributes:
+//
+//   digest            picks the item; see log.Digest for the flags
+//   digestName        replaces name
+//   digestFormatFunc  replaces formatFunc; if it returns an empty string, the item is skipped
+//
+// protocol layers (log.Digest.Layer), the innermost one makes the title:
+//
+//   layerDigestFormatFunc  see log.LayerToStringFunc; by default, endpoints and digestFormatFunc
+//   endpointsFormatFunc    addresses of a layer (e.g., IP), used by the layers above it; see log.EndpointsToStringFunc
+//   pduSizeFunc            the full size of a layer with endpointsFormatFunc; also used to detect cut packets
+//
+// the payload to preview is a "digest" item with "binary" or "codec"
+//
+// without digestFormatFunc and formatFunc, enums are represented with names only (no numeric values)
+
+class DynamicLayoutDigestRepresenter: jnc.DynamicLayoutSink {
+protected:
+	enum {
+		MaxElementCount = 4, // in arrays
+	}
+
+protected:
+	Representation* m_representation;
+	std.StringBuilder m_title;
+	std.StringBuilder m_lines;
+	std.Buffer m_decodedPayload;
+	void const* m_payload;
+	size_t m_payloadSize;
+	jnc.ModuleItemDecl safe* m_layerDecl;
+	void const* m_layer;
+	size_t m_layerSize; // 0 until the first section of the layer
+	LayerEndpoints m_endpoints;
+	size_t m_skipLevel; // 0 if not skipping; 1 + nesting level inside the skipped group otherwise
+
+public:
+	construct(Representation* representation) {
+		m_representation = representation;
+		m_detailLevel = 0;
+	}
+
+	// layoutFunc must throw on errors (for async layouts, use blockingWait)
+
+	void represent(
+		DynamicLayoutFunc* layoutFunc,
+		void const* p,
+		size_t size,
+		uint_t foldFlag = 0, // if set, the title is preceded by the "[+]" button
+		int payloadPreviewIconIdx = -1
+	);
+
+protected:
+	// jnc.DynamicLayoutSink impl
+
+	override jnc.DynamicLayoutSinkResult errorcode onStruct(
+		jnc.StructType* structType,
+		size_t offset,
+		void const* p
+	);
+
+	override jnc.DynamicLayoutSinkResult errorcode onArray(
+		jnc.ModuleItemDecl* decl,
+		jnc.Type* type,
+		size_t elementCount,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	);
+
+	override jnc.DynamicLayoutSinkResult errorcode onField(
+		jnc.ModuleItemDecl* decl,
+		jnc.Type* type,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	);
+
+	override jnc.DynamicLayoutSinkResult errorcode onBitField(
+		jnc.ModuleItemDecl* decl,
+		jnc.Type* type,
+		uint_t bitOffset,
+		uint_t bitCount,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	);
+
+	override jnc.DynamicLayoutSinkResult errorcode onBitArray(
+		jnc.ModuleItemDecl* decl,
+		jnc.Type* type,
+		uint_t bitOffset,
+		uint_t bitCount,
+		size_t elementCount,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	);
+
+	override jnc.DynamicLayoutSinkResult errorcode onGroupOpened(
+		jnc.ModuleItemDecl* decl,
+		size_t offset
+	);
+
+	override jnc.DynamicLayoutSinkResult errorcode onGroupClosed(
+		jnc.ModuleItemDecl* decl,
+		size_t offset,
+		void const* p,
+		size_t size
+	);
+
+	// p is the header of the layer; the innermost layer makes the title
+
+	void setLayer(
+		jnc.ModuleItemDecl safe* decl,
+		void const* p,
+		size_t size
+	);
+
+	string_t getLayerTitle();
+
+	// returns an empty string if the packet is complete
+
+	string_t getCutPacketString(
+		void const* p,
+		size_t size
+	);
+
+	void addStruct(
+		jnc.StructType* type,
+		void const* p
+	);
+
+	// skipped if the value is empty
+
+	void addItem(
+		jnc.ModuleItemDecl safe* decl,
+		string_t value
+	) {
+		if (value.m_length)
+			addItem(decl.getAttributeValue("digest"), getDigestName(decl), value);
+	}
+
+	void addItem(
+		Digest flags,
+		string_t name,
+		string_t value
+	);
+
+	void addField(
+		jnc.ModuleItemDecl safe* decl,
+		jnc.Type safe* type,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		uint_t bitOffset = 0,
+		uint_t bitCount = 0,
+		void const* p
+	);
+
+	void addArray(
+		jnc.ModuleItemDecl safe* decl,
+		jnc.Type* elementType,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		uint_t bitOffset = 0,
+		uint_t bitCount = 0,
+		size_t elementCount,
+		void const* p,
+		size_t size
+	);
+
+	string_t getArrayDigest(
+		jnc.ModuleItemDecl safe* decl,
+		jnc.Type* elementType,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		uint_t bitOffset,
+		uint_t bitCount,
+		size_t elementCount,
+		void const* p,
+		size_t size
+	);
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+void DynamicLayoutDigestRepresenter.represent(
+	DynamicLayoutFunc* layoutFunc,
+	void const* p,
+	size_t size,
+	uint_t foldFlag,
+	int payloadPreviewIconIdx
+) {
+	jnc.DynamicLayout layout(this, p, size);
+	string_t error;
+
+	try {
+		layoutFunc(layout);
+		error = getCutPacketString(p, size);
+
+	catch:
+		error = getLayoutErrorString(layout, std.getLastError());
+	}
+
+	string_t title = m_layerDecl ? getLayerTitle() : m_title.detachString();
+	if (title.m_length)
+		m_representation.addHyperText(foldFlag ? $"[\e^+%1\e[34m+\e[m] %2"(foldFlag, title) : title);
+
+	if (m_lines.m_length)
+		m_representation.addHyperText(m_lines.detachString());
+
+	if (error.m_length)
+		representLayoutError(m_representation, error);
+
+	if (m_payloadSize)
+		representPayloadPreview(m_representation, m_payload, m_payloadSize, payloadPreviewIconIdx);
+}
+
+jnc.DynamicLayoutSinkResult errorcode DynamicLayoutDigestRepresenter.onStruct(
+	jnc.StructType* structType,
+	size_t offset,
+	void const* p
+) {
+	if (!m_skipLevel)
+		addStruct(structType, p);
+
+	return jnc.DynamicLayoutSinkResult.Continue;
+}
+
+jnc.DynamicLayoutSinkResult errorcode DynamicLayoutDigestRepresenter.onArray(
+	jnc.ModuleItemDecl* decl,
+	jnc.Type* type,
+	size_t elementCount,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	size_t offset,
+	void const* p
+) {
+	if (!m_skipLevel && decl.findAttribute("digest"))
+		addArray(decl, type, ptrTypeFlags,,, elementCount, p, type.m_size * elementCount);
+
+	return jnc.DynamicLayoutSinkResult.Continue;
+}
+
+jnc.DynamicLayoutSinkResult errorcode DynamicLayoutDigestRepresenter.onField(
+	jnc.ModuleItemDecl* decl,
+	jnc.Type* type,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	size_t offset,
+	void const* p
+) {
+	if (!m_skipLevel)
+		addField(decl, type, ptrTypeFlags,,, p);
+
+	return jnc.DynamicLayoutSinkResult.Continue;
+}
+
+jnc.DynamicLayoutSinkResult errorcode DynamicLayoutDigestRepresenter.onBitField(
+	jnc.ModuleItemDecl* decl,
+	jnc.Type* type,
+	uint_t bitOffset,
+	uint_t bitCount,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	size_t offset,
+	void const* p
+) {
+	if (!m_skipLevel)
+		addField(decl, type, ptrTypeFlags, bitOffset, bitCount, p);
+
+	return jnc.DynamicLayoutSinkResult.Continue;
+}
+
+jnc.DynamicLayoutSinkResult errorcode DynamicLayoutDigestRepresenter.onBitArray(
+	jnc.ModuleItemDecl* decl,
+	jnc.Type* type,
+	uint_t bitOffset,
+	uint_t bitCount,
+	size_t elementCount,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	size_t offset,
+	void const* p
+) {
+	if (!m_skipLevel && decl.findAttribute("digest")) {
+		size_t size = getBitArraySize(type, ptrTypeFlags, bitOffset, bitCount, elementCount);
+		addArray(decl, type, ptrTypeFlags, bitOffset, bitCount, elementCount, p, size);
+	}
+
+	return jnc.DynamicLayoutSinkResult.Continue;
+}
+
+jnc.DynamicLayoutSinkResult errorcode DynamicLayoutDigestRepresenter.onGroupOpened(
+	jnc.ModuleItemDecl* decl,
+	size_t offset
+) {
+	if (m_skipLevel) {
+		m_skipLevel++;
+		return jnc.DynamicLayoutSinkResult.Continue;
+	}
+
+	variant_t value;
+	if (decl.findAttributeValue("digest", &value)) {
+		if ((Digest)value & Digest.Layer) { // the size is known after the first section
+			m_layerDecl = decl;
+			m_layerSize = 0;
+			return jnc.DynamicLayoutSinkResult.Continue;
+		}
+
+		m_skipLevel++;
+	} else if (decl.findAttribute("root")) {
+		m_title.append(getDisplayName(decl));
+
+		if (decl.findAttributeValue("backColor", &value))
+			m_representation.m_lineAttr.m_backColor = value;
+	}
+
+	return jnc.DynamicLayoutSinkResult.Continue;
+}
+
+jnc.DynamicLayoutSinkResult errorcode DynamicLayoutDigestRepresenter.onGroupClosed(
+	jnc.ModuleItemDecl* decl,
+	size_t offset,
+	void const* p,
+	size_t size
+) {
+	if (m_skipLevel && !--m_skipLevel)
+		addItem(decl, getDigest(decl, p, size));
+
+	return jnc.DynamicLayoutSinkResult.Continue;
+}
+
+void DynamicLayoutDigestRepresenter.addStruct(
+	jnc.StructType* type,
+	void const* p
+) {
+	if (m_layerDecl && !m_layerSize) { // the header of a layer group
+		setLayer(m_layerDecl, p, type.m_size);
+		return;
+	}
+
+	DigestProgram* program = getDigestProgram(type);
+	size_t count = program.m_stepArray.m_count;
+	for (size_t i = 0; i < count; i++) {
+		DigestProgram.Step const* step = &program.m_stepArray.m_p[i];
+		if (step.m_flags & Digest.Layer)
+			setLayer(step.m_decl, p + step.m_offset, step.m_size);
+		else
+			addItem(step.m_flags, step.m_name, step.m_formatFunc(p + step.m_offset));
+	}
+}
+
+void DynamicLayoutDigestRepresenter.setLayer(
+	jnc.ModuleItemDecl safe* decl,
+	void const* p,
+	size_t size
+) {
+	m_layerDecl = decl;
+	m_layer = p;
+	m_layerSize = size;
+
+	EndpointsToStringFunc thin* endpointsFormatFunc = decl.getAttributeValue("endpointsFormatFunc");
+	if (endpointsFormatFunc) {
+		PduSizeFunc thin* pduSizeFunc = decl.getAttributeValue("pduSizeFunc");
+		m_endpoints.m_p = p;
+		m_endpoints.m_pduSize = pduSizeFunc(p, size);
+		m_endpoints.m_formatFunc = endpointsFormatFunc;
+	}
+}
+
+string_t DynamicLayoutDigestRepresenter.getLayerTitle() {
+	string_t name = getDisplayName(m_layerDecl);
+	if (!m_layerSize) // incomplete header
+		return m_endpoints.m_p ? $"%1 %2"(name, m_endpoints.format()) : name;
+
+	LayerToStringFunc* formatFunc = m_layerDecl.getAttributeValue("layerDigestFormatFunc");
+	if (formatFunc)
+		return $"%1 %2"(name, formatFunc(m_layer, m_layerSize, m_layerDecl, m_endpoints));
+
+	string_t digest = getDigest(m_layerDecl, m_layer, m_layerSize);
+	return m_endpoints.m_p ? $"%1 %2 %3"(name, m_endpoints.format(), digest) : $"%1 %2"(name, digest);
+}
+
+string_t DynamicLayoutDigestRepresenter.getCutPacketString(
+	void const* p,
+	size_t size
+) {
+	if (!m_endpoints.m_p)
+		return null;
+
+	size_t fullSize = m_endpoints.m_p - p + m_endpoints.m_pduSize;
+	return fullSize > size ? getIncompletePacketString(size, fullSize) : null;
+}
+
+void DynamicLayoutDigestRepresenter.addItem(
+	Digest flags,
+	string_t name,
+	string_t value
+) {
+	if (!value.m_length)
+		return;
+
+	std.StringBuilder* builder;
+	char itemDelimiter;
+	string_t nameValueDelimiter;
+
+	if (flags & Digest.Title) {
+		builder = &m_title;
+		itemDelimiter = ' ';
+		nameValueDelimiter = " ";
+	} else {
+		builder = &m_lines;
+		itemDelimiter = '\n';
+		nameValueDelimiter = ":\t";
+	}
+
+	if (builder.m_length)
+		builder.append(itemDelimiter);
+
+	if (!(flags & Digest.ValueOnly)) {
+		builder.append(name);
+		builder.append(nameValueDelimiter);
+	}
+
+	builder.append(value);
+}
+
+void DynamicLayoutDigestRepresenter.addField(
+	jnc.ModuleItemDecl safe* decl,
+	jnc.Type safe* type,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	uint_t bitOffset,
+	uint_t bitCount,
+	void const* p
+) {
+	variant_t value;
+	if (decl.findAttributeValue("digest", &value))
+		if ((Digest)value & Digest.Layer)
+			setLayer(decl, p, type.m_size);
+		else
+			addItem(decl, getDigestFunc(decl, type, ptrTypeFlags, bitOffset, bitCount)(p));
+	else if (type.m_typeKind == jnc.TypeKind.Struct)
+		addStruct(dynamic (jnc.StructType*)type, p);
+}
+
+void DynamicLayoutDigestRepresenter.addArray(
+	jnc.ModuleItemDecl safe* decl,
+	jnc.Type* elementType,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	uint_t bitOffset,
+	uint_t bitCount,
+	size_t elementCount,
+	void const* p,
+	size_t size
+) {
+	jnc.ClassType* codecType = decl.getAttributeValue("codec");
+	if (codecType) {
+		ias.FieldCodec safe* codec = dynamic (ias.FieldCodec*)codecType.createObject();
+		codec.decode(m_decodedPayload, p, size);
+		m_payload = m_decodedPayload.m_p;
+		m_payloadSize = m_decodedPayload.m_size;
+	} else if (decl.findAttribute("binary")) {
+		m_payload = p;
+		m_payloadSize = size;
+		if (!m_layerDecl && !m_title.m_length) // nothing but a payload
+			m_title.append(getDisplayName(decl));
+	} else
+		addItem(decl, getArrayDigest(decl, elementType, ptrTypeFlags, bitOffset, bitCount, elementCount, p, size));
+}
+
+string_t DynamicLayoutDigestRepresenter.getArrayDigest(
+	jnc.ModuleItemDecl safe* decl,
+	jnc.Type* elementType,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	uint_t bitOffset,
+	uint_t bitCount,
+	size_t elementCount,
+	void const* p,
+	size_t size
+) {
+	if (decl.getAttributeValue("digestFormatFunc"))
+		return getDigest(decl, p, size);
+
+	ToStringFuncEx* formatFunc = decl.getAttributeValue("formatFunc");
+	if (formatFunc)
+		return formatFunc(p, size, decl);
+
+	if (elementType.m_typeKind == jnc.TypeKind.Char && !bitCount)
+		return string_t(p, elementCount);
+
+	size_t elementSize = elementType.m_size;
+	size_t count = elementCount < MaxElementCount ? elementCount : MaxElementCount;
+
+	std.StringBuilder digest;
+	if (!bitCount) {
+		ToStringFunc* getValueStringFunc = getElementValueStringFunc(decl, elementType, ptrTypeFlags);
+		for (size_t i = 0; i < count; i++) {
+			if (i)
+				digest.append(' ');
+
+			digest.append(getValueStringFunc(p));
+			p += elementSize;
+		}
+	} else {
+		BitFieldToStringFunc* getValueStringFunc = getBitElementValueStringFunc(decl, elementType, ptrTypeFlags);
+		for (size_t i = 0; i < count; i++) {
+			if (i)
+				digest.append(' ');
+
+			jnc.BitArrayPos pos = jnc.getBitArrayPos(elementSize, bitOffset, bitCount, ptrTypeFlags, i);
+			digest.append(getValueStringFunc(p + pos.m_unitIdx * elementSize, pos.m_bitOffset, bitCount));
+		}
+	}
+
+	if (count < elementCount)
+		digest.append(" ...");
+
+	return digest.detachString();
+}
+
+//..............................................................................
+
+} // namespace log

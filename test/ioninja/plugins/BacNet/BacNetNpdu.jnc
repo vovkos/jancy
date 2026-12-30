@@ -23,55 +23,55 @@ bitflag enum BacNetNpduControl: uint8_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct BacNetNpduHdr {
-	[ displayName = "Version" ]
+	[ name = "Version" ]
 	uint8_t m_version;
 
-	[ displayName = "Control" ]
+	[ name = "Control" ]
 	bigendian BacNetNpduControl m_control;
 }
 
 //..............................................................................
 
-[ displayName = "BACnet NPDU" ]
+[ name = "BACnet NPDU" ]
 void layoutBacNetNpdu(jnc.DynamicLayout* layout) {
 	dylayout (layout) {
 		[ ungroup ]
 		dyfield BacNetNpduHdr hdr;
 
 		if (hdr.m_control & BacNetNpduControl.DestinationPresent) {
-			[ displayName = "DNET" ]
+			[ name = "DNET" ]
 			dyfield bigendian uint16_t dnet;
-			[ displayName = "DLEN" ]
+			[ name = "DLEN" ]
 			dyfield uint8_t dlen;
 			[
-				displayName = "DADR",
+				name = "DADR",
 				formatFunc = formatMacAddress
 			]
 			dyfield char dadr[dlen];
 		}
 
 		if (hdr.m_control & BacNetNpduControl.SourcePresent) {
-			[ displayName = "SNET" ]
+			[ name = "SNET" ]
 			dyfield bigendian uint16_t snet;
-			[ displayName = "SLEN" ]
+			[ name = "SLEN" ]
 			dyfield uint8_t slen;
 			[
-				displayName = "SADR",
+				name = "SADR",
 				formatFunc = formatMacAddress
 			]
 			dyfield char sadr[slen];
 		}
 
 		if (hdr.m_control & BacNetNpduControl.DestinationPresent)
-			[ displayName = "Hop count" ]
+			[ name = "Hop count" ]
 			dyfield uint8_t hopCount;
 
 		if (hdr.m_control & BacNetNpduControl.MessageTypePresent) {
-			[ displayName = "Message type" ]
+			[ name = "Message type" ]
 			dyfield uint8_t messageType;
 			if (messageType >= 0x80)
 				[
-					displayName = "Vendor ID",
+					name = "Vendor ID",
 					formatSpec = "0x%04X"
 				]
 				dyfield bigendian uint16_t vendorId;

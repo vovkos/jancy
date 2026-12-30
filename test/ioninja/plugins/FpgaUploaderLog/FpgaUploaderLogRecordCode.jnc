@@ -23,6 +23,9 @@ enum FpgaUploaderLogRecordCode: uint64_t {
 	// 0x01d487bb6423b81c - I2cSpiTapLogRecordCode.CypressBufferCleared
 	FirmwareUpToDate        = 0x01d487bb6423b81d, // uint16_t version
 	SendingFirmware         = 0x01d487bb6423b81e,
+	// 0x01d487bb6423b81f - I2cSpiTapLogRecordCode.SpiCsChanged
+	// 0x01d487bb6423b820 - I2cSpiTapLogRecordCode.IncompleteByte
+	FirmwareIncompatible    = 0x01d487bb6423b821, // uint16_t version
 }
 
 //..............................................................................

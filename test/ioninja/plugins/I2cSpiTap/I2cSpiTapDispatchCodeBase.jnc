@@ -1,0 +1,21 @@
+//..............................................................................
+//
+// I2C/SPI Tap settings dispatch codes (shared by all I2C/SPI Tap plugins)
+//
+
+//..............................................................................
+
+enum I2cSpiTapDispatchCodeBase: uint64_t {
+	GetProtocol = 0x01dd7afd4b4bfb00,
+	SetProtocol,
+	GetSpiMode,
+	SetSpiMode,
+	GetSpiDataBits,
+	SetSpiDataBits,
+	GetSpiBigEndian,
+	SetSpiBigEndian,
+	GetSpiFlipMosiMiso,
+	SetSpiFlipMosiMiso,
+}
+
+//..............................................................................

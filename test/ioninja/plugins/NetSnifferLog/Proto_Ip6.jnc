@@ -71,7 +71,7 @@ void representIp6Digest(
 
 	default:
 		representation.addHyperText(formatIp6Digest(ipHdr));
-		representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
+		log.representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
 	}
 }
 
@@ -86,69 +86,4 @@ string_t formatIp6Digest(
 		extra
 	);
 }
-void representIp6Details(
-	log.Representation* representation,
-	std.Array* protoRangeArray,
-	void const* p,
-	size_t size,
-	size_t baseOffset,
-	uint_t foldFlags
-) {
-	representation.m_lineAttr.m_backColor = ProtoColor.NetworkLayer;
-
-	if (size < sizeof(io.Ip6Hdr)) {
-		representation.addHyperText("\e[1mIPv6\e[m [INCOMPLETE]");
-		return;
-	}
-
-	log.representStruct(
-		representation,
-		typeof(io.Ip6Hdr),,
-		NetSnifferLogPartCode.RawPacket,
-		p,
-		baseOffset,
-		foldFlags,
-		ProtoFoldFlag.NetworkLayer
-	);
-
-	ProtoRange range = { baseOffset, sizeof(io.Ip6Hdr), ProtoColor.NetworkLayer }
-	protoRangeArray.append(range);
-
-	io.Ip6Hdr const* ipHdr = (io.Ip6Hdr const*)p;
-	if (size - sizeof(io.Ip6Hdr) < ipHdr.m_payloadLength) {
-		representation.addHyperText("[BROKEN]");
-		return;
-	}
-
-	p += sizeof(io.Ip6Hdr);
-	size -= sizeof(io.Ip6Hdr);
-	baseOffset += sizeof(io.Ip6Hdr);
-
-	switch (ipHdr.m_nextHeader) {
-	case io.IpProtocol.Icmp6:
-		representSimpleProtoDetails(
-			representation,
-			protoRangeArray,
-			typeof(io.Icmp6Hdr),,
-			p,
-			size,
-			baseOffset,
-			foldFlags,
-			ProtoFoldFlag.TransportLayer,
-			ProtoColor.TransportLayer,
-			ProtoFoldFlag.Payload,
-			ProtoColor.Payload
-		);
-		break;
-
-	case io.IpProtocol.Tcp:
-		representTcpDetails(representation, protoRangeArray, p, size, baseOffset, foldFlags);
-		break;
-
-	case io.IpProtocol.Udp:
-		representUdpDetails(representation, protoRangeArray, p, size, baseOffset, foldFlags);
-		break;
-	}
-}
-
 //..............................................................................
