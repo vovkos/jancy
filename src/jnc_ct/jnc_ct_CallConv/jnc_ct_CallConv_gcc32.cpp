@@ -91,7 +91,7 @@ CallConv_gcc32::ret(
 	Function* function,
 	const Value& value
 ) {
-	Type* returnType = function->getType()->getReturnType();
+	Type* returnType = m_module->m_functionMgr.getCurrentFunctionType()->getReturnType();
 	if (!(returnType->getFlags() & TypeFlag_StructRet))
 		return CallConv::ret(function, value);
 

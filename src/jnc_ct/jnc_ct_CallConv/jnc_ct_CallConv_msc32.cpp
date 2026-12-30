@@ -98,7 +98,7 @@ CallConv_msc32::ret(
 	Function* function,
 	const Value& value
 ) {
-	Type* returnType = function->getType()->getReturnType();
+	Type* returnType = m_module->m_functionMgr.getCurrentFunctionType()->getReturnType();
 	if (!isStructRet(returnType))
 		return CallConv::ret(function, value);
 
