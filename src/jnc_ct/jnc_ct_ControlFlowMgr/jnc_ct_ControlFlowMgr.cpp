@@ -24,7 +24,6 @@ ControlFlowMgr::ControlFlowMgr() {
 	ASSERT(m_module);
 
 	m_currentBlock = NULL;
-	m_unreachableBlock = NULL;
 	m_returnBlock = NULL;
 	m_dynamicThrowBlock = NULL;
 	m_catchFinallyFollowBlock = NULL;
@@ -44,7 +43,6 @@ ControlFlowMgr::clear() {
 	m_returnBlockArray.clear();
 	m_landingPadBlockArray.clear();
 	m_currentBlock = NULL;
-	m_unreachableBlock = NULL;
 	m_catchFinallyFollowBlock = NULL;
 	m_returnBlock = NULL;
 	m_dynamicThrowBlock = NULL;
@@ -66,7 +64,7 @@ ControlFlowMgr::lockEmission() {
 		return;
 
 	ASSERT(!m_emissionLockBlock);
-	m_emissionLockBlock = setCurrentBlock(getUnreachableBlock());
+	m_emissionLockBlock = setCurrentBlock(createBlock("unreachable_emission_lock"));
 }
 
 void
@@ -88,7 +86,6 @@ ControlFlowMgr::finalizeFunction() {
 	m_returnBlockArray.clear();
 	m_landingPadBlockArray.clear();
 	m_currentBlock = NULL;
-	m_unreachableBlock = NULL;
 	m_catchFinallyFollowBlock = NULL;
 	m_returnBlock = NULL;
 	m_dynamicThrowBlock = NULL;
@@ -109,7 +106,6 @@ ControlFlowMgr::captureFunctionCompileContext(FunctionCompileContext* context) {
 	context->m_asyncBlockArray = std::move(m_asyncBlockArray);
 	context->m_returnBlockArray = std::move(m_returnBlockArray);
 	context->m_landingPadBlockArray = std::move(m_landingPadBlockArray);
-	context->m_unreachableBlock = m_unreachableBlock;
 	context->m_catchFinallyFollowBlock = m_catchFinallyFollowBlock;
 	context->m_returnBlock = m_returnBlock;
 	context->m_dynamicThrowBlock = m_dynamicThrowBlock;
@@ -124,7 +120,6 @@ ControlFlowMgr::captureFunctionCompileContext(FunctionCompileContext* context) {
 	context->m_sjljFrameArrayValue = m_sjljFrameArrayValue;
 	context->m_prevSjljFrameValue = m_prevSjljFrameValue;
 
-	m_unreachableBlock = NULL;
 	m_catchFinallyFollowBlock = NULL;
 	m_returnBlock = NULL;
 	m_dynamicThrowBlock = NULL;
@@ -144,7 +139,6 @@ ControlFlowMgr::restoreFunctionCompileContext(FunctionCompileContext* context) {
 	m_asyncBlockArray = std::move(context->m_asyncBlockArray);
 	m_returnBlockArray = std::move(context->m_returnBlockArray);
 	m_landingPadBlockArray = std::move(context->m_landingPadBlockArray);
-	m_unreachableBlock = context->m_unreachableBlock;
 	m_catchFinallyFollowBlock = context->m_catchFinallyFollowBlock;
 	m_returnBlock = context->m_returnBlock;
 	m_dynamicThrowBlock = context->m_dynamicThrowBlock;
@@ -241,12 +235,14 @@ ControlFlowMgr::deleteUnreachableBlocks() {
 		if (!block->m_function) {
 			ASSERT(block->m_llvmBlock->use_empty()); // a branch to it would fail verification
 			delete block->m_llvmBlock;
+		} else if (!block->hasTerminator()) {
+			m_module->m_llvmIrBuilder.setInsertPoint(block);
+			m_module->m_llvmIrBuilder.createUnreachable();
 		}
 
 		m_blockList.erase(block);
 	}
 
-	m_unreachableBlock = NULL;
 	m_currentBlock = NULL;
 }
 
@@ -258,16 +254,6 @@ ControlFlowMgr::traceAllBlocks() {
 		m_module->m_operatorMgr.traceBlock(*it);
 }
 #endif
-
-BasicBlock*
-ControlFlowMgr::getUnreachableBlock() {
-	if (m_unreachableBlock)
-		return m_unreachableBlock;
-
-	m_unreachableBlock = createBlock("unreachable_block");
-	markUnreachable(m_unreachableBlock);
-	return m_unreachableBlock;
-}
 
 BasicBlock*
 ControlFlowMgr::getReturnBlock() {
@@ -328,18 +314,7 @@ ControlFlowMgr::getReturnValueVariable() {
 	return m_returnValueVariable;
 }
 
-void
-ControlFlowMgr::markUnreachable(BasicBlock* block) {
-	if (!m_module->hasCodeGen())
-		return;
-
-	ASSERT(block->isEmpty() && block->m_flags == 0);
-	BasicBlock* prevCurrentBlock = setCurrentBlock(block);
-	m_module->m_llvmIrBuilder.createUnreachable();
-	setCurrentBlock(prevCurrentBlock);
-}
-
-// unreachable code starts in the unreachable block, but might end in another one (e.g. in an async block after await)
+// unreachable code starts in an unreachable_* block, but might end in another one (e.g. in an async block after await)
 
 void
 ControlFlowMgr::leaveUnreachableCode(BasicBlock* followBlock) {
@@ -360,7 +335,7 @@ ControlFlowMgr::jump(
 		m_module->m_llvmIrBuilder.createBr(block);
 
 	if (!followBlock)
-		followBlock = getUnreachableBlock();
+		followBlock = createBlock("unreachable_jump_follow");
 
 	setCurrentBlock(followBlock);
 }
@@ -596,10 +571,10 @@ ControlFlowMgr::asyncRet(BasicBlock* nextBlock) {
 
 	m_module->m_llvmIrBuilder.createRet();
 
-	ASSERT(!(m_currentBlock->m_flags & BasicBlockFlag_Return) || m_currentBlock == m_unreachableBlock);
+	ASSERT(!(m_currentBlock->m_flags & BasicBlockFlag_Return));
 	m_currentBlock->m_flags |= BasicBlockFlag_Return;
 	m_returnBlockArray.append(m_currentBlock);
-	setCurrentBlock(nextBlock ? nextBlock : getUnreachableBlock());
+	setCurrentBlock(nextBlock ? nextBlock : createBlock("unreachable_async_ret_follow"));
 }
 
 bool
@@ -672,10 +647,10 @@ ControlFlowMgr::ret(
 			functionType->getCallConv()->ret(function, returnValue);
 	}
 
-	ASSERT(!(m_currentBlock->m_flags & BasicBlockFlag_Return) || m_currentBlock == m_unreachableBlock);
+	ASSERT(!(m_currentBlock->m_flags & BasicBlockFlag_Return));
 	m_currentBlock->m_flags |= BasicBlockFlag_Return;
 	m_returnBlockArray.append(m_currentBlock);
-	setCurrentBlock(getUnreachableBlock());
+	setCurrentBlock(createBlock("unreachable_ret_follow"));
 	return true;
 }
 

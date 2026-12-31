@@ -169,7 +169,6 @@ protected:
 	sl::Array<BasicBlock*> m_returnBlockArray;
 	sl::Array<BasicBlock*> m_landingPadBlockArray;
 	BasicBlock* m_currentBlock;
-	BasicBlock* m_unreachableBlock;
 	BasicBlock* m_catchFinallyFollowBlock;
 	BasicBlock* m_returnBlock;
 	BasicBlock* m_dynamicThrowBlock;
@@ -298,9 +297,6 @@ public:
 
 	BasicBlock*
 	setCurrentBlock(BasicBlock* block); // returns prev
-
-	void
-	markUnreachable(BasicBlock* block);
 
 	void
 	leaveUnreachableCode(BasicBlock* followBlock);
@@ -713,9 +709,6 @@ protected:
 		BasicBlock* targetBlock,
 		bool isThrow
 	);
-
-	BasicBlock*
-	getUnreachableBlock();
 
 	BasicBlock*
 	getReturnBlock();

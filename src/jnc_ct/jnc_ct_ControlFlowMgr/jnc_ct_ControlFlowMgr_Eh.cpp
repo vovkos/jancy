@@ -483,7 +483,7 @@ void ControlFlowMgr::finalizeFinallyScope(Scope* scope) {
 		setCurrentBlock(m_catchFinallyFollowBlock);
 		m_catchFinallyFollowBlock = NULL;
 	} else {
-		setCurrentBlock(getUnreachableBlock());
+		setCurrentBlock(createBlock("unreachable_finally_scope_follow"));
 	}
 }
 

@@ -162,9 +162,8 @@ ControlFlowMgr::switchStmt_Condition(
 	stmt->m_reactionIdx = finalizeReactiveExpression();
 	stmt->m_switchBlock = getCurrentBlock();
 
-	BasicBlock* bodyBlock = createBlock("switch_body");
+	BasicBlock* bodyBlock = createBlock("unreachable_switch_body");
 	setCurrentBlock(bodyBlock);
-	markUnreachable(bodyBlock);
 
 	Scope* scope = m_module->m_namespaceMgr.openScope(pos);
 	scope->m_breakBlock = stmt->m_followBlock;
@@ -308,9 +307,8 @@ ControlFlowMgr::regexSwitchStmt_Condition(
 
 	stmt->m_switchBlock = getCurrentBlock();
 
-	BasicBlock* bodyBlock = createBlock("regex_switch_body");
+	BasicBlock* bodyBlock = createBlock("unreachable_regex_switch_body");
 	setCurrentBlock(bodyBlock);
-	markUnreachable(bodyBlock);
 
 	Scope* scope = m_module->m_namespaceMgr.openScope(pos);
 	scope->m_breakBlock = stmt->m_followBlock;
@@ -593,9 +591,6 @@ ControlFlowMgr::forStmt_PostBody(
 	jump(stmt->m_loopBlock, stmt->m_followBlock);
 	m_module->m_namespaceMgr.closeScope();
 	restoreRegexFlags(stmt, pragmaConfig);
-
-	if (!(stmt->m_followBlock->getFlags() & BasicBlockFlag_Jumped))
-		markUnreachable(stmt->m_followBlock);
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -762,7 +757,7 @@ ControlFlowMgr::conditionalExpr_Condition(
 ) {
 	expr->m_condition = value.getConstBool();
 	if (expr->m_condition != ConstBool_Undefined) {
-		BasicBlock* discardBlock = m_currentBlock ? getUnreachableBlock() : NULL;
+		BasicBlock* discardBlock = m_currentBlock ? createBlock("unreachable_cond_op") : NULL;
 		expr->m_thenBlock = expr->m_condition ? m_currentBlock : discardBlock;
 		expr->m_elseBlock = expr->m_condition ? discardBlock : m_currentBlock;
 		expr->m_phiBlock = NULL;
@@ -797,7 +792,7 @@ ControlFlowMgr::logicalExpr_Op2(
 
 	if (expr->m_condition != ConstBool_Undefined) {
 		bool isDiscarded = expr->m_condition == (opKind == BinOpKind_LogOr ? ConstBool_True : ConstBool_False);
-		expr->m_opBlock2 = isDiscarded && m_currentBlock ? getUnreachableBlock() : m_currentBlock;
+		expr->m_opBlock2 = isDiscarded && m_currentBlock ? createBlock("unreachable_log_op") : m_currentBlock;
 		setCurrentBlock(expr->m_opBlock2);
 		return true;
 	}

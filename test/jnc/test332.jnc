@@ -1,0 +1,63 @@
+//..............................................................................
+//
+//  This file is part of the Jancy toolkit.
+//
+//  Jancy is distributed under the MIT license.
+//  For details see accompanying license.txt file,
+//  the public copy of which is also available at:
+//  http://tibbo.com/downloads/archive/jancy/license.txt
+//
+//..............................................................................
+
+import "stdt_HashTable.jnc"
+
+// dead code must not end up after a terminator (e.g. the discarded branch of ?:
+// with a constant condition); without optimization, llvm verifies such blocks
+// and fails with "Terminator found in the middle of a basic block"
+
+int g(int x) {
+	return x;
+}
+
+int constTrueConditional(int x) {
+	return sizeof(int) > 2 ? g(x) : g(x + 1);
+}
+
+int constFalseConditional(int x) {
+	return sizeof(int) < 2 ? g(x) : g(x + 1);
+}
+
+int constLogicalOr(int x) {
+	return 1 || g(x) ? 10 : 20;
+}
+
+int codeAfterReturn(int x) {
+	return g(x);
+
+	if (x) // dead code with control flow
+		g(x + 1);
+	else
+		g(x + 2);
+}
+
+int codeAfterInfiniteLoop(int x) {
+	for (;;)
+		return g(x);
+
+	g(x + 1);
+}
+
+int main() {
+	assert(constTrueConditional(1) == 1);
+	assert(constFalseConditional(1) == 2);
+	assert(constLogicalOr(1) == 10);
+	assert(codeAfterReturn(1) == 1);
+	assert(codeAfterInfiniteLoop(1) == 1);
+
+	// the same pattern in the standard library (stdt.HashInt)
+	stdt.SimpleHashTable<int*, int> map;
+	int a;
+	map.add(&a, 1);
+	assert(map.findValue(&a) == 1);
+	return 0;
+}
