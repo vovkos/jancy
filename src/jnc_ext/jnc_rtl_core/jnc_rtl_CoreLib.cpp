@@ -688,68 +688,18 @@ appendFmtLiteral_a(
 	return fmtLiteral->m_length;
 }
 
-void
-prepareFormatString(
-	sl::String* formatString,
-	const char* fmtSpecifier,
-	const char* defaultType
-) {
-	if (!fmtSpecifier) {
-		formatString->copyCu('%');
-		formatString->append(defaultType);
-		return;
-	}
-
-	formatString->clear();
-
-	if (fmtSpecifier[0] != '%')
-		formatString->copyCu('%');
-
-	formatString->append(fmtSpecifier);
-
-	size_t length = formatString->getLength();
-	if (!isalpha(formatString->sz()[length - 1]))
-		formatString->append(defaultType);
-}
-
-inline
-size_t
-appendFmtLiteralDirect_va(
-	FmtLiteral* fmtLiteral,
-	const char* formatString,
-	axl_va_list va
-) {
-	sl::SmallString string;
-	string.format_va(formatString, va);
-
-	return appendFmtLiteral_a(fmtLiteral, string, string.getLength());
-}
-
-inline
-size_t
-appendFmtLiteralDirect(
-	FmtLiteral* fmtLiteral,
-	const char* formatString,
-	...
-) {
-	AXL_VA_DECL(va, formatString);
-	return appendFmtLiteralDirect_va(fmtLiteral, formatString, va);
-}
-
 inline
 size_t
 appendFmtLiteralImpl(
 	FmtLiteral* fmtLiteral,
 	const char* fmtSpecifier,
-	const char* defaultType,
 	...
 ) {
-	AXL_VA_DECL(va, defaultType);
+	AXL_VA_DECL(va, fmtSpecifier);
 
-	sl::SmallString formatString;
-	prepareFormatString(&formatString, fmtSpecifier, defaultType);
-
-	return appendFmtLiteralDirect_va(fmtLiteral, formatString, va);
+	sl::SmallString string;
+	string.format_va(fmtSpecifier, va);
+	return appendFmtLiteral_a(fmtLiteral, string, string.getLength());
 }
 
 static
@@ -765,11 +715,11 @@ appendFmtLiteralStringImpl(
 		return appendFmtLiteral_a(fmtLiteral, p, length);
 
 	if (validator && p + length < (char*)validator->m_rangeEnd && !p[length])
-		return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, "s", p);
+		return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, p);
 
 	sl::SmallString string;
 	string.copy(p, length);
-	return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, "s", string.sz());
+	return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, string.sz());
 }
 
 static
@@ -803,7 +753,7 @@ appendFmtLiteral_i32(
 	const char* fmtSpecifier,
 	int32_t x
 ) {
-	return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, "d", x);
+	return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, x);
 }
 
 static
@@ -813,7 +763,7 @@ appendFmtLiteral_ui32(
 	const char* fmtSpecifier,
 	uint32_t x
 ) {
-	return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, "u", x);
+	return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, x);
 }
 
 static
@@ -823,7 +773,7 @@ appendFmtLiteral_i64(
 	const char* fmtSpecifier,
 	int64_t x
 ) {
-	return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, "lld", x);
+	return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, x);
 }
 
 static
@@ -833,7 +783,7 @@ appendFmtLiteral_ui64(
 	const char* fmtSpecifier,
 	uint64_t x
 ) {
-	return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, "llu", x);
+	return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, x);
 }
 
 static
@@ -843,7 +793,7 @@ appendFmtLiteral_f(
 	const char* fmtSpecifier,
 	double x
 ) {
-	return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, "f", x);
+	return appendFmtLiteralImpl(fmtLiteral, fmtSpecifier, x);
 }
 
 size_t

@@ -582,35 +582,17 @@ jnc_Variant_hash(const jnc_Variant* variant) {
 	return sl::djb2(p, size);
 }
 
-// part of RTL-core (appendFmtLiteral_xxx)
-
-namespace jnc {
-namespace rtl {
-
-void
-prepareFormatString(
-	sl::String* formatString,
-	const char* fmtSpecifier,
-	const char* defaultType
-);
-
-} // namespace rtl
-} // namespace jnc
-
 inline
 size_t
 formatImpl(
 	sl::String* string,
 	const char* fmtSpecifier,
-	const char* defaultType,
+	const char* defaultFormat,
 	...
 ) {
-	AXL_VA_DECL(va, defaultType);
+	AXL_VA_DECL(va, defaultFormat);
 
-	sl::SmallString formatString;
-	jnc::rtl::prepareFormatString(&formatString, fmtSpecifier, defaultType);
-
-	return string->format_va(formatString, va);
+	return string->format_va(fmtSpecifier ? fmtSpecifier : defaultFormat, va);
 }
 
 static
@@ -625,13 +607,13 @@ formatStringImpl(
 		return string->copy(p, length);
 
 	if (!p[length]) // already zero-terminated
-		return formatImpl(string, fmtSpecifier, "s", p);
+		return formatImpl(string, fmtSpecifier, "%s", p);
 
 	// make a zero-terminated copy
 
 	sl::SmallString string2;
 	string2.copy(p, length);
-	return formatImpl(string, fmtSpecifier, "s", string2.sz());
+	return formatImpl(string, fmtSpecifier, "%s", string2.sz());
 }
 
 static
@@ -726,7 +708,7 @@ format_ptr(
 	const void* p,
 	jnc::Type* type
 ) {
-	return formatImpl(string, fmtSpecifier, "p", *(void**)p);
+	return formatImpl(string, fmtSpecifier, "%p", *(void**)p);
 }
 
 static
@@ -771,31 +753,31 @@ format_autoConst(
 
 struct FmtType_d {
 	const char* operator () () const {
-		return "d";
+		return "%d";
 	}
 };
 
 struct FmtType_u {
 	const char* operator () () const {
-		return "u";
+		return "%u";
 	}
 };
 
 struct FmtType_lld {
 	const char* operator () () const {
-		return "lld";
+		return "%lld";
 	}
 };
 
 struct FmtType_llu {
 	const char* operator () () const {
-		return "llu";
+		return "%llu";
 	}
 };
 
 struct FmtType_f {
 	const char* operator () () const {
-		return "f";
+		return "%f";
 	}
 };
 

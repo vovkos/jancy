@@ -3730,12 +3730,27 @@ Parser::appendFmtLiteralValue(
 	if (fmtSpecifierString.isSuffix('B')) // binary format
 		return appendFmtLiteralBinValue(fmtLiteralValue, rawSrcValue);
 
+	sl::String formatString;
+	if (!fmtSpecifierString.isEmpty()) {
+		if (!strchr("cdiouxXeEfFgGaAsp", fmtSpecifierString[fmtSpecifierString.getLength() - 1]))
+			return err::fail("formatting specifier '%s' has no type", fmtSpecifierString.sz());
+
+		if (!fmtSpecifierString.isPrefix('%'))
+			formatString.copyCu('%');
+
+		formatString += fmtSpecifierString;
+
+		if (formatString.find('%', 1) != -1)
+			return err::fail("unexpected '%%' in formatting specifier '%s'", fmtSpecifierString.sz());
+	}
+
 	Value srcValue;
 	bool result = m_module->m_operatorMgr.prepareOperand(rawSrcValue, &srcValue, OpFlag_KeepDerivableRef);
 	if (!result)
 		return false;
 
 	StdFunc appendFunc;
+	const char* defaultFormat = NULL;
 
 	Type* type = srcValue.getType();
 	TypeKind typeKind = type->getTypeKind();
@@ -3747,13 +3762,20 @@ Parser::appendFmtLiteralValue(
 			{ StdFunc_AppendFmtLiteral_i64, StdFunc_AppendFmtLiteral_ui64 },
 		};
 
+		static const char* defaultFormatTable[2][2] = {
+			{ "%d",   "%u" },
+			{ "%lld", "%llu" },
+		};
+
 		size_t i1 = type->getSize() > 4;
 		size_t i2 = (typeKindFlags & TypeKindFlag_Unsigned) != 0;
 
 		appendFunc = funcTable[i1][i2];
-	} else if (typeKindFlags & TypeKindFlag_Fp)
+		defaultFormat = defaultFormatTable[i1][i2];
+	} else if (typeKindFlags & TypeKindFlag_Fp) {
 		appendFunc = StdFunc_AppendFmtLiteral_f;
-	else if (typeKind == TypeKind_Variant)
+		defaultFormat = "%f";
+	} else if (typeKind == TypeKind_Variant)
 		appendFunc = StdFunc_AppendFmtLiteral_v;
 	else if (typeKind == TypeKind_String || isStringableType(type))
 		appendFunc = StdFunc_AppendFmtLiteral_s;
@@ -3771,9 +3793,12 @@ Parser::appendFmtLiteralValue(
 	if (!result)
 		return false;
 
+	if (formatString.isEmpty() && defaultFormat)
+		formatString = defaultFormat;
+
 	Value fmtSpecifierValue;
-	if (!fmtSpecifierString.isEmpty()) {
-		fmtSpecifierValue.setCharArray(fmtSpecifierString, m_module);
+	if (!formatString.isEmpty()) {
+		fmtSpecifierValue.setCharArray(formatString, m_module);
 		m_module->m_operatorMgr.castOperator(&fmtSpecifierValue, m_module->m_typeMgr.getStdType(StdType_CharConstThinPtr));
 	} else {
 		fmtSpecifierValue = m_module->m_typeMgr.getStdType(StdType_CharConstThinPtr)->getZeroValue();
