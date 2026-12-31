@@ -260,8 +260,7 @@ void DynamicLayoutRepresenter.represent(
 	m_representation.m_lineAttr = prevAttr;
 
 	if (m_foldedRootFlag) {
-		DynamicLayoutDigestRepresenter digestRepresenter(m_representation);
-		digestRepresenter.represent(layoutFunc, p, size, m_foldedRootFlag);
+		prepareDynamicLayoutDigestRepresenter(m_representation, p, size).represent(layoutFunc, m_foldedRootFlag);
 		m_representation.m_lineAttr = prevAttr;
 		return;
 	}
@@ -404,11 +403,11 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onGroupOpened(
 	group.m_colorRangeIdx = -1;
 	group.m_prevBackColor = m_representation.m_lineAttr.m_backColor;
 
-	if (!m_groupStack.m_count && decl.findAttribute("root"))
+	if (!m_groupStack.m_count && decl.hasAttribute("root"))
 		group.m_flags |= GroupFlags.Root;
 
 	group.m_codecType = decl.getAttributeValue("codec");
-	if (group.m_codecType || decl.findAttribute("binary"))
+	if (group.m_codecType || decl.hasAttribute("binary"))
 		group.m_flags |= GroupFlags.Binary;
 
 	if (!(group.m_flags & GroupFlags.Root) || !(m_flags & DynamicLayoutRepresenterFlags.NoRootFold))
@@ -417,7 +416,7 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onGroupOpened(
 	group.m_colorRangeIdx = setGroupBackColor(decl, offset);
 
 	if (!(group.m_flags & GroupFlags.Binary)) {
-		if (decl.findAttribute("ungroup"))
+		if (decl.hasAttribute("ungroup"))
 			group.m_flags |= GroupFlags.Expanded;
 		else if (!group.m_foldFlag || (m_foldFlags & group.m_foldFlag)) {
 			group.m_flags |= GroupFlags.Expanded;
@@ -462,7 +461,7 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onGroupClosed(
 	void const* p,
 	size_t size
 ) {
-	PduSizeFunc thin* pduSizeFunc = decl.getAttributeValue("pduSizeFunc");
+	PduSizeFunc* pduSizeFunc = decl.getAttributeValue("pduSizeFunc");
 	if (pduSizeFunc)
 		m_fullSize = offset + pduSizeFunc(p, size);
 
@@ -657,13 +656,13 @@ void DynamicLayoutRepresenter.representArray(
 	size_t elementSize = elementType.m_size;
 
 	jnc.ClassType* codecType = decl.getAttributeValue("codec");
-	if (codecType || decl.findAttribute("binary")) {
+	if (codecType || decl.hasAttribute("binary")) {
 		uint_t foldFlag = decl.getAttributeValue("foldFlag");
 		representBinary(decl, codecType, foldFlag, offset, p, size);
 		return;
 	}
 
-	bool isUngrouped = decl.findAttribute("ungroup") != null;
+	bool isUngrouped = decl.hasAttribute("ungroup");
 	if (!isUngrouped) {
 		ToStringFuncEx* formatFunc = decl.getAttributeValue("formatFunc");
 		string_t value =
@@ -793,14 +792,14 @@ void DynamicLayoutRepresenter.representField(
 	void const* p
 ) {
 	jnc.ClassType* codecType = decl.getAttributeValue("codec");
-	if (codecType || decl.findAttribute("binary")) {
+	if (codecType || decl.hasAttribute("binary")) {
 		uint_t foldFlag = decl.getAttributeValue("foldFlag");
 		representBinary(decl, codecType, foldFlag, offset, p, type.m_size);
 	} else if ((type.m_typeKindFlags & jnc.TypeKindFlags.Derivable) &&
-		!decl.findAttribute("stringify")
+		!decl.hasAttribute("stringify")
 	) {
 		jnc.DerivableType* derivableType = dynamic (jnc.DerivableType*)type;
-		if (decl.findAttribute("ungroup"))
+		if (decl.hasAttribute("ungroup"))
 			representFields(derivableType, offset, p);
 		else if (representGroupHeader(decl, decl.getAttributeValue("foldFlag"), getItemBinLink(offset, type.m_size), p, type.m_size)) {
 			m_indent += "    ";

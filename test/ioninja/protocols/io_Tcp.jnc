@@ -160,7 +160,10 @@ void layoutTcp(
 		}
 	}
 
-	layoutPayload(layout, "TCP payload", getTailSize(layout, end));
+	[ name = "TCP payload" ]
+	struct TcpPayloadName {}
+
+	layoutPayload<TcpPayloadName>(layout, getTailSize(layout, end));
 }
 
 //..............................................................................

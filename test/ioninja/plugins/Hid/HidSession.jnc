@@ -659,7 +659,7 @@ bool errorcode HidSession.dispatch(
 		);
 
 		if (i == -1)
-			return std.fail($"can't find device with specified VID:PID and usage $(vidPidUsage; 0x%llx)");
+			return std.fail($"can't find device with specified VID:PID and usage 0x$(vidPidUsage; llx)");
 
 		m_deviceCombo.m_currentIndex = i;
 		break;

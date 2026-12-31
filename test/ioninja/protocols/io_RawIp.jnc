@@ -34,10 +34,16 @@ void layoutRawIp(
 		break;
 
 	default:
-		layoutPayload(layout, "RAW payload", payloadSize);
+		[ name = "RAW payload" ]
+		struct RawPayloadName {}
+
+		layoutPayload<RawPayloadName>(layout, payloadSize);
 	}
 
-	layoutLinkLayerTrailer(layout, "RAW trailer", getTailSize(layout, end));
+	[ name = "RAW trailer" ]
+	struct RawTrailerName {}
+
+	layoutLinkLayerTrailer<RawTrailerName>(layout, getTailSize(layout, end));
 }
 
 //..............................................................................

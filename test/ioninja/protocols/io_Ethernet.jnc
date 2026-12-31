@@ -232,10 +232,16 @@ void layoutEthernetII(
 		break;
 
 	default:
-		layoutPayload(layout, "ETHERNET payload", payloadSize);
+		[ name = "ETHERNET payload" ]
+		struct EthernetPayloadName {}
+
+		layoutPayload<EthernetPayloadName>(layout, payloadSize);
 	}
 
-	layoutLinkLayerTrailer(layout, "ETHERNET trailer", getTailSize(layout, end));
+	[ name = "ETHERNET trailer" ]
+	struct EthernetTrailerName {}
+
+	layoutLinkLayerTrailer<EthernetTrailerName>(layout, getTailSize(layout, end));
 }
 
 void layoutIeee8023(
@@ -253,7 +259,11 @@ void layoutIeee8023(
 	}
 
 	layoutLlc(layout, getClampedSize(layout, length, end));
-	layoutLinkLayerTrailer(layout, "ETHERNET trailer", getTailSize(layout, end));
+
+	[ name = "ETHERNET trailer" ]
+	struct EthernetTrailerName {}
+
+	layoutLinkLayerTrailer<EthernetTrailerName>(layout, getTailSize(layout, end));
 }
 
 //..............................................................................

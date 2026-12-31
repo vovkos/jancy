@@ -100,7 +100,10 @@ void layoutIcmp(
 		}
 	}
 
-	layoutPayload(layout, "ICMP payload", getTailSize(layout, end));
+	[ name = "ICMP payload" ]
+	struct IcmpPayloadName {}
+
+	layoutPayload<IcmpPayloadName>(layout, getTailSize(layout, end));
 }
 
 //..............................................................................

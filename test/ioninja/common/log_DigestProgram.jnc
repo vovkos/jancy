@@ -25,7 +25,7 @@ DigestFunc* getDigestFunc(
 	jnc.EnumType* enumType = dynamic (jnc.EnumType*)getDisplayType(decl, "type", type);
 	if (!enumType ||
 		(enumType.m_flags & jnc.EnumTypeFlags.BitFlag) ||
-		decl.findAttribute("formatFunc")
+		decl.hasAttribute("formatFunc")
 	)
 		return [=] string_t (void const* p) {
 			return getValueString(decl, type, ptrTypeFlags, bitOffset, bitCount, p);

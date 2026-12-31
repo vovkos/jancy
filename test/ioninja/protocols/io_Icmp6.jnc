@@ -92,7 +92,10 @@ void layoutIcmp6(
 		dyfield Icmp6Hdr icmp6Hdr;
 	}
 
-	layoutPayload(layout, "ICMPv6 payload", getTailSize(layout, end));
+	[ name = "ICMPv6 payload" ]
+	struct Icmp6PayloadName {}
+
+	layoutPayload<Icmp6PayloadName>(layout, getTailSize(layout, end));
 }
 
 //..............................................................................

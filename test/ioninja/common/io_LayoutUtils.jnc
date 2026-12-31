@@ -132,9 +132,11 @@ size_t getClampedSize(
 
 // lays out a protocol payload (or an unparsed tail) as a binary block
 
-void layoutPayload(
+// T carries the name attribute; each instance gets its own static decl (a dynamic
+// name = name would create a decl on every packet)
+
+void layoutPayload<T>(
 	jnc.DynamicLayout* layout,
-	string_t name,
 	size_t size
 ) {
 	if (!size)
@@ -143,7 +145,7 @@ void layoutPayload(
 	dylayout (layout) {
 		[
 			@PayloadAttr,
-			name = name,
+			@T,
 			binary
 		]
 		dyfield char data[size];
@@ -152,9 +154,10 @@ void layoutPayload(
 
 // lays out the bytes of a link-layer frame past its payload (padding, FCS, etc.)
 
-void layoutLinkLayerTrailer(
+// T carries the name attribute (see layoutPayload)
+
+void layoutLinkLayerTrailer<T>(
 	jnc.DynamicLayout* layout,
-	string_t name,
 	size_t size
 ) {
 	if (!size || !layout.m_detailLevel)
@@ -163,7 +166,7 @@ void layoutLinkLayerTrailer(
 	dylayout (layout) {
 		[
 			@LinkLayerTrailerAttr,
-			name = name,
+			@T,
 			binary
 		]
 		dyfield char data[size];

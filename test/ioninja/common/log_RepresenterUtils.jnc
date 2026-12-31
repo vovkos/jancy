@@ -32,7 +32,7 @@ typedef size_t PduSizeFunc(
 struct LayerEndpoints {
 	void const* m_p; // null if there is no such layer
 	size_t m_pduSize; // could be more than what is captured
-	EndpointsToStringFunc thin* m_formatFunc;
+	EndpointsToStringFunc* m_formatFunc;
 
 	string_t format(
 		uint_t srcPort = -1,

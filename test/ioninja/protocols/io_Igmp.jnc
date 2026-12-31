@@ -70,7 +70,10 @@ void layoutIgmp(
 		dyfield IgmpHdr igmpHdr;
 	}
 
-	layoutPayload(layout, "IGMP payload", getTailSize(layout, end));
+	[ name = "IGMP payload" ]
+	struct IgmpPayloadName {}
+
+	layoutPayload<IgmpPayloadName>(layout, getTailSize(layout, end));
 }
 
 //..............................................................................

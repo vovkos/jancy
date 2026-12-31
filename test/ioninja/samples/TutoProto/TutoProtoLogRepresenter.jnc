@@ -21,8 +21,7 @@ bool representTutoProtoLog(
 
 	switch (recordCode) {
 	case TutoProtoLogRecordCode.Packet:
-		log.DynamicLayoutDigestRepresenter representer(representation);
-		representer.represent(layoutTutoProtoPacket, p, size);
+		log.prepareDynamicLayoutDigestRepresenter(representation, p, size).represent(layoutTutoProtoPacket);
 		break;
 
 	case TutoProtoLogRecordCode.PacketDetails:

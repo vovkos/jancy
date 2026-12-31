@@ -20,8 +20,7 @@ bool representOsdpLog(
 	switch (recordCode) {
 	case OsdpLogRecordCode.Packet:
 		setOsdpPacketIcon(representation, p);
-		log.DynamicLayoutDigestRepresenter representer(representation);
-		representer.represent(layoutOsdpPacket, p, size);
+		log.prepareDynamicLayoutDigestRepresenter(representation, p, size).represent(layoutOsdpPacket);
 		break;
 
 	case OsdpLogRecordCode.PacketDetails:

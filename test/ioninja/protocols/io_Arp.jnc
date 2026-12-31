@@ -149,19 +149,34 @@ void layoutArp(
 			[ ungroup ]
 			dyfield ArpHdr arpHdr;
 
-			for (size_t i = 0; i < 2; i++) {
-				string_t prefix = i ? "Target" : "Sender";
-				layoutArpHardwareAddress(layout, arpHdr, $"%1 hardware address"(prefix));
-				layoutArpProtocolAddress(layout, arpHdr, $"%1 protocol address"(prefix));
-			}
+			[ name = "Sender hardware address" ]
+			struct ArpSenderHardwareAddressName {}
+
+			layoutArpHardwareAddress<ArpSenderHardwareAddressName>(layout, arpHdr);
+
+			[ name = "Sender protocol address" ]
+			struct ArpSenderProtocolAddressName {}
+
+			layoutArpProtocolAddress<ArpSenderProtocolAddressName>(layout, arpHdr);
+
+			[ name = "Target hardware address" ]
+			struct ArpTargetHardwareAddressName {}
+
+			layoutArpHardwareAddress<ArpTargetHardwareAddressName>(layout, arpHdr);
+
+			[ name = "Target protocol address" ]
+			struct ArpTargetProtocolAddressName {}
+
+			layoutArpProtocolAddress<ArpTargetProtocolAddressName>(layout, arpHdr);
 		}
 	}
 }
 
-void layoutArpHardwareAddress(
+// T carries the name attribute (see layoutPayload)
+
+void layoutArpHardwareAddress<T>(
 	jnc.DynamicLayout* layout,
-	ArpHdr const* hdr,
-	string_t name
+	ArpHdr const* hdr
 ) {
 	size_t length = hdr.m_hardwareLength;
 	if (!length)
@@ -170,23 +185,22 @@ void layoutArpHardwareAddress(
 	dylayout (layout) {
 		if (hdr.m_hardwareType == ArpHardwareType.Ethernet && length == sizeof(EthernetAddress))
 			[
-				name = name,
+				@T,
 				stringify
 			]
 			dyfield EthernetAddress address;
 		else
 			[
-				name = name,
+				@T,
 				binary
 			]
 			dyfield char address[length];
 	}
 }
 
-void layoutArpProtocolAddress(
+void layoutArpProtocolAddress<T>(
 	jnc.DynamicLayout* layout,
-	ArpHdr const* hdr,
-	string_t name
+	ArpHdr const* hdr
 ) {
 	size_t length = hdr.m_protocolLength;
 	if (!length)
@@ -195,19 +209,19 @@ void layoutArpProtocolAddress(
 	dylayout (layout) {
 		if (hdr.m_protocolType == EthernetType.Ip && length == sizeof(Address_ip4))
 			[
-				name = name,
+				@T,
 				stringify
 			]
 			dyfield Address_ip4 address;
 		else if (hdr.m_protocolType == EthernetType.Ip6 && length == sizeof(Address_ip6))
 			[
-				name = name,
+				@T,
 				stringify
 			]
 			dyfield Address_ip6 address;
 		else
 			[
-				name = name,
+				@T,
 				binary
 			]
 			dyfield char address[length];

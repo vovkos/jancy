@@ -915,7 +915,7 @@ bool errorcode UsbEndpointSession.dispatch(
 	case UsbEndpointDispatchCode.SetOutEndpointId:
 		size_t i = ui.findUsbEndpointComboIndex(m_outEndpointCombo, (uint_t)in);
 		if (i == -1)
-			return std.fail($"OUT endpoint $((uint_t)in; 0x%02X) not found");
+			return std.fail($"OUT endpoint 0x$((uint_t)in; 02X) not found");
 
 		m_outEndpointCombo.m_currentIndex = i;
 		break;

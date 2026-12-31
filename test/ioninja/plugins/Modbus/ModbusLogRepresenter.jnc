@@ -143,8 +143,9 @@ void representModbusAduDigest(
 	io.ModbusRole role = (io.ModbusRole)(i & 1);
 	representation.m_lineAttr.m_iconIdx = role ? log.StdLogIcon.RxPacket : log.StdLogIcon.TxPacket;
 
-	log.DynamicLayoutDigestRepresenter representer(representation);
-	representer.represent(layoutModbusAduSync~(, protocol, role), p, size);
+	log.DynamicLayoutDigestRepresenter* representer = log.prepareDynamicLayoutDigestRepresenter(representation, p, size);
+	bool result = try layoutModbusAduSync(representer.m_layout, protocol, role);
+	representer.finalize(result);
 }
 
 //..............................................................................

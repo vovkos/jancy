@@ -127,7 +127,10 @@ void layoutLlc(
 			dyfield LlcHdr llcHdr;
 	}
 
-	layoutPayload(layout, "LLC payload", getTailSize(layout, end));
+	[ name = "LLC payload" ]
+	struct LlcPayloadName {}
+
+	layoutPayload<LlcPayloadName>(layout, getTailSize(layout, end));
 }
 
 //..............................................................................

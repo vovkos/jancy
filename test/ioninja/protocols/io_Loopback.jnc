@@ -67,10 +67,16 @@ void layoutLoopback(
 		break;
 
 	default:
-		layoutPayload(layout, "LOOPBACK payload", payloadSize);
+		[ name = "LOOPBACK payload" ]
+		struct LoopbackPayloadName {}
+
+		layoutPayload<LoopbackPayloadName>(layout, payloadSize);
 	}
 
-	layoutLinkLayerTrailer(layout, "LOOPBACK trailer", getTailSize(layout, end));
+	[ name = "LOOPBACK trailer" ]
+	struct LoopbackTrailerName {}
+
+	layoutLinkLayerTrailer<LoopbackTrailerName>(layout, getTailSize(layout, end));
 }
 
 //..............................................................................

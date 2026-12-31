@@ -153,8 +153,9 @@ void representDf1FrameDigest(
 	}
 
 	representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Packet;
-	log.DynamicLayoutDigestRepresenter representer(representation);
-	representer.represent(io.layoutDf1Frame~(, size, kind), p, size);
+	log.DynamicLayoutDigestRepresenter* representer = log.prepareDynamicLayoutDigestRepresenter(representation, p, size);
+	bool result = try io.layoutDf1Frame(representer.m_layout, size, kind);
+	representer.finalize(result);
 }
 
 // control sequences have no data to lay out

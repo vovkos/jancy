@@ -105,7 +105,7 @@ void representPacketDigest(
 	p += sizeof(io.PcapLinkType);
 	size -= sizeof(io.PcapLinkType);
 
-	PacketLayoutFunc thin* layoutFunc = getPacketLayoutFunc(linkType);
+	PacketLayoutFunc* layoutFunc = getPacketLayoutFunc(linkType);
 	if (layoutFunc)
 		representPacketLayoutDigest(representation, layoutFunc, p, size, payloadPreviewIconIdx);
 	else
@@ -122,7 +122,7 @@ void representPacketDetails(
 	p += sizeof(io.PcapLinkType);
 	size -= sizeof(io.PcapLinkType);
 
-	PacketLayoutFunc thin* layoutFunc = getPacketLayoutFunc(linkType);
+	PacketLayoutFunc* layoutFunc = getPacketLayoutFunc(linkType);
 	if (!layoutFunc) {
 		representUnsupportedLinkType(representation, linkType);
 		representation.addBreak();
@@ -134,7 +134,7 @@ void representPacketDetails(
 	representPacketLayout(representation, layoutFunc, p, size, foldFlags);
 }
 
-PacketLayoutFunc thin* getPacketLayoutFunc(io.PcapLinkType linkType) {
+PacketLayoutFunc* getPacketLayoutFunc(io.PcapLinkType linkType) {
 	switch (linkType) {
 	case io.PcapLinkType.Loopback:
 		return io.layoutLoopback;
@@ -166,8 +166,9 @@ void representPacketLayoutDigest(
 	size_t size,
 	int payloadPreviewIconIdx = -1
 ) {
-	log.DynamicLayoutDigestRepresenter representer(representation);
-	representer.represent(layoutFunc~(, size), p, size,, payloadPreviewIconIdx);
+	log.DynamicLayoutDigestRepresenter* representer = log.prepareDynamicLayoutDigestRepresenter(representation, p, size);
+	bool result = try layoutFunc(representer.m_layout, size);
+	representer.finalize(result,, payloadPreviewIconIdx);
 }
 
 void representPacketLayout(

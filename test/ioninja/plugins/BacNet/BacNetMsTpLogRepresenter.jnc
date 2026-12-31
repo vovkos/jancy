@@ -30,8 +30,7 @@ bool representBacNetMsTpLog(
 	case BacNetMsTpLogRecordCode.RxPacket:
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.TxPacket + recordCode - BacNetMsTpLogRecordCode.TxPacket;
 
-		log.DynamicLayoutDigestRepresenter representer(representation);
-		representer.represent(layoutBacNetMsTpSync, p, size);
+		log.prepareDynamicLayoutDigestRepresenter(representation, p, size).represent(layoutBacNetMsTpSync);
 		break;
 
 	case BacNetMsTpLogRecordCode.TxPacketDetails:

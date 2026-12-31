@@ -152,21 +152,24 @@ void layoutUdp(
 
 	size_t payloadEnd = layout.m_size + payloadSize;
 
+	[ name = "UDP payload" ]
+	struct UdpPayloadName {}
+
 	switch (appProto) {
 	case UdpAppProto.Dns:
-		layoutDns(layout, DnsFlavor.Dns, payloadSize);
+		layoutDns<DnsLayerAttr>(layout, DnsFlavor.Dns, payloadSize);
 		break;
 
 	case UdpAppProto.Nbns:
-		layoutDns(layout, DnsFlavor.Nbns, payloadSize);
+		layoutDns<NbnsLayerAttr>(layout, DnsFlavor.Nbns, payloadSize);
 		break;
 
 	case UdpAppProto.Mdns:
-		layoutDns(layout, DnsFlavor.Mdns, payloadSize);
+		layoutDns<MdnsLayerAttr>(layout, DnsFlavor.Mdns, payloadSize);
 		break;
 
 	case UdpAppProto.Llmnr:
-		layoutDns(layout, DnsFlavor.Llmnr, payloadSize);
+		layoutDns<LlmnrLayerAttr>(layout, DnsFlavor.Llmnr, payloadSize);
 		break;
 
 	case UdpAppProto.Dhcp:
@@ -174,11 +177,11 @@ void layoutUdp(
 		break;
 
 	default:
-		layoutPayload(layout, "UDP payload", payloadSize);
+		layoutPayload<UdpPayloadName>(layout, payloadSize);
 	}
 
 	if (layout.m_detailLevel)
-		layoutPayload(layout, "UDP payload", getTailSize(layout, payloadEnd)); // unparsed
+		layoutPayload<UdpPayloadName>(layout, getTailSize(layout, payloadEnd)); // unparsed
 }
 
 //..............................................................................

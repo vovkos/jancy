@@ -32,31 +32,54 @@ protected:
 	}
 
 protected:
-	Representation* m_representation;
+	// reused from packet to packet (see prepareDynamicLayoutDigestRepresenter)
+
 	std.StringBuilder m_title;
 	std.StringBuilder m_lines;
 	std.Buffer m_decodedPayload;
+
+	// in front of the shared getDigestProgram: no lock (the representer is per-thread)
+
+	stdt.SimpleHashTable<jnc.StructType*, DigestProgram*> m_digestProgramMap;
+
+	// reset in reset()
+
+	Representation* m_representation;
 	void const* m_payload;
 	size_t m_payloadSize;
-	jnc.ModuleItemDecl safe* m_layerDecl;
+	jnc.ModuleItemDecl* m_layerDecl;
 	void const* m_layer;
 	size_t m_layerSize; // 0 until the first section of the layer
 	LayerEndpoints m_endpoints;
 	size_t m_skipLevel; // 0 if not skipping; 1 + nesting level inside the skipped group otherwise
 
 public:
-	construct(Representation* representation) {
-		m_representation = representation;
+	jnc.DynamicLayout m_layout; // pass to the layout function, then call finalize()
+
+public:
+	construct() {
 		m_detailLevel = 0;
 	}
+
+	void reset(
+		Representation* representation,
+		void const* p,
+		size_t size
+	);
 
 	// layoutFunc must throw on errors (for async layouts, use blockingWait)
 
 	void represent(
 		DynamicLayoutFunc* layoutFunc,
-		void const* p,
-		size_t size,
 		uint_t foldFlag = 0, // if set, the title is preceded by the "[+]" button
+		int payloadPreviewIconIdx = -1
+	) {
+		finalize(try layoutFunc(m_layout), foldFlag, payloadPreviewIconIdx);
+	}
+
+	void finalize(
+		bool layoutResult, // false if the layout threw (the error is taken from std.getLastError)
+		uint_t foldFlag = 0,
 		int payloadPreviewIconIdx = -1
 	);
 
@@ -127,7 +150,9 @@ protected:
 		size_t size
 	);
 
-	string_t getLayerTitle();
+	string_t getLayerTitle(); // assembled in m_title
+
+	void appendDisplayName(jnc.ModuleItemDecl safe* decl); // to m_title; like getDisplayName
 
 	// returns an empty string if the packet is complete
 
@@ -191,30 +216,43 @@ protected:
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
-void DynamicLayoutDigestRepresenter.represent(
-	DynamicLayoutFunc* layoutFunc,
+void DynamicLayoutDigestRepresenter.reset(
+	Representation* representation,
 	void const* p,
-	size_t size,
+	size_t size
+) {
+	m_representation = representation;
+	m_title.clear();
+	m_lines.clear();
+	m_payload = null;
+	m_payloadSize = 0;
+	m_layerDecl = null;
+	m_layer = null;
+	m_layerSize = 0;
+	m_endpoints.m_p = null;
+	m_endpoints.m_pduSize = 0;
+	m_endpoints.m_formatFunc = null;
+	m_skipLevel = 0;
+	m_layout.reset(this, p, size);
+}
+
+void DynamicLayoutDigestRepresenter.finalize(
+	bool layoutResult,
 	uint_t foldFlag,
 	int payloadPreviewIconIdx
 ) {
-	jnc.DynamicLayout layout(this, p, size);
-	string_t error;
+	string_t error = layoutResult ?
+		getCutPacketString(m_layout.m_p, m_layout.m_bufferSize) :
+		getLayoutErrorString(m_layout, std.getLastError());
 
-	try {
-		layoutFunc(layout);
-		error = getCutPacketString(p, size);
+	// the title and the lines are views into the builders (addHyperText copies)
 
-	catch:
-		error = getLayoutErrorString(layout, std.getLastError());
-	}
-
-	string_t title = m_layerDecl ? getLayerTitle() : m_title.detachString();
+	string_t title = m_layerDecl ? getLayerTitle() : m_title.m_string;
 	if (title.m_length)
 		m_representation.addHyperText(foldFlag ? $"[\e^+%1\e[34m+\e[m] %2"(foldFlag, title) : title);
 
 	if (m_lines.m_length)
-		m_representation.addHyperText(m_lines.detachString());
+		m_representation.addHyperText(m_lines.m_string);
 
 	if (error.m_length)
 		representLayoutError(m_representation, error);
@@ -242,7 +280,7 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutDigestRepresenter.onArray(
 	size_t offset,
 	void const* p
 ) {
-	if (!m_skipLevel && decl.findAttribute("digest"))
+	if (!m_skipLevel && decl.hasAttribute("digest"))
 		addArray(decl, type, ptrTypeFlags,,, elementCount, p, type.m_size * elementCount);
 
 	return jnc.DynamicLayoutSinkResult.Continue;
@@ -286,7 +324,7 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutDigestRepresenter.onBitArray(
 	size_t offset,
 	void const* p
 ) {
-	if (!m_skipLevel && decl.findAttribute("digest")) {
+	if (!m_skipLevel && decl.hasAttribute("digest")) {
 		size_t size = getBitArraySize(type, ptrTypeFlags, bitOffset, bitCount, elementCount);
 		addArray(decl, type, ptrTypeFlags, bitOffset, bitCount, elementCount, p, size);
 	}
@@ -312,8 +350,8 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutDigestRepresenter.onGroupOpen
 		}
 
 		m_skipLevel++;
-	} else if (decl.findAttribute("root")) {
-		m_title.append(getDisplayName(decl));
+	} else if (decl.hasAttribute("root")) {
+		appendDisplayName(decl);
 
 		if (decl.findAttributeValue("backColor", &value))
 			m_representation.m_lineAttr.m_backColor = value;
@@ -343,7 +381,12 @@ void DynamicLayoutDigestRepresenter.addStruct(
 		return;
 	}
 
-	DigestProgram* program = getDigestProgram(type);
+	DigestProgram* program = m_digestProgramMap.findValue(type);
+	if (!program) {
+		program = getDigestProgram(type);
+		m_digestProgramMap.add(type, program);
+	}
+
 	size_t count = program.m_stepArray.m_count;
 	for (size_t i = 0; i < count; i++) {
 		DigestProgram.Step const* step = &program.m_stepArray.m_p[i];
@@ -363,9 +406,9 @@ void DynamicLayoutDigestRepresenter.setLayer(
 	m_layer = p;
 	m_layerSize = size;
 
-	EndpointsToStringFunc thin* endpointsFormatFunc = decl.getAttributeValue("endpointsFormatFunc");
+	EndpointsToStringFunc* endpointsFormatFunc = decl.getAttributeValue("endpointsFormatFunc");
 	if (endpointsFormatFunc) {
-		PduSizeFunc thin* pduSizeFunc = decl.getAttributeValue("pduSizeFunc");
+		PduSizeFunc* pduSizeFunc = decl.getAttributeValue("pduSizeFunc");
 		m_endpoints.m_p = p;
 		m_endpoints.m_pduSize = pduSizeFunc(p, size);
 		m_endpoints.m_formatFunc = endpointsFormatFunc;
@@ -373,16 +416,47 @@ void DynamicLayoutDigestRepresenter.setLayer(
 }
 
 string_t DynamicLayoutDigestRepresenter.getLayerTitle() {
-	string_t name = getDisplayName(m_layerDecl);
-	if (!m_layerSize) // incomplete header
-		return m_endpoints.m_p ? $"%1 %2"(name, m_endpoints.format()) : name;
+	m_title.clear();
+	appendDisplayName(m_layerDecl);
 
-	LayerToStringFunc* formatFunc = m_layerDecl.getAttributeValue("layerDigestFormatFunc");
-	if (formatFunc)
-		return $"%1 %2"(name, formatFunc(m_layer, m_layerSize, m_layerDecl, m_endpoints));
+	if (!m_layerSize) { // incomplete header
+		if (m_endpoints.m_p) {
+			m_title.append(' ');
+			m_title.append(m_endpoints.format());
+		}
+	} else {
+		LayerToStringFunc* formatFunc = m_layerDecl.getAttributeValue("layerDigestFormatFunc");
+		if (formatFunc) {
+			m_title.append(' ');
+			m_title.append(formatFunc(m_layer, m_layerSize, m_layerDecl, m_endpoints));
+		} else {
+			if (m_endpoints.m_p) {
+				m_title.append(' ');
+				m_title.append(m_endpoints.format());
+			}
 
-	string_t digest = getDigest(m_layerDecl, m_layer, m_layerSize);
-	return m_endpoints.m_p ? $"%1 %2 %3"(name, m_endpoints.format(), digest) : $"%1 %2"(name, digest);
+			m_title.append(' ');
+			m_title.append(getDigest(m_layerDecl, m_layer, m_layerSize));
+		}
+	}
+
+	return m_title.m_string;
+}
+
+void DynamicLayoutDigestRepresenter.appendDisplayName(jnc.ModuleItemDecl safe* decl) {
+	string_t name = decl.getAttributeValue("name");
+	if (!name)
+		name = decl.m_name;
+
+	string_t style = decl.getAttributeValue("nameStyle");
+	if (!style) {
+		m_title.append(name);
+		return;
+	}
+
+	m_title.append(style);
+	m_title.append(name);
+	m_title.append("\e[m");
 }
 
 string_t DynamicLayoutDigestRepresenter.getCutPacketString(
@@ -463,11 +537,11 @@ void DynamicLayoutDigestRepresenter.addArray(
 		codec.decode(m_decodedPayload, p, size);
 		m_payload = m_decodedPayload.m_p;
 		m_payloadSize = m_decodedPayload.m_size;
-	} else if (decl.findAttribute("binary")) {
+	} else if (decl.hasAttribute("binary")) {
 		m_payload = p;
 		m_payloadSize = size;
 		if (!m_layerDecl && !m_title.m_length) // nothing but a payload
-			m_title.append(getDisplayName(decl));
+			appendDisplayName(decl);
 	} else
 		addItem(decl, getArrayDigest(decl, elementType, ptrTypeFlags, bitOffset, bitCount, elementCount, p, size));
 }
@@ -520,6 +594,27 @@ string_t DynamicLayoutDigestRepresenter.getArrayDigest(
 		digest.append(" ...");
 
 	return digest.detachString();
+}
+
+//..............................................................................
+
+// one reusable representer per thread (no allocations per packet), reset for the packet:
+//   log.DynamicLayoutDigestRepresenter* representer = log.prepareDynamicLayoutDigestRepresenter(representation, p, size);
+//   bool result = try layoutFoo(representer.m_layout, a, b);
+//   representer.finalize(result);
+
+DynamicLayoutDigestRepresenter* prepareDynamicLayoutDigestRepresenter(
+	Representation* representation,
+	void const* p,
+	size_t size
+) {
+	threadlocal DynamicLayoutDigestRepresenter* representer;
+
+	if (!representer)
+		representer = new DynamicLayoutDigestRepresenter;
+
+	representer.reset(representation, p, size);
+	return representer;
 }
 
 //..............................................................................

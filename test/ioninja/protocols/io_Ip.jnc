@@ -273,11 +273,17 @@ void layoutIp(
 	payloadSize = getClampedSize(layout, payloadSize, end);
 
 	if (isFragmented) {
-		layoutPayload(layout, "IP payload [FRAGMENTED]", payloadSize);
+		[ name = "IP payload [FRAGMENTED]" ]
+		struct IpFragmentedPayloadName {}
+
+		layoutPayload<IpFragmentedPayloadName>(layout, payloadSize);
 		return;
 	}
 
 	size_t payloadEnd = layout.m_size + payloadSize;
+
+	[ name = "IP payload" ]
+	struct IpPayloadName {}
 
 	switch (protocol) {
 	case IpProtocol.Icmp:
@@ -297,11 +303,11 @@ void layoutIp(
 		break;
 
 	default:
-		layoutPayload(layout, "IP payload", payloadSize);
+		layoutPayload<IpPayloadName>(layout, payloadSize);
 	}
 
 	if (layout.m_detailLevel)
-		layoutPayload(layout, "IP payload", getTailSize(layout, payloadEnd)); // unparsed
+		layoutPayload<IpPayloadName>(layout, getTailSize(layout, payloadEnd)); // unparsed
 }
 
 void layoutIpOptions(

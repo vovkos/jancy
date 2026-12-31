@@ -204,6 +204,9 @@ void layoutIp6(
 	payloadSize = getClampedSize(layout, payloadSize, end);
 	size_t payloadEnd = layout.m_size + payloadSize;
 
+	[ name = "IPv6 payload" ]
+	struct Ip6PayloadName {}
+
 	switch (nextHeader) {
 	case IpProtocol.Icmp6:
 		layoutIcmp6(layout, payloadSize);
@@ -218,11 +221,11 @@ void layoutIp6(
 		break;
 
 	default:
-		layoutPayload(layout, "IPv6 payload", payloadSize);
+		layoutPayload<Ip6PayloadName>(layout, payloadSize);
 	}
 
 	if (layout.m_detailLevel)
-		layoutPayload(layout, "IPv6 payload", getTailSize(layout, payloadEnd)); // unparsed
+		layoutPayload<Ip6PayloadName>(layout, getTailSize(layout, payloadEnd)); // unparsed
 }
 
 //..............................................................................
