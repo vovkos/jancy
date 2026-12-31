@@ -1,0 +1,20 @@
+.. index:: pair: enum; jnc_DynamicLayoutState
+.. _doxid-jnc___dynamic_layout_8h_1a0bb083fa7303366b436c333f643f6da5:
+
+enum jnc_DynamicLayoutState
+===========================
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <jnc_DynamicLayout.h>
+
+	enum jnc_DynamicLayoutState {
+	    :target:`jnc_DynamicLayoutState_Normal<doxid-jnc___dynamic_layout_8h_1a0bb083fa7303366b436c333f643f6da5ac95b8183fa96028ed384261920a60bf8>`    = 0,
+	    :target:`jnc_DynamicLayoutState_AwaitSize<doxid-jnc___dynamic_layout_8h_1a0bb083fa7303366b436c333f643f6da5ac8a54cda8af6c10ccd364c4727cc46c4>`,
+	    :target:`jnc_DynamicLayoutState_AwaitChar<doxid-jnc___dynamic_layout_8h_1a0bb083fa7303366b436c333f643f6da5a79a37f24f0ed1c902f5cf90a69aa16ee>`,
+	    :target:`jnc_DynamicLayoutState_Stopped<doxid-jnc___dynamic_layout_8h_1a0bb083fa7303366b436c333f643f6da5a6a4514a00a6bfacc938c091cc69f7d90>`,
+	};
+

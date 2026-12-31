@@ -1,0 +1,34 @@
+.. include:: def.rst
+.. index:: pair: group; Dynamic Layouts
+.. _doxid-group_rtl_dylayout:
+
+Dynamic Layouts
+===============
+
+.. toctree::
+	:hidden:
+
+	enum_jnc_DynamicLayoutMode.rst
+	enum_jnc_DynamicLayoutSinkResult.rst
+	enum_jnc_DynamicLayoutState.rst
+	class_jnc_DynamicLayout.rst
+	class_jnc_DynamicLayoutSink.rst
+
+This section describes dynamic layout types and facilities.
+
+
+.. ref-code-block:: jancy
+	:class: doxyrest-overview-code-block
+
+	
+	// enums
+
+	enum :ref:`jnc.DynamicLayoutMode<doxid-typejnc_dynamiclayoutmode>`;
+	enum :ref:`jnc.DynamicLayoutSinkResult<doxid-typejnc_dynamiclayoutsinkresult>`;
+	enum :ref:`jnc.DynamicLayoutState<doxid-typejnc_dynamiclayoutstate>`;
+
+	// classes
+
+	class :ref:`jnc.DynamicLayout<doxid-typejnc_dynamiclayout>`;
+	class :ref:`jnc.DynamicLayoutSink<doxid-typejnc_dynamiclayoutsink>`;
+

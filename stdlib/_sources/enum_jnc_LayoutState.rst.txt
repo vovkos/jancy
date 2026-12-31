@@ -1,0 +1,20 @@
+.. include:: def.rst
+.. index:: pair: enum; LayoutState
+.. _doxid-typejnc_layoutstate:
+
+enum jnc.LayoutState
+====================
+
+
+
+.. ref-code-block:: jancy
+	:class: doxyrest-overview-code-block
+
+	
+	enum LayoutState {
+	    :target:`NotReady<doxid-enum_memberjnc_layoutstate_notready>` = 0x0000,
+	    :target:`InCalc<doxid-enum_memberjnc_layoutstate_incalc>`   = 0x0040,
+	    :target:`Error<doxid-enum_memberjnc_layoutstate_error>`    = 0x0080,
+	    :target:`Ready<doxid-enum_memberjnc_layoutstate_ready>`    = 0x00c0,
+	};
+

@@ -1,0 +1,28 @@
+.. include:: def.rst
+.. index:: pair: group; stdt-operator
+.. _doxid-group_stdt_operator:
+
+stdt-operator
+=============
+
+.. toctree::
+	:hidden:
+
+	struct_stdt_HashString.rst
+
+
+
+
+.. ref-code-block:: jancy
+	:class: doxyrest-overview-code-block
+
+	
+	// structs
+
+	struct :ref:`stdt.HashString<doxid-typestdt_hashstring>`;
+
+	// global functions
+
+	:ref:`size_t<doxid-typedefsize_t>` :target:`stdt.hashInt32<doxid-functionstdt_hashint32>`(:ref:`uint32_t<doxid-typedefuint32_t>` x);
+	:ref:`size_t<doxid-typedefsize_t>` :target:`stdt.hashInt64<doxid-functionstdt_hashint64>`(:ref:`uint64_t<doxid-typedefuint64_t>` x);
+

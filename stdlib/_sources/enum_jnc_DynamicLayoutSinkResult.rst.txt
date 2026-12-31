@@ -1,0 +1,19 @@
+.. include:: def.rst
+.. index:: pair: enum; DynamicLayoutSinkResult
+.. _doxid-typejnc_dynamiclayoutsinkresult:
+
+enum jnc.DynamicLayoutSinkResult
+================================
+
+
+
+.. ref-code-block:: jancy
+	:class: doxyrest-overview-code-block
+
+	
+	enum DynamicLayoutSinkResult {
+	    :target:`Error<doxid-enum_memberjnc_dynamiclayoutsinkresult_error>`    = -1,
+	    :target:`Stop<doxid-enum_memberjnc_dynamiclayoutsinkresult_stop>`,
+	    :target:`Continue<doxid-enum_memberjnc_dynamiclayoutsinkresult_continue>`,
+	};
+

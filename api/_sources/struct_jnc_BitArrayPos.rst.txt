@@ -1,0 +1,22 @@
+.. index:: pair: struct; jnc_BitArrayPos
+.. _doxid-structjnc___bit_array_pos:
+
+struct jnc_BitArrayPos
+======================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct jnc_BitArrayPos {
+		// fields
+	
+		size_t :target:`m_unitIdx<doxid-structjnc___bit_array_pos_1ab38d37c7b855fa0a27ddc07b02c471bd>`;
+		uint_t :target:`m_bitOffset<doxid-structjnc___bit_array_pos_1a59a1e451902d0eb076c0b28ea70dace8>`;
+	};

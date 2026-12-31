@@ -1,0 +1,20 @@
+.. include:: def.rst
+.. index:: pair: enum; DynamicLayoutState
+.. _doxid-typejnc_dynamiclayoutstate:
+
+enum jnc.DynamicLayoutState
+===========================
+
+
+
+.. ref-code-block:: jancy
+	:class: doxyrest-overview-code-block
+
+	
+	enum DynamicLayoutState {
+	    :target:`Normal<doxid-enum_memberjnc_dynamiclayoutstate_normal>`,
+	    :target:`AwaitSize<doxid-enum_memberjnc_dynamiclayoutstate_awaitsize>`,
+	    :target:`AwaitChar<doxid-enum_memberjnc_dynamiclayoutstate_awaitchar>`,
+	    :target:`Stopped<doxid-enum_memberjnc_dynamiclayoutstate_stopped>`,
+	};
+
