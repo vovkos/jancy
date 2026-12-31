@@ -1,0 +1,27 @@
+//..............................................................................
+//
+//  This file is part of the Jancy toolkit.
+//
+//  Jancy is distributed under the MIT license.
+//  For details see accompanying license.txt file,
+//  the public copy of which is also available at:
+//  http://tibbo.com/downloads/archive/jancy/license.txt
+//
+//..............................................................................
+
+// filling skipped arguments of a closure used to hang the compiler
+
+int foo(int a, int b, int c) {
+	return a * 100 + b * 10 + c;
+}
+
+T bar<T, U>(T a, U b) {
+	return a + (T)b;
+}
+
+int main() {
+	int function* f(int) = foo~(, , 5)~(3);
+	assert(f(4) == 345);
+	assert(bar<, int><int>(1, 2) == 3);
+	return 0;
+}

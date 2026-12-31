@@ -122,8 +122,10 @@ Closure::prepend(const sl::ConstBoxList<Value>& argValueList) {
 			if (!internalArg)
 				return externalArg;
 
-			if (!internalArg->isEmpty())
-				internalArg++;
+			if (internalArg->isEmpty())
+				break;
+
+			internalArg++;
 		}
 
 		*internalArg++ = *externalArg++;
@@ -144,10 +146,11 @@ Closure::prependTemplateArgs(const sl::ArrayRef<Type*>& argTypeArray) {
 			if (i >= internalCount)
 				return j;
 
-			if (m_templateArgArray[i])
-				i++;
-		}
+			if (!m_templateArgArray[i])
+				break;
 
+			i++;
+		}
 
 		m_templateArgArray[i++] = argTypeArray[j++];
 		if (j >= externalCount)
