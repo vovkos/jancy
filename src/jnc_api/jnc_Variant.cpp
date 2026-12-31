@@ -17,6 +17,7 @@
 #elif defined(_JNC_CORE)
 #	include "jnc_ct_Module.h"
 #	include "jnc_ct_ArrayType.h"
+#	include "jnc_ct_EnumType.h"
 #	include "jnc_rt_Runtime.h"
 #endif
 
@@ -135,6 +136,50 @@ jnc_Variant_format_v(
 
 #else // _JNC_DYNAMIC_EXTENSION_LIB
 
+static
+int64_t
+loadInteger(
+	const void* p,
+	jnc::Type* type
+) {
+	bool isSigned = (type->getTypeKindFlags() & jnc::TypeKindFlag_Signed) != 0;
+	switch (type->getSize()) {
+	case 1:
+		return isSigned ? (int64_t)*(int8_t*)p : (int64_t)*(uint8_t*)p;
+	case 2:
+		return isSigned ? (int64_t)*(int16_t*)p : (int64_t)*(uint16_t*)p;
+	case 4:
+		return isSigned ? (int64_t)*(int32_t*)p : (int64_t)*(uint32_t*)p;
+	default:
+		ASSERT(type->getSize() == 8);
+		return *(int64_t*)p;
+	}
+}
+
+static
+void
+storeInteger(
+	void* p,
+	size_t size,
+	int64_t value
+) {
+	switch (size) {
+	case 1:
+		*(uint8_t*)p = (uint8_t)value;
+		break;
+	case 2:
+		*(uint16_t*)p = (uint16_t)value;
+		break;
+	case 4:
+		*(uint32_t*)p = (uint32_t)value;
+		break;
+	default:
+		ASSERT(size == 8);
+		*(int64_t*)p = value;
+	}
+}
+
+
 JNC_EXTERN_C
 JNC_EXPORT_O
 bool_t
@@ -177,7 +222,34 @@ jnc_Variant_cast(
 ) {
 	using namespace jnc;
 
-	if (variant->m_type == type) { // exact match, no need for a cast operator
+	Type* srcType = variant->m_type;
+	if (srcType == type) { // exact match, no need for a cast operator
+		ASSERT(type->getSize() <= Variant::DataSize);
+		memcpy(buffer, variant, type->getSize());
+		return true;
+	}
+
+	// fast paths (the generic path below goes through the compile-time cast operator machinery)
+
+	if (!srcType) {
+		memset(buffer, 0, type->getSize());
+		return true;
+	}
+
+	uint_t typeKindFlags = type->getTypeKindFlags();
+	if (srcType->getTypeKindFlags() & typeKindFlags & TypeKindFlag_Integer) {
+		if (srcType->getTypeKind() == TypeKind_Enum)
+			srcType = ((ct::EnumType*)srcType)->getRootType();
+
+		int64_t value = loadInteger(variant, srcType);
+		if (typeKindFlags & TypeKindFlag_Bool)
+			value = value ? true : false;
+
+		storeInteger(buffer, type->getSize(), value);
+		return true;
+	}
+
+	if (variant->m_type->isEqual(type)) {
 		ASSERT(type->getSize() <= Variant::DataSize);
 		memcpy(buffer, variant, type->getSize());
 		return true;
