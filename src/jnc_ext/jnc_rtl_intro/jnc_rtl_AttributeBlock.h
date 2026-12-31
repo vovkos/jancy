@@ -85,6 +85,12 @@ public:
 		return i < m_item->getAttributeCount() ? getAttributeImpl(m_item->getAttribute(i)) : NULL;
 	}
 
+	bool
+	JNC_CDECL
+	hasAttribute(String name) {
+		return m_item->findAttribute(name >> toAxl) != NULL;
+	}
+
 	Attribute*
 	JNC_CDECL
 	findAttribute(String name) {
@@ -105,9 +111,9 @@ public:
 	JNC_CDECL
 	findAttributeValue(
 		String name,
-		DataPtr valuePtr
+		Variant* value
 	) {
-		return m_item->findAttributeValue(name >> toAxl, (Variant*)valuePtr.m_p);
+		return m_item->findAttributeValue(name >> toAxl, value);
 	}
 
 protected:

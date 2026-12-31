@@ -97,6 +97,10 @@ opaque class ModuleItemDecl {
 	construct(intptr p);
 	destruct();
 
+	bool hasAttribute(string_t name) const {
+		return m_attributeBlock ? m_attributeBlock.hasAttribute(name) : false;
+	}
+
 	Attribute* findAttribute(string_t name) const {
 		return m_attributeBlock ? m_attributeBlock.findAttribute(name) : null;
 	}
@@ -107,7 +111,7 @@ opaque class ModuleItemDecl {
 
 	bool findAttributeValue(
 		string_t name,
-		variant_t* value
+		variant_t safe thin* value
 	) const {
 		return m_attributeBlock ? m_attributeBlock.findAttributeValue(name, value) : false;
 	}

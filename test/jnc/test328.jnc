@@ -9,7 +9,7 @@
 //
 //..............................................................................
 
-// AttributeBlock.getAttributeValue & findAttributeValue: static & dynamic attributes, missing names, decls without attributes
+// AttributeBlock.getAttributeValue, findAttributeValue & hasAttribute: static & dynamic attributes, missing names, decls without attributes
 // dynamic attribute blocks: a static block with placeholders + the dynamic values only
 
 int foo(int a) {
@@ -74,7 +74,7 @@ class Sink: jnc.DynamicLayoutSink {
 			variant_t value;
 			assert(block.findAttributeValue("tag", &value) && value == m_tag);
 			assert(decl.findAttributeValue("sum", &value) && value == 8);
-			assert(decl.findAttributeValue("base", null));
+			assert(decl.hasAttribute("base"));
 			assert(!decl.findAttributeValue("missing", &value));
 			assert(block.findAttribute("tag").m_value == m_tag);
 
@@ -107,12 +107,12 @@ int main() {
 	variant_t value;
 	assert(block.findAttributeValue("num", &value) && value == 10);
 	assert(block.findAttributeValue("empty", &value) && !value); // present, no value
-	assert(block.findAttributeValue("empty", null));
+	assert(block.hasAttribute("empty"));
 	assert(!block.findAttributeValue("missing", &value));
 	assert(declof(g_x).findAttributeValue("str", &value) && value == "abc");
 
 	assert(!declof(g_y).m_attributeBlock);
-	assert(!declof(g_y).findAttributeValue("num", null));
+	assert(!declof(g_y).hasAttribute("num"));
 	assert(!declof(g_y).getAttributeValue("num"));
 	assert(declof(g_x).getAttributeValue("num") == 10);
 
