@@ -1606,12 +1606,6 @@ protected:
 	// operand pre-processing
 
 	bool
-	prepareOperand_nop(
-		Value* value,
-		uint_t opFlags
-	);
-
-	bool
 	prepareOperand_typedef(
 		Value* value,
 		uint_t opFlags

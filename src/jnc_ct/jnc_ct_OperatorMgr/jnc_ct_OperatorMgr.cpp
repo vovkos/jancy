@@ -1263,14 +1263,6 @@ OperatorMgr::templateInstantiateOperator(
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 bool
-OperatorMgr::prepareOperand_nop(
-	Value* value,
-	uint_t opFlags
-) {
-	return true;
-}
-
-bool
 OperatorMgr::prepareOperand_typedef(
 	Value* value,
 	uint_t opFlags
@@ -1557,87 +1549,87 @@ OperatorMgr::prepareOperand_enum(
 }
 
 OperatorMgr::PrepareOperandFunc OperatorMgr::m_prepareOperandTypeFuncTable[TypeKind__Count] = {
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Void
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Variant
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_String
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Bool1
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Bool8
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Int8
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Int8_u
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Int16
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Int16_u
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Int32
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Int32_u
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Int64
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Int64_u
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Float
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Double
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Array
+	NULL,                                         // TypeKind_Void
+	NULL,                                         // TypeKind_Variant
+	NULL,                                         // TypeKind_String
+	NULL,                                         // TypeKind_Bool1
+	NULL,                                         // TypeKind_Bool8
+	NULL,                                         // TypeKind_Int8
+	NULL,                                         // TypeKind_Int8_u
+	NULL,                                         // TypeKind_Int16
+	NULL,                                         // TypeKind_Int16_u
+	NULL,                                         // TypeKind_Int32
+	NULL,                                         // TypeKind_Int32_u
+	NULL,                                         // TypeKind_Int64
+	NULL,                                         // TypeKind_Int64_u
+	NULL,                                         // TypeKind_Float
+	NULL,                                         // TypeKind_Double
+	NULL,                                         // TypeKind_Array
 	&OperatorMgr::prepareOperand_enum,            // TypeKind_Enum
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Struct
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Union
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Class
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Function
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_Property
+	NULL,                                         // TypeKind_Struct
+	NULL,                                         // TypeKind_Union
+	NULL,                                         // TypeKind_Class
+	NULL,                                         // TypeKind_Function
+	NULL,                                         // TypeKind_Property
 	&OperatorMgr::prepareOperand_dataPtr,         // TypeKind_DataPtr
 	&OperatorMgr::prepareOperandType_dataRef,     // TypeKind_DataRef
 	&OperatorMgr::prepareOperand_classPtr,        // TypeKind_ClassPtr
 	&OperatorMgr::prepareOperand_classRef,        // TypeKind_ClassRef
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_FunctionPtr
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_FunctionRef
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_PropertyPtr
+	NULL,                                         // TypeKind_FunctionPtr
+	NULL,                                         // TypeKind_FunctionRef
+	NULL,                                         // TypeKind_PropertyPtr
 	&OperatorMgr::prepareOperandType_propertyRef, // TypeKind_PropertyRef
 	&OperatorMgr::prepareOperand_import,          // TypeKind_ImportTypeName
 	&OperatorMgr::prepareOperand_import,          // TypeKind_ImportPtr
 	&OperatorMgr::prepareOperand_import,          // TypeKind_ImportIntMod
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_TemplateArg
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_TemplateTypeName
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_TemplatePtr
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_TemplateIntMod
-	&OperatorMgr::prepareOperand_nop,             // TypeKind_TemplateDecl
+	NULL,                                         // TypeKind_TemplateArg
+	NULL,                                         // TypeKind_TemplateTypeName
+	NULL,                                         // TypeKind_TemplatePtr
+	NULL,                                         // TypeKind_TemplateIntMod
+	NULL,                                         // TypeKind_TemplateDecl
 	&OperatorMgr::prepareOperand_typedef,         // TypeKind_TypedefShadow
 };
 
 OperatorMgr::PrepareOperandFunc OperatorMgr::m_prepareOperandFuncTable[TypeKind__Count] = {
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Void
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Variant
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_String
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Bool1
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Bool8
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Int8
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Int8_u
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Int16
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Int16_u
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Int32
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Int32_u
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Int64
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Int64_u
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Float
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Double
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Array
+	NULL,                                     // TypeKind_Void
+	NULL,                                     // TypeKind_Variant
+	NULL,                                     // TypeKind_String
+	NULL,                                     // TypeKind_Bool1
+	NULL,                                     // TypeKind_Bool8
+	NULL,                                     // TypeKind_Int8
+	NULL,                                     // TypeKind_Int8_u
+	NULL,                                     // TypeKind_Int16
+	NULL,                                     // TypeKind_Int16_u
+	NULL,                                     // TypeKind_Int32
+	NULL,                                     // TypeKind_Int32_u
+	NULL,                                     // TypeKind_Int64
+	NULL,                                     // TypeKind_Int64_u
+	NULL,                                     // TypeKind_Float
+	NULL,                                     // TypeKind_Double
+	NULL,                                     // TypeKind_Array
 	&OperatorMgr::prepareOperand_enum,        // TypeKind_Enum
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Struct
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Union
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Class
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Function
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_Property
+	NULL,                                     // TypeKind_Struct
+	NULL,                                     // TypeKind_Union
+	NULL,                                     // TypeKind_Class
+	NULL,                                     // TypeKind_Function
+	NULL,                                     // TypeKind_Property
 	&OperatorMgr::prepareOperand_dataPtr,     // TypeKind_DataPtr
 	&OperatorMgr::prepareOperand_dataRef,     // TypeKind_DataRef
 	&OperatorMgr::prepareOperand_classPtr,    // TypeKind_ClassPtr
 	&OperatorMgr::prepareOperand_classRef,    // TypeKind_ClassRef
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_FunctionPtr
+	NULL,                                     // TypeKind_FunctionPtr
 	&OperatorMgr::prepareOperand_functionRef, // TypeKind_FunctionRef
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_PropertyPtr
+	NULL,                                     // TypeKind_PropertyPtr
 	&OperatorMgr::prepareOperand_propertyRef, // TypeKind_PropertyRef
 	&OperatorMgr::prepareOperand_import,      // TypeKind_ImportTypeName
 	&OperatorMgr::prepareOperand_import,      // TypeKind_ImportPtr
 	&OperatorMgr::prepareOperand_import,      // TypeKind_ImportIntMod
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_TemplateArg
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_TemplateTypeName
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_TemplatePtr
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_TemplateIntMod
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_TemplateDecl
-	&OperatorMgr::prepareOperand_nop,         // TypeKind_TypedefShadow
+	NULL,                                     // TypeKind_TemplateArg
+	NULL,                                     // TypeKind_TemplateTypeName
+	NULL,                                     // TypeKind_TemplatePtr
+	NULL,                                     // TypeKind_TemplateIntMod
+	NULL,                                     // TypeKind_TemplateDecl
+	NULL,                                     // TypeKind_TypedefShadow
 };
 
 OperatorMgr::PrepareOperandFunc OperatorMgr::m_prepareOperandTypeFuncTable_dataRef[TypeKind__Count] = {
@@ -1730,8 +1722,6 @@ OperatorMgr::prepareOperandType(
 	Value* resultValue,
 	uint_t opFlags
 ) {
-	bool result;
-
 	switch (opValue.getValueKind()) {
 	case ValueKind_Void:
 		resultValue->setVoid(m_module); // ensure non-null type
@@ -1748,6 +1738,17 @@ OperatorMgr::prepareOperandType(
 		}
 	}
 
+	Type* opType = opValue.getType();
+	if (!m_prepareOperandTypeFuncTable[opType->getTypeKind()]) { // nothing to prepare
+		if (!opType->ensureLayout())
+			return false;
+
+		if (resultValue != &opValue)
+			*resultValue = opValue;
+
+		return true;
+	}
+
 	Value value = opValue;
 
 	for (;;) {
@@ -1755,11 +1756,14 @@ OperatorMgr::prepareOperandType(
 		TypeKind typeKind = type->getTypeKind();
 		ASSERT((size_t)typeKind < TypeKind__Count);
 
-		result =
-			type->ensureLayout() &&
-			(this->*m_prepareOperandTypeFuncTable[typeKind])(&value, opFlags);
+		if (!type->ensureLayout())
+			return false;
 
-		if (!result)
+		PrepareOperandFunc func = m_prepareOperandTypeFuncTable[typeKind];
+		if (!func)
+			break;
+
+		if (!(this->*func)(&value, opFlags))
 			return false;
 
 		if (value.getType() == type)
@@ -1776,8 +1780,6 @@ OperatorMgr::prepareOperand(
 	Value* resultValue,
 	uint_t opFlags
 ) {
-	bool result;
-
 	if (!m_module->hasCodeGen())
 		return prepareOperandType(opValue, resultValue, opFlags);
 
@@ -1791,6 +1793,17 @@ OperatorMgr::prepareOperand(
 		return true;
 	}
 
+	Type* opType = opValue.getType();
+	if (!m_prepareOperandFuncTable[opType->getTypeKind()]) { // nothing to prepare
+		if (!opType->ensureLayout())
+			return false;
+
+		if (resultValue != &opValue)
+			*resultValue = opValue;
+
+		return true;
+	}
+
 	Value value = opValue;
 
 	for (;;) {
@@ -1798,11 +1811,14 @@ OperatorMgr::prepareOperand(
 		TypeKind typeKind = type->getTypeKind();
 		ASSERT((size_t)typeKind < TypeKind__Count);
 
-		result =
-			type->ensureLayout() &&
-			(this->*m_prepareOperandFuncTable[typeKind])(&value, opFlags);
+		if (!type->ensureLayout())
+			return false;
 
-		if (!result)
+		PrepareOperandFunc func = m_prepareOperandFuncTable[typeKind];
+		if (!func)
+			break;
+
+		if (!(this->*func)(&value, opFlags))
 			return false;
 
 		if (value.getType() == type)
