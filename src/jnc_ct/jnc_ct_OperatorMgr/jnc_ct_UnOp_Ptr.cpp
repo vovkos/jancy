@@ -36,6 +36,9 @@ UnOp_Addr::getResultType(const Value& opValue) {
 	TypeKind opTypeKind = t.m_type->getTypeKind();
 	switch (opTypeKind) {
 	case TypeKind_DataRef:
+		if (t.m_dataPtrType->getFlags() & PtrTypeFlag_BitField)
+			return err::fail<Type*>(NULL, "cannot take address of a bit field");
+
 		return t.m_dataPtrType->getTargetType()->getDataPtrType(
 			TypeKind_DataPtr,
 			t.m_dataPtrType->getFlags() & PtrTypeFlag_All

@@ -1,0 +1,12 @@
+// taking the address of a bit field must not compile (the pointer lost the bit offset & count)
+
+struct Hdr {
+	bigendian uint16_t m_isReply: 1;
+	bigendian uint16_t m_opcode: 4;
+}
+
+int main() {
+	Hdr hdr;
+	void const* p = &hdr.m_opcode;
+	return 0;
+}
