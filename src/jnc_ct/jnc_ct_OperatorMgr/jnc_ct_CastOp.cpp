@@ -296,16 +296,14 @@ Cast_Master::cast(
 		return false;
 	}
 
-	Value opValue = rawOpValue;
-
 	uint_t opFlags = op->getOpFlags();
-	if (opFlags != m_opFlags) {
-		bool result = m_module->m_operatorMgr.prepareOperand(&opValue, opFlags);
-		if (!result)
-			return false;
-	}
+	if (opFlags == m_opFlags)
+		return op->cast(rawOpValue, type, resultValue);
 
-	return op->cast(opValue, type, resultValue);
+	Value opValue;
+	return
+		m_module->m_operatorMgr.prepareOperand(rawOpValue, &opValue, opFlags) &&
+		op->cast(opValue, type, resultValue);
 }
 
 //..............................................................................
