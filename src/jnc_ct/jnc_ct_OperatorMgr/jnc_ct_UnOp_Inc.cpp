@@ -55,7 +55,7 @@ UnOp_PostInc::op(
 	if (!result)
 		return false;
 
-	*resultValue = oldValue;
+	*resultValue = std::move(oldValue);
 	return true;
 }
 

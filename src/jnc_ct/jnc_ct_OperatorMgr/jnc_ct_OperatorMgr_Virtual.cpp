@@ -128,7 +128,7 @@ OperatorMgr::getVirtualProperty(
 		&ptrValue
 	);
 
-	resultValue->overrideType(ptrValue, type->getPropertyPtrType(PropertyPtrKind_Thin));
+	resultValue->overrideType(std::move(ptrValue), type->getPropertyPtrType(PropertyPtrKind_Thin));
 	resultValue->setClosure(closure);
 	return true;
 }

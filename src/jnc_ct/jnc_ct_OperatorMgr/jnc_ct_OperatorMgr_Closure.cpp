@@ -156,7 +156,7 @@ OperatorMgr::createClosureObject(
 		}
 	}
 
-	*resultValue = closureValue;
+	*resultValue = std::move(closureValue);
 	return true;
 }
 
@@ -197,7 +197,7 @@ OperatorMgr::createDataClosureObject(
 	if (!result)
 		return false;
 
-	*resultValue = closureValue;
+	*resultValue = std::move(closureValue);
 	return true;
 }
 

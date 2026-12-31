@@ -165,7 +165,7 @@ Cast_ClassPtr::llvmCast(
 	}
 
 	if (srcClassType->isEqual(dstClassType)) {
-		resultValue->overrideType(opValue, type);
+		resultValue->overrideType(std::move(opValue), type);
 		return true;
 	}
 

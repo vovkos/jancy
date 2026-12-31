@@ -75,7 +75,7 @@ OperatorMgr::closureOperator(
 			opValue.getType()->getTypeString().sz()
 		);
 
-	*resultValue = opValue;
+	*resultValue = std::move(opValue);
 
 	Closure* closure = resultValue->getClosure();
 	if (!closure)

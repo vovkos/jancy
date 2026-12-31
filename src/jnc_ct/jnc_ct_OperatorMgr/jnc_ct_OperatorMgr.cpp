@@ -414,7 +414,7 @@ OperatorMgr::conditionalOperator(
 		if (resultType->getTypeKind() == TypeKind_Void)
 			resultValue->setVoid(m_module);
 		else
-			*resultValue = expr->m_condition ? trueValue : falseValue;
+			*resultValue = std::move(expr->m_condition ? trueValue : falseValue);
 
 		return true;
 	}
@@ -540,7 +540,7 @@ OperatorMgr::castOperator(
 		)
 	) {
 		if (opValue.hasLlvmValue()) {
-			*resultValue = opValue;
+			*resultValue = std::move(opValue);
 			return true;
 		}
 
@@ -650,7 +650,7 @@ OperatorMgr::castErrorCodeValue(
 	if (type->getSize() >= opValue.getType()->getSize() || // the sign survives a widening cast
 		!m_module->hasCodeGen()
 	) {
-		*resultValue = errorValue;
+		*resultValue = std::move(errorValue);
 		return true;
 	}
 
@@ -658,7 +658,7 @@ OperatorMgr::castErrorCodeValue(
 
 	if (errorValue.getValueKind() ==  ValueKind_Const) { // preferably, at compile time
 		if (errorValue.integerCast64() < 0)
-			*resultValue = errorValue;
+			*resultValue = std::move(errorValue);
 		else
 			*resultValue = type->getErrorCodeValue();
 
@@ -1770,7 +1770,7 @@ OperatorMgr::prepareOperandType(
 			break;
 	}
 
-	*resultValue = value;
+	*resultValue = std::move(value);
 	return true;
 }
 
@@ -1825,7 +1825,7 @@ OperatorMgr::prepareOperand(
 			break;
 	}
 
-	*resultValue = value;
+	*resultValue = std::move(value);
 	return true;
 }
 

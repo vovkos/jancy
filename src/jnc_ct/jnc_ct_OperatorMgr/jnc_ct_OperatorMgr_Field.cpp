@@ -210,7 +210,7 @@ OperatorMgr::getFieldPtrImpl(
 			resultValue
 		);
 	} else {
-		resultValue->overrideType(opValue, resultType);
+		resultValue->overrideType(std::move(opValue), resultType);
 	}
 
 	return true;

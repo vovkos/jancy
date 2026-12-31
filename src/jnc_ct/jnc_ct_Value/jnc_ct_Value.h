@@ -395,6 +395,15 @@ public:
 	}
 
 	void
+	overrideType(
+		Value&& value,
+		Type* type
+	) {
+		*this = std::move(value);
+		overrideType(type);
+	}
+
+	void
 	clear();
 
 	bool

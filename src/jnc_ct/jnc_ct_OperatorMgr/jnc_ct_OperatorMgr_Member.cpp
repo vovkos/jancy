@@ -260,7 +260,7 @@ OperatorMgr::getThisValue(Value* value) {
 			}
 	}
 
-	*value = thisValue;
+	*value = std::move(thisValue);
 	return true;
 }
 
@@ -824,7 +824,7 @@ OperatorMgr::getLibraryMember(
 		return false;
 
 	if (memberValue.getValueKind() != ValueKind_Function) {
-		*resultValue = memberValue;
+		*resultValue = std::move(memberValue);
 		return true;
 	}
 

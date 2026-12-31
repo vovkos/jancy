@@ -110,7 +110,7 @@ Cast_Struct::llvmCast(
 			}
 
 			if (coord.m_llvmIndexArray.isEmpty())
-				*resultValue = structValue;
+				*resultValue = std::move(structValue);
 			else
 				m_module->m_llvmIrBuilder.createExtractValue(
 					structValue,

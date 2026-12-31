@@ -622,7 +622,7 @@ OperatorMgr::gcHeapAllocate(
 	if (type->getTypeKind() == TypeKind_Class)
 		m_module->m_llvmIrBuilder.createBitCast(ptrValue, ((ClassType*)type)->getClassPtrType(), resultValue);
 	else
-		resultValue->overrideType(ptrValue, type->getDataPtrType());
+		resultValue->overrideType(std::move(ptrValue), type->getDataPtrType());
 
 	return true;
 }
