@@ -22,9 +22,26 @@ namespace ct {
 class ClosureClassType: public ClassType {
 	friend class TypeMgr;
 
+protected:
+	// thin-to-fat closures never change and hold no gc roots, so keep them off gc-heap
+
+	struct StaticClosure {
+		Box m_box;
+		IfaceHdr m_ifaceHdr;
+		void* m_target;
+
+		StaticClosure() {
+			m_box.m_type = NULL;
+		}
+	};
+
 public:
 	sl::Array<size_t> m_closureMap;
 	size_t m_thisArgFieldIdx;
+
+protected:
+	sys::Lock m_staticClosureLock;
+	sl::SimpleHashTable<void*, StaticClosure> m_staticClosureMap; // entries have stable addresses
 
 public:
 	ClosureClassType();
@@ -47,6 +64,9 @@ public:
 
 	IfaceHdr*
 	strengthen(IfaceHdr* p);
+
+	IfaceHdr*
+	getStaticClosure(void* target); // thin function or property ptr
 
 protected:
 	void

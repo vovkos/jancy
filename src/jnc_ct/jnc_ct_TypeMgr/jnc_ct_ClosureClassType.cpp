@@ -93,6 +93,22 @@ ClosureClassType::strengthen(IfaceHdr* p) {
 	return jnc::strengthenClassPtr(*(IfaceHdr**)p2) ? p : NULL;
 }
 
+IfaceHdr*
+ClosureClassType::getStaticClosure(void* target) {
+	ASSERT(m_fieldArray.getCount() == 1 && getSize() == sizeof(StaticClosure)); // m_target only
+
+	sys::ScopeLock scopeLock(&m_staticClosureLock);
+
+	StaticClosure* closure = &m_staticClosureMap.visit(target)->m_value;
+	if (!closure->m_box.m_type) {
+		primeClass(&closure->m_box, this); // sets all marks
+		closure->m_box.m_flags |= BoxFlag_Static;
+		closure->m_target = target;
+	}
+
+	return &closure->m_ifaceHdr;
+}
+
 //..............................................................................
 
 bool

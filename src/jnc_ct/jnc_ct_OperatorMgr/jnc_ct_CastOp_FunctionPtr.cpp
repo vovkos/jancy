@@ -674,10 +674,8 @@ Cast_FunctionPtr::constCastThin2Fat(
 		return true;
 	}
 
-	IfaceHdr* closure = getCurrentThreadGcHeap()->allocateClass(closureType);
-	*(void**)((char*)closure + closureType->getFieldArray()[0]->getOffset()) = pfn; // m_target
 	ptr->m_p = closureType->getThunkFunction()->getMachineCode();
-	ptr->m_closure = closure;
+	ptr->m_closure = closureType->getStaticClosure(pfn);
 	return true;
 }
 
